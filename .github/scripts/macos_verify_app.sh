@@ -58,14 +58,17 @@ program_of() {
 }
 
 stage_machine() {
+	local display
 	{
 		sw_vers
 		echo "machine: $(uname -m), $(sysctl -n machdep.cpu.brand_string), $(sysctl -n hw.ncpu) CPUs"
 		system_profiler SPDisplaysDataType
 	} >"$EVIDENCE/machine.txt" 2>&1
 	cat "$EVIDENCE/machine.txt"
+	# The hosted runner printed nothing here in the first run; the launch test names the GPU instead.
+	display="$(grep -E 'Chipset Model|Metal|Resolution' "$EVIDENCE/machine.txt" | sed 's/^ *//')"
 	note notice "Runner" "macOS $(sw_vers -productVersion) ($(sw_vers -buildVersion)), $(uname -m), $(sysctl -n machdep.cpu.brand_string)
-$(grep -E 'Chipset Model|Metal|Resolution' "$EVIDENCE/machine.txt" | sed 's/^ *//')"
+${display:-system_profiler names no display}"
 	details "Runner hardware" "$EVIDENCE/machine.txt"
 }
 
@@ -158,33 +161,40 @@ A rejection is expected here: the app is not notarized."
 }
 
 # Starts the copy whose quarantine mark was added and removed again, like the owner's would be.
-# 1200 frames are about 20 s at 60 Hz: long enough to take pictures while the game is on screen.
+# A picture every 10 s, because the start alone can take a minute on a runner (63 s to the first frame
+# in the first run), and the game's log cannot tell us when it began to draw: it arrives only at exit.
+# Expect the first pictures to show no game; the last ones should.
 stage_doubleclick() {
-	local app opener seconds=0 stopped="" code log="$EVIDENCE/doubleclick.log"
+	local app opener started=$SECONDS seconds=0 next=10 stopped="" code picture pictures=0 screen="" log="$EVIDENCE/doubleclick.log"
 	app="$(find_app "$WORK/quarantine")" || return 1
 	: >"$log"
 	open -n -W --stdout "$log" --stderr "$log" "$app" --args --quit-after 1200 &
 	opener=$!
 	while kill -0 "$opener" 2>/dev/null; do
 		sleep 1
-		seconds=$((seconds + 1))
-		case $seconds in
-			6) screencapture -x "$EVIDENCE/doubleclick-06s.png" ;;
-			15) screencapture -x "$EVIDENCE/doubleclick-15s.png" ;;
-			150)
-				screencapture -x "$EVIDENCE/doubleclick-timeout.png"
-				stopped=", stopped by the time limit"
-				pkill -f "$app/Contents/MacOS/"
-				sleep 3
-				kill "$opener" 2>/dev/null
-				;;
-		esac
+		seconds=$((SECONDS - started))
+		if [[ $seconds -ge $next ]]; then
+			next=$((next + 10))
+			picture="$EVIDENCE/doubleclick-$(printf '%03d' "$seconds")s.png"
+			screencapture -x "$picture" && pictures=$((pictures + 1))
+			[[ -n "$screen" ]] || screen="$(sips -g pixelWidth -g pixelHeight "$picture" 2>/dev/null |
+				awk '/pixel/ { printf "%s%s", sep, $2; sep = "x" }')"
+		fi
+		if [[ $seconds -ge 180 && -z "$stopped" ]]; then
+			stopped=", stopped by the time limit"
+			pkill -f "$app/Contents/MacOS/"
+			sleep 3
+			kill "$opener" 2>/dev/null
+		fi
 	done
 	wait "$opener"
 	code=$?
+	seconds=$((SECONDS - started))
 	cat "$log"
 	if [[ $code -eq 0 && -z "$stopped" ]] && grep -q 'Using Device' "$log"; then
-		note notice "Double-click launch OK" "open exit code $code after $seconds s. $(grep -m 1 'Using Device' "$log")"
+		note notice "Double-click launch OK" "open exit code $code after $seconds s. $(grep -m 1 'Using Device' "$log")
+$(grep -m 1 'first frame rendered' "$log")
+Screen ${screen:-unknown}, $pictures pictures, one every 10 s. Nobody has looked at them: open the evidence artifact."
 		return 0
 	fi
 	note warning "Double-click launch NOT CONFIRMED" "open exit code $code after $seconds s$stopped. Log: $(tail -n 5 "$log")"

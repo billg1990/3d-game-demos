@@ -19,6 +19,9 @@ The game runs on a pseudo-terminal, not with its output in a file. A release bui
 flush stdout, so when a game writing to a file is killed or crashes, the start of its log (version,
 renderer) is lost; on a terminal every line arrives at once. It also gives real start-up times.
 
+If the game prints a line with "first frame rendered", its time is reported as the start-up time, and
+the speed is counted from there. In GitHub Actions the result is also the step output `outcome`.
+
 Standard library only. Also runs on Linux, which is how it was tested.
 """
 
@@ -194,6 +197,7 @@ def main() -> int:
     parser.add_argument("--out", required=True, type=Path, help="folder for the evidence")
     parser.add_argument("--frames", type=int, default=150)
     parser.add_argument("--resolution", default="1280x720")
+    parser.add_argument("--label", default="Launch test", help="title of the annotations")
     parser.add_argument("--timeout", type=float, default=180, help="seconds")
     parser.add_argument("--engine-arg", action="append", default=[], help="extra engine option")
     parser.add_argument("game_args", nargs="*", help="arguments for the game, after --")
@@ -225,6 +229,8 @@ def main() -> int:
 
     engine = first(r"^Godot Engine v")
     renderer = first(r" Using Device")
+    first_frame = first(r"first frame rendered")
+    recorded = first(r"^Done recording movie")
     errors = [text for _, text in lines if re.search(r"\bERROR:|Parse Error|crashed with signal", text)]
     warnings = [text for _, text in lines if re.search(r"\bWARNING:", text)]
     bad_pack = any(BAD_PACK.search(text) for _, text in lines)
@@ -280,18 +286,20 @@ def main() -> int:
     facts = [headline, f"Ending: {ending} after {run['seconds']:.1f} s."]
     facts.append(f"Renderer: {renderer[1]} (at {renderer[0]:.1f} s)" if renderer else "Renderer: none")
     facts.append(f"Frames: {len(frames)} of {options.frames}. Last frame: {picture or 'none'}")
-    if frames and renderer:
-        rate = len(frames) / max(run["seconds"] - renderer[0], 0.001)
-        facts.append(f"Speed: {rate:.1f} frames/s including PNG writing (virtual GPU, not a benchmark).")
+    if first_frame:
+        facts.append(f"First frame after {first_frame[0]:.1f} s: {first_frame[1]}")
+    if first_frame and recorded and len(frames) > 1:
+        rate = (len(frames) - 1) / max(recorded[0] - first_frame[0], 0.001)
+        facts.append(f"Speed after that: {rate:.1f} frames/s including PNG writing (virtual GPU, not a benchmark).")
     if problems:
         facts.append("Problems: " + "; ".join(problems))
     if engine is None and lines:
         facts.append("Last output: " + " | ".join(text for _, text in lines[-5:]))
-    annotate(level, f"Launch test {outcome}", "\n".join(facts))
+    annotate(level, f"{options.label} {outcome}", "\n".join(facts))
     if errors:
-        annotate("warning", "Launch test - error lines", "\n".join(errors[:15]))
+        annotate("warning", f"{options.label} - error lines", "\n".join(errors[:15]))
     if warnings:
-        annotate("warning", "Launch test - engine warnings", "\n".join(warnings[:15]))
+        annotate("warning", f"{options.label} - engine warnings", "\n".join(warnings[:15]))
 
     record = {
         "outcome": outcome,
@@ -299,6 +307,8 @@ def main() -> int:
         "engine_seconds": engine[0] if engine else None,
         "renderer": renderer[1] if renderer else None,
         "renderer_seconds": renderer[0] if renderer else None,
+        "first_frame": first_frame[1] if first_frame else None,
+        "first_frame_seconds": first_frame[0] if first_frame else None,
         "frames": len(frames),
         "picture": picture,
         "problems": problems,
@@ -309,6 +319,9 @@ def main() -> int:
     }
     (out / "launch.json").write_text(json.dumps(record, indent=2) + "\n")
     shutil.rmtree(frames_dir, ignore_errors=True)
+    if step_output := os.environ.get("GITHUB_OUTPUT"):
+        with open(step_output, "a", encoding="utf-8") as file:
+            file.write(f"outcome={outcome}\n")
     return 1 if outcome == "FAIL" else 0
 
 

@@ -5,6 +5,9 @@
 #   manual run ("Run workflow")                                 export, verify-macos
 #   manual run with publish_release and release_tag             export, verify-macos, release
 #
+# A release needs the launch test verdict PASS. Only a manual run can accept WARNING instead, with
+# allow_unverified_launch. A FAIL or a rejected signature can never be published.
+#
 # Nobody on this project can touch a Mac, so the macOS job is also our test rig. Its key facts are
 # written to the job summary and as annotations, which can be read through the REST API without logs.
 name: Demo 01 Solar System - macOS build
@@ -12,11 +15,14 @@ name: Demo 01 Solar System - macOS build
 on:
   push:
     # Both lists are needed: with only `tags`, branch pushes would not start the workflow.
-    # GitHub ignores `paths` for tags.
+    # GitHub ignores `paths` for tags. Documents do not change the app, so a push with nothing but
+    # documents starts no build. Order matters: a later pattern overrides an earlier one.
     branches: ["**"]
     tags: ["solar-system-v*"]
     paths:
       - "demos/01-solar-system/**"
+      - "!demos/01-solar-system/docs/**"
+      - "!demos/01-solar-system/**/*.md"
       - ".github/workflows/demo-01-solar-system-macos.yml"
       - ".github/scripts/**"
   workflow_dispatch:
@@ -29,6 +35,10 @@ on:
         description: Tag for the release, for example solar-system-v0.1.0
         type: string
         default: ""
+      allow_unverified_launch:
+        description: Publish even if the launch test ends with WARNING instead of PASS
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -167,6 +177,8 @@ jobs:
     # macOS 26 on arm64, the same image as macos-latest today; pinned so that it changes only on purpose.
     runs-on: macos-26
     timeout-minutes: 25
+    outputs:
+      launch_verdict: ${{ steps.launch.outputs.outcome }}
     env:
       APP_ZIP: ${{ github.workspace }}/download/SolarSystem-macos-universal.zip
       WORK: ${{ github.workspace }}/work
@@ -221,12 +233,25 @@ jobs:
 
       # Fails only when the program dies before the engine starts, or cannot read its game data. A
       # renderer that does not start in this virtual machine is a warning; see the script's header.
+      # The runner's screen is about 1024 wide and macOS shrinks a larger window to fit. The movie
+      # writer then stretches the picture to 1600x900 and cuts it; a small 16:9 window is not cut.
       - name: Launch test with recorded frames
+        id: launch
         if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
         timeout-minutes: 6
         run: |
           python3 .github/scripts/macos_launch_test.py --exe "$WORK/app/Solar System.app/Contents/MacOS/Solar System" \
-            --out "$EVIDENCE/launch" --frames 150 --timeout 180 -- --sim-date=2026-06-01
+            --out "$EVIDENCE/launch" --resolution 1024x576 --frames 150 --timeout 180 -- --sim-date=2026-06-01
+
+      # The first start took 63 s to the first frame in the first run. Does the second one start faster?
+      - name: Second start (informational)
+        if: ${{ !cancelled() && steps.launch.outputs.outcome == 'PASS' }}
+        continue-on-error: true
+        timeout-minutes: 4
+        run: |
+          python3 .github/scripts/macos_launch_test.py --exe "$WORK/app/Solar System.app/Contents/MacOS/Solar System" \
+            --label "Second start" --out "$EVIDENCE/second-start" --resolution 1024x576 --frames 10 --timeout 180 \
+            -- --sim-date=2026-06-01
 
       - name: Launch like a double-click (informational)
         if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
@@ -261,13 +286,32 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      # Without this step a release that was asked for would be skipped in silence, in a green run.
+      - name: May this be released?
+        if: ${{ !cancelled() && ((github.event_name == 'push' && github.ref_type == 'tag') || inputs.publish_release) }}
+        env:
+          VERDICT: ${{ steps.launch.outputs.outcome }}
+          ALLOW_WARNING: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_unverified_launch }}
+        run: |
+          if [[ "$VERDICT" == PASS || ( "$VERDICT" == WARNING && "$ALLOW_WARNING" == true ) ]]; then
+            echo "launch test verdict $VERDICT: allowed"
+          else
+            echo "::error title=No release::The launch test verdict is ${VERDICT:-missing}, and a release needs PASS. See the launch test annotation."
+            exit 1
+          fi
+
   release:
     name: Publish the release
     needs: [export, verify-macos]
     # Never on a branch push: only a version tag, or a manual run that asks for it and names a tag.
+    # Both jobs above must have succeeded, which includes the signature check, and the launch test must
+    # say PASS. Only a manual run can accept a WARNING.
     if: >-
-      (github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'solar-system-v'))
-      || (github.event_name == 'workflow_dispatch' && inputs.publish_release && inputs.release_tag != '')
+      (github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'solar-system-v')
+        && needs.verify-macos.outputs.launch_verdict == 'PASS')
+      || (github.event_name == 'workflow_dispatch' && inputs.publish_release && inputs.release_tag != ''
+        && (needs.verify-macos.outputs.launch_verdict == 'PASS'
+          || (inputs.allow_unverified_launch && needs.verify-macos.outputs.launch_verdict == 'WARNING')))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -290,4 +334,5 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag }}
           EXPECTED_SHA256: ${{ needs.export.outputs.sha256 }}
+          LAUNCH_VERDICT: ${{ needs.verify-macos.outputs.launch_verdict }}
         run: bash .github/scripts/publish_macos_release.sh "download/$APP_ZIP_NAME"

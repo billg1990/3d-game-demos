@@ -1,11 +1,12 @@
 ## Run on a Mac
 
-These steps were written without access to a Mac, and the game has not been started on one yet. If a
-step does not match what you see, tell the agents. What was tested and what was not is listed in
+The app was checked and started on a GitHub-hosted Apple Silicon Mac (macOS 26). The steps below were not
+tried on a real desktop, so the wording of a message may differ. If a step does not match what you see,
+tell the agents. What was tested and what was not is listed in
 [research-macos-build.md](research-macos-build.md#6-still-unverified).
 
-There are two ways. **Option A** is a normal app download, once a build exists. **Option B** runs the
-game from its source files and does not need a build.
+There are two ways. **Option A** is a normal app download. **Option B** runs the game from its source
+files.
 
 ### What you need
 
@@ -20,16 +21,21 @@ To see which chip you have: Apple menu > About This Mac. "Chip: Apple M..." is A
 
 ### Option A: download the app
 
-**1. Get the zip** from one of these places:
+**1. Get the zip** from the latest automatic build:
 
-- **Releases page:** <https://github.com/billg1990/3d-game-demos/releases>. Download
-  `SolarSystem-macos-universal.zip`. If the page is empty, nothing has been released yet.
-- **Latest automatic build:** sign in to GitHub and open the
-  [build page](https://github.com/billg1990/3d-game-demos/actions/workflows/demo-01-solar-system-macos.yml).
-  Click the newest run with a green tick, scroll down to Artifacts, and download
-  `SolarSystem-macos-universal.zip`. Builds are deleted after 30 days.
+1. Sign in to GitHub. Without an account the download does not work.
+2. Open the build page:
+   <https://github.com/billg1990/3d-game-demos/actions/workflows/demo-01-solar-system-macos.yml>
+3. Click the newest run with a green tick.
+4. Scroll down to **Artifacts** at the bottom of the run page and click `SolarSystem-macos-universal.zip`.
 
-If neither page has a zip, use option B.
+The first good build is <https://github.com/billg1990/3d-game-demos/actions/runs/52409951823>. A build
+is deleted after 30 days; that one on 27 January 2027. If there is none left, ask the agents for a new
+one or use option B.
+
+Once a version has been released, it is also on the
+[Releases page](https://github.com/billg1990/3d-game-demos/releases), without signing in and without an
+end date. That page is still empty.
 
 **2. Unpack it.** Double-click the zip (Safari may already have done this). You get `Solar System.app`.
 You can move it to Applications.
@@ -48,6 +54,10 @@ click "Move to Trash".
   ```
   xattr -dr com.apple.quarantine ~/Downloads/"Solar System.app"
   ```
+
+**4. Give the first start time.** On the test Mac, a slow virtual machine, it took about a minute until the
+game appeared. Yours should be faster, but if the window stays empty at first, wait a minute or two before
+you force it to quit. Please tell the agents how long the first and the second start took.
 
 **Shortcut without the warning.** Files downloaded in Terminal do not get the download mark. This works
 only once a release exists; before that it stops with "error: 404". It puts the game in your home
@@ -106,7 +116,8 @@ The game shows its controls when it starts; press H to see them again. They are 
   option B.
 - **"Not supported on this Mac", or a crossed-out icon:** check the macOS version against the table. A
   zip with `arm64` in its name runs only on Apple Silicon; take the `universal` one.
-- **Black or empty window, or it closes at once:** with option B, first make sure the preparation step
+- **Black or empty window, or it closes at once:** an empty window can be the slow first start, so wait a
+  minute or two. If it stays empty: with option B, first make sure the preparation step
   (4, or the third Terminal line) has finished. If that is not it, start the game from Terminal and send
   the agents everything it prints. For the app (change the path if needed):
 
