@@ -1,0 +1,16 @@
+# Godot's import cache; rebuilt by `godot --headless --import`
+.godot/
+*.translation
+
+# Export output
+build/
+export/
+*.dmg
+*.app
+*.zip
+*.pck
+
+.DS_Store
+
+# Python caches of the tools
+__pycache__/

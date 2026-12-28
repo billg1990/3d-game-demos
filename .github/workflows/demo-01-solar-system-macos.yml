@@ -1,0 +1,293 @@
+# Builds demo 01 for macOS on Linux, checks and starts it on a real Apple Silicon Mac, and hands it out.
+#
+#   push to any branch that touches the demo or this workflow   export, verify-macos
+#   push of a tag solar-system-v*                               export, verify-macos, release
+#   manual run ("Run workflow")                                 export, verify-macos
+#   manual run with publish_release and release_tag             export, verify-macos, release
+#
+# Nobody on this project can touch a Mac, so the macOS job is also our test rig. Its key facts are
+# written to the job summary and as annotations, which can be read through the REST API without logs.
+name: Demo 01 Solar System - macOS build
+
+on:
+  push:
+    # Both lists are needed: with only `tags`, branch pushes would not start the workflow.
+    # GitHub ignores `paths` for tags.
+    branches: ["**"]
+    tags: ["solar-system-v*"]
+    paths:
+      - "demos/01-solar-system/**"
+      - ".github/workflows/demo-01-solar-system-macos.yml"
+      - ".github/scripts/**"
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Publish a GitHub Release with the app
+        type: boolean
+        default: false
+      release_tag:
+        description: Tag for the release, for example solar-system-v0.1.0
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+# A newer push replaces a running build of the same branch. Tag builds and manual runs can publish,
+# so they are never cancelled; the event name keeps them out of the group of ordinary pushes.
+concurrency:
+  group: demo-01-macos-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref_type == 'branch' }}
+
+env:
+  GODOT_VERSION: 4.8-stable
+  PROJECT: demos/01-solar-system
+  APP_ZIP_NAME: SolarSystem-macos-universal.zip
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  export:
+    name: Export on Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      sha256: ${{ steps.facts.outputs.sha256 }}
+    steps:
+      - name: Check the release inputs
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^solar-system-v[0-9A-Za-z._-]+$ ]]; then
+            echo "::error title=Release::publish_release needs a release_tag like solar-system-v0.1.0"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Cache the Godot editor and export templates
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/godot-editor
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-linux-x86_64-1
+
+      - name: Install Godot
+        run: |
+          bash .github/scripts/install_godot_linux.sh "$GODOT_VERSION" "$HOME/godot-editor"
+          echo "GODOT=$HOME/godot-editor/godot" >>"$GITHUB_ENV"
+
+      # Only for the runtime check. Without these the export script skips that check and says so.
+      - name: Install a virtual display and a software Vulkan driver
+        continue-on-error: true
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends xvfb xauth libvulkan1 mesa-vulkan-drivers \
+            libgl1 libfontconfig1 libxcursor1 libxext6 libxi6 libxinerama1 libxkbcommon0 libxrandr2 libxrender1
+
+      - name: Export
+        id: export
+        # On an ordinary push a failure here gets a second chance below; a release does not.
+        continue-on-error: ${{ github.event_name == 'push' && github.ref_type == 'branch' }}
+        run: |
+          mkdir -p logs
+          bash "$PROJECT/tools/export_macos.sh" 2>&1 | tee logs/export-output.txt
+
+      # The runtime check draws on a software GPU and may be fragile on a runner. If it is what
+      # failed, the macOS job is still worth running: it is the better test.
+      - name: Export again without the runtime check
+        if: steps.export.outcome == 'failure'
+        run: |
+          echo "::warning title=Export retried::The full export script failed. Trying again with --skip-runtime-check. First failure: $(tail -n 3 logs/export-output.txt | tr '\n' ' ')"
+          bash "$PROJECT/tools/export_macos.sh" --skip-runtime-check 2>&1 | tee logs/export-output-retry.txt
+
+      - name: Record the facts
+        id: facts
+        run: |
+          zip="$PROJECT/build/macos/$APP_ZIP_NAME"
+          sha="$(sha256sum "$zip" | cut -d ' ' -f 1)"
+          echo "sha256=$sha" >>"$GITHUB_OUTPUT"
+          skipped="$(cat logs/export-output*.txt | grep SKIPPED | tr '\n' ' ' || true)"
+          facts="$APP_ZIP_NAME: $(($(stat -c %s "$zip") / 1000000)) MB, SHA-256 $sha. ${skipped:-No check was skipped.}"
+          echo "::notice title=Exported::$facts"
+          log=logs/export-output-retry.txt; [[ -f "$log" ]] || log=logs/export-output.txt
+          {
+            echo "## Export on Linux"
+            echo "$facts"
+            echo '```'
+            tail -n 60 "$log"
+            echo '```'
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      # One plain zip, not a zip in a zip: with `archive: false` the file is served as it is, under
+      # its own name. Never upload the .app folder, because artifacts lose the execute permission.
+      - name: Upload the app
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ env.PROJECT }}/build/macos/${{ env.APP_ZIP_NAME }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
+
+      # These checks belong to the game, not to the export. Show the result, do not block the build.
+      - name: Project checks (informational)
+        if: ${{ !cancelled() && env.GODOT != '' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          mkdir -p logs
+          code=0
+          bash "$PROJECT/tools/run_checks.sh" >logs/run_checks.txt 2>&1 || code=$?
+          cat logs/run_checks.txt
+          level=notice; [[ $code -eq 0 ]] || level=warning
+          echo "::$level title=Project checks::exit code $code. $(grep -E '^(ok|FAIL)' logs/run_checks.txt | tr '\n' ';' | tr '%' ' ')"
+          { echo "## Project checks (informational)"; echo '```'; tail -n 60 logs/run_checks.txt; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+          exit $code
+
+      - name: Upload the logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: export-logs
+          path: |
+            logs/
+            ${{ env.PROJECT }}/build/macos/export.log
+          if-no-files-found: warn
+          retention-days: 30
+
+  verify-macos:
+    name: Check and start on macOS (Apple Silicon)
+    needs: export
+    # macOS 26 on arm64, the same image as macos-latest today; pinned so that it changes only on purpose.
+    runs-on: macos-26
+    timeout-minutes: 25
+    env:
+      APP_ZIP: ${{ github.workspace }}/download/SolarSystem-macos-universal.zip
+      WORK: ${{ github.workspace }}/work
+      EVIDENCE: ${{ github.workspace }}/evidence
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # skip-decompress matters: the artifact is itself a .zip, which this action would otherwise
+      # unpack with its own code, losing the permissions that we want to test.
+      - name: Download the app
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ env.APP_ZIP_NAME }}
+          path: download
+          skip-decompress: true
+
+      - name: Describe the runner
+        run: |
+          echo "## macOS checks" >>"$GITHUB_STEP_SUMMARY"
+          bash .github/scripts/macos_verify_app.sh machine
+
+      - name: Unpack
+        id: unpack
+        run: bash .github/scripts/macos_verify_app.sh unpack
+
+      # From here on every step runs even if an earlier one failed, so one run shows everything.
+      - name: Our own verifier
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        run: |
+          code=0
+          python3 "$PROJECT/tools/verify_macos_export.py" "$APP_ZIP" --arch universal >"$EVIDENCE/verifier.txt" 2>&1 || code=$?
+          cat "$EVIDENCE/verifier.txt"
+          level=notice; [[ $code -eq 0 ]] || level=error
+          echo "::$level title=Our verifier::exit code $code. $(grep -E '^ *FAIL' "$EVIDENCE/verifier.txt" | tr '\n' ';' | tr '%' ' ')"
+          exit $code
+
+      - name: Architectures and Info.plist
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        run: bash .github/scripts/macos_verify_app.sh static
+
+      - name: Code signature
+        id: signature
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        run: bash .github/scripts/macos_verify_app.sh signature
+
+      - name: Gatekeeper with and without quarantine (informational)
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        continue-on-error: true
+        run: bash .github/scripts/macos_verify_app.sh gatekeeper
+
+      # Fails only when the program dies before the engine starts, or cannot read its game data. A
+      # renderer that does not start in this virtual machine is a warning; see the script's header.
+      - name: Launch test with recorded frames
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        timeout-minutes: 6
+        run: |
+          python3 .github/scripts/macos_launch_test.py --exe "$WORK/app/Solar System.app/Contents/MacOS/Solar System" \
+            --out "$EVIDENCE/launch" --frames 150 --timeout 180 -- --sim-date=2026-06-01
+
+      - name: Launch like a double-click (informational)
+        if: ${{ !cancelled() && steps.unpack.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: bash .github/scripts/macos_verify_app.sh doubleclick
+
+      - name: Collect crash reports
+        if: ${{ !cancelled() }}
+        run: bash .github/scripts/macos_verify_app.sh crashes
+
+      - name: Upload the evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-evidence
+          path: evidence/
+          retention-days: 30
+
+      # Fallback: only when Apple's codesign rejected the signature that was made on Linux.
+      - name: Sign again on this Mac
+        id: resign
+        if: ${{ !cancelled() && steps.signature.outcome == 'failure' }}
+        run: bash .github/scripts/macos_verify_app.sh resign
+
+      - name: Upload the re-signed app
+        if: ${{ !cancelled() && steps.resign.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          path: work/SolarSystem-macos-universal-resigned.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Publish the release
+    needs: [export, verify-macos]
+    # Never on a branch push: only a version tag, or a manual run that asks for it and names a tag.
+    if: >-
+      (github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'solar-system-v'))
+      || (github.event_name == 'workflow_dispatch' && inputs.publish_release && inputs.release_tag != '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Download the app
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ env.APP_ZIP_NAME }}
+          path: download
+          skip-decompress: true
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag }}
+          EXPECTED_SHA256: ${{ needs.export.outputs.sha256 }}
+        run: bash .github/scripts/publish_macos_release.sh "download/$APP_ZIP_NAME"

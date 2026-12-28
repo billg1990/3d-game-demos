@@ -1,0 +1,521 @@
+{
+	"_doc": {
+		"about": "Single source of truth for the Solar System demo. Edit values here; no code change is needed. Scripts read it in scripts/solar_system.gd.",
+		"bodies": "One entry per body. Order matters: a parent must come before its children.",
+		"id / name / kind": "id is the lookup key and the texture file prefix; name is what the player sees; kind is star, planet or moon.",
+		"parent": "id of the body this one orbits, null for the Sun.",
+		"hotkey": "Number key that focuses the body.",
+		"real": "Real-world values (JPL approximate Keplerian elements at J2000 = 2000-01-01 12:00 UTC).",
+		"real.radius_km": "Mean radius in km.",
+		"real.semi_major_axis_au / semi_major_axis_km": "Size of the orbit, from the parent. Information only; the picture uses scene.orbit_radius.",
+		"real.period_days": "Sidereal orbital period in days.",
+		"real.eccentricity": "0 = circle. Used for the real ellipse shape.",
+		"real.inclination_deg / ascending_node_deg / perihelion_longitude_deg / mean_longitude_deg": "Orbit orientation and the position at J2000, in degrees, relative to the ecliptic.",
+		"real.rotation_hours": "Sidereal rotation period in hours, always positive. Obliquity above 90 degrees makes the spin retrograde (Venus, Uranus).",
+		"real.obliquity_deg": "Angle between the spin axis and the normal of the orbit plane, in degrees.",
+		"real.tidally_locked": "true = the texture's longitude 0 always faces the parent; there is no rotation_hours.",
+		"moon accuracy": "The Moon's orbit is a fixed ellipse. The real one precesses within years, so the Moon's place in the sky is only approximate.",
+		"scene.radius": "Drawn radius in scene units (artistic, not to scale).",
+		"scene.orbit_radius": "Drawn semi-major axis in scene units, from the parent.",
+		"scene.axis_longitude_deg": "Ecliptic longitude the north pole leans towards. Earth's 90 gives correct seasons; the others are chosen for a pleasing view.",
+		"scene.rotation_at_epoch": "Rotation phase at J2000 in turns. Earth's value puts daylight on the correct side for the displayed time.",
+		"look.color / color2": "Main colour (orbit line tint, HUD accent, texture fallback) and second colour of the procedural fallback.",
+		"look.fallback": "Procedural pattern used when the texture is missing: rocky, bands, continents or star.",
+		"look.atmosphere": "Optional rim glow: color, strength (0..1 or so), height in planet radii.",
+		"look.cloud_opacity": "Optional, 1 = as in the cloud texture; lower lets more of the ground show through.",
+		"look.ocean_glint": "Optional brightness of the Sun's reflection on water. Needs the map <id>_spec.png (white = open water).",
+		"look.rings": "Optional rings. inner_radii / outer_radii are in planet radii and must match the texture strip (left edge = inner, right edge = outer). shadow_strength is the darkness of the ring shadow on the planet.",
+		"info": "Ready-to-print facts for the HUD. An empty string means not applicable: hide that row.",
+		"settings.default_speed_index": "Index into SimClock.SPEED_STEPS (5 = 5 days per second).",
+		"settings.spin_cap_rev_per_second": "Fastest visible spin in turns per real second. Real spin is used below it; above it planets would flicker.",
+		"settings.ambient_*": "Flat light that keeps night sides from being pure black.",
+		"settings.sun_light_*": "The light the Sun casts on the planets.",
+		"settings.sun_surface_brightness / corona_*": "Look of the Sun itself. Above 1.0 feeds the glow. corona_size is in Sun radii.",
+		"settings.tonemapper / tonemap_white / exposure / glow_*": "Post-processing. tonemapper is filmic, aces or agx; tonemap_white is the brightness that becomes pure white (ignored by agx). glow_threshold must stay above the brightest planet so only the Sun glows.",
+		"settings.sky_brightness": "Brightness of the star background. Keep it low: it must stay behind the planets and the HUD.",
+		"settings.sky_rotation_deg / fallback_sky_rotation_deg": "Orientation in degrees of the star map and of the procedural sky that replaces it when it is missing. The map is in ecliptic coordinates, like the scene, so it needs no turn.",
+		"settings.orbit_line_*": "Orbit line width in pixels at 900 px window height, and peak opacity.",
+		"extras": "Background objects made from 3D models in assets/models/. They cannot be focused and have no label. A missing model is skipped. Built by scripts/space_extras.gd.",
+		"extras.asteroid_belt": "count rocks in total, spread over the models and between inner_radius and outer_radius (scene units from the Sun, densest in the middle). height is the typical distance from the ecliptic plane; min_size / max_size are the longest side of a rock. brightness multiplies the rock colours, so that distant rocks still show. period_years has one value per model: the rocks of one model revolve together. Another seed gives another arrangement.",
+		"extras.probe": "A probe in a circular orbit around parent, dish towards it. orbit_radius and length are in scene units; inclination_deg and node_deg orient the orbit. period_days is its simulated period, but one lap never takes less than min_seconds_per_orbit in real time."
+	},
+	"settings": {
+		"default_speed_index": 5,
+		"spin_cap_rev_per_second": 0.08,
+		"ambient_color": "#8fa3c8",
+		"ambient_energy": 0.16,
+		"sun_light_color": "#fff4e4",
+		"sun_light_energy": 1.25,
+		"sun_surface_brightness": 2.2,
+		"corona_strength": 0.9,
+		"corona_size": 4.0,
+		"tonemapper": "aces",
+		"tonemap_white": 4.0,
+		"exposure": 1.0,
+		"glow_intensity": 0.5,
+		"glow_threshold": 1.5,
+		"sky_brightness": 0.45,
+		"sky_rotation_deg": [
+			0,
+			0,
+			0
+		],
+		"fallback_sky_rotation_deg": [
+			62,
+			20,
+			0
+		],
+		"orbit_line_width_px": 1.5,
+		"orbit_line_opacity": 0.55
+	},
+	"extras": {
+		"asteroid_belt": {
+			"models": [
+				"asteroid_01.glb",
+				"asteroid_02.glb",
+				"asteroid_03.glb"
+			],
+			"count": 900,
+			"inner_radius": 58,
+			"outer_radius": 68,
+			"height": 0.7,
+			"min_size": 0.08,
+			"max_size": 0.35,
+			"period_years": [
+				4.2,
+				4.6,
+				5.0
+			],
+			"seed": 7,
+			"brightness": 1.8
+		},
+		"probe": {
+			"model": "space_probe.glb",
+			"parent": "earth",
+			"length": 0.42,
+			"orbit_radius": 2.6,
+			"inclination_deg": 24,
+			"node_deg": 40,
+			"period_days": 2,
+			"min_seconds_per_orbit": 40
+		}
+	},
+	"bodies": [
+		{
+			"id": "sun",
+			"name": "Sun",
+			"kind": "star",
+			"parent": null,
+			"hotkey": 0,
+			"real": {
+				"radius_km": 695700,
+				"rotation_hours": 609.12,
+				"obliquity_deg": 7.25
+			},
+			"scene": {
+				"radius": 8.0,
+				"axis_longitude_deg": 0
+			},
+			"look": {
+				"color": "#ffb648",
+				"color2": "#ff7a1c",
+				"fallback": "star"
+			},
+			"info": {
+				"type": "Star (yellow dwarf)",
+				"diameter": "1,391,400 km",
+				"distance": "Centre of the Solar System",
+				"period": "",
+				"day": "About 25 Earth days at the equator",
+				"moons": "",
+				"description": "A ball of hot plasma that holds more than 99% of all the mass in the Solar System."
+			}
+		},
+		{
+			"id": "mercury",
+			"name": "Mercury",
+			"kind": "planet",
+			"parent": "sun",
+			"hotkey": 1,
+			"real": {
+				"radius_km": 2439.7,
+				"semi_major_axis_au": 0.3871,
+				"period_days": 87.969,
+				"eccentricity": 0.20564,
+				"inclination_deg": 7.005,
+				"ascending_node_deg": 48.331,
+				"perihelion_longitude_deg": 77.458,
+				"mean_longitude_deg": 252.25,
+				"rotation_hours": 1407.6,
+				"obliquity_deg": 0.03
+			},
+			"scene": {
+				"radius": 0.8,
+				"orbit_radius": 18,
+				"axis_longitude_deg": 0
+			},
+			"look": {
+				"color": "#a89c90",
+				"color2": "#6b6058",
+				"fallback": "rocky"
+			},
+			"info": {
+				"type": "Rocky planet",
+				"diameter": "4,879 km",
+				"distance": "0.39 AU (58 million km)",
+				"period": "88 Earth days",
+				"day": "176 Earth days from sunrise to sunrise",
+				"moons": "None",
+				"description": "The smallest planet and the fastest: a day here, from sunrise to sunrise, lasts two of its years."
+			}
+		},
+		{
+			"id": "venus",
+			"name": "Venus",
+			"kind": "planet",
+			"parent": "sun",
+			"hotkey": 2,
+			"real": {
+				"radius_km": 6051.8,
+				"semi_major_axis_au": 0.72334,
+				"period_days": 224.701,
+				"eccentricity": 0.00678,
+				"inclination_deg": 3.395,
+				"ascending_node_deg": 76.68,
+				"perihelion_longitude_deg": 131.602,
+				"mean_longitude_deg": 181.979,
+				"rotation_hours": 5832.5,
+				"obliquity_deg": 177.36
+			},
+			"scene": {
+				"radius": 1.5,
+				"orbit_radius": 27,
+				"axis_longitude_deg": 30
+			},
+			"look": {
+				"color": "#e6c583",
+				"color2": "#b98a4a",
+				"fallback": "bands",
+				"atmosphere": {
+					"color": "#ffe2a8",
+					"strength": 0.45,
+					"height": 0.05
+				}
+			},
+			"info": {
+				"type": "Rocky planet",
+				"diameter": "12,104 km",
+				"distance": "0.72 AU (108 million km)",
+				"period": "225 Earth days",
+				"day": "117 Earth days from sunrise to sunrise",
+				"moons": "None",
+				"description": "The hottest planet, wrapped in thick clouds, and it spins backwards compared with most others."
+			}
+		},
+		{
+			"id": "earth",
+			"name": "Earth",
+			"kind": "planet",
+			"parent": "sun",
+			"hotkey": 3,
+			"real": {
+				"radius_km": 6371.0,
+				"semi_major_axis_au": 1.0,
+				"period_days": 365.256,
+				"eccentricity": 0.01671,
+				"inclination_deg": 0.0,
+				"ascending_node_deg": 0.0,
+				"perihelion_longitude_deg": 102.938,
+				"mean_longitude_deg": 100.465,
+				"rotation_hours": 23.9345,
+				"obliquity_deg": 23.44
+			},
+			"scene": {
+				"radius": 1.6,
+				"orbit_radius": 38,
+				"axis_longitude_deg": 90,
+				"rotation_at_epoch": 0.779057
+			},
+			"look": {
+				"color": "#2f6fc4",
+				"color2": "#5a7f3c",
+				"fallback": "continents",
+				"cloud_opacity": 0.8,
+				"ocean_glint": 0.5,
+				"atmosphere": {
+					"color": "#6fb1ff",
+					"strength": 0.8,
+					"height": 0.06
+				}
+			},
+			"info": {
+				"type": "Rocky planet",
+				"diameter": "12,742 km",
+				"distance": "1 AU (150 million km)",
+				"period": "365.25 days",
+				"day": "24 hours",
+				"moons": "1",
+				"description": "Our home, and the only place we know of with oceans of liquid water on its surface and life."
+			}
+		},
+		{
+			"id": "mars",
+			"name": "Mars",
+			"kind": "planet",
+			"parent": "sun",
+			"hotkey": 4,
+			"real": {
+				"radius_km": 3389.5,
+				"semi_major_axis_au": 1.52371,
+				"period_days": 686.98,
+				"eccentricity": 0.09339,
+				"inclination_deg": 1.85,
+				"ascending_node_deg": 49.56,
+				"perihelion_longitude_deg": 336.056,
+				"mean_longitude_deg": 355.447,
+				"rotation_hours": 24.6229,
+				"obliquity_deg": 25.19
+			},
+			"scene": {
+				"radius": 1.1,
+				"orbit_radius": 50,
+				"axis_longitude_deg": 355
+			},
+			"look": {
+				"color": "#c8643a",
+				"color2": "#7d3a22",
+				"fallback": "rocky",
+				"atmosphere": {
+					"color": "#ffb48a",
+					"strength": 0.25,
+					"height": 0.04
+				}
+			},
+			"info": {
+				"type": "Rocky planet",
+				"diameter": "6,779 km",
+				"distance": "1.52 AU (228 million km)",
+				"period": "687 Earth days (1.9 years)",
+				"day": "24 hours 40 minutes",
+				"moons": "2",
+				"description": "The red planet gets its colour from rusty dust and has the tallest known volcano, Olympus Mons."
+			}
+		},
+		{
+			"id": "jupiter",
+			"name": "Jupiter",
+			"kind": "planet",
+			"parent": "sun",
+			"hotkey": 5,
+			"real": {
+				"radius_km": 69911,
+				"semi_major_axis_au": 5.20289,
+				"period_days": 4332.59,
+				"eccentricity": 0.04839,
+				"inclination_deg": 1.304,
+				"ascending_node_deg": 100.474,
+				"perihelion_longitude_deg": 14.728,
+				"mean_longitude_deg": 34.396,
+				"rotation_hours": 9.925,
+				"obliquity_deg": 3.13
+			},
+			"scene": {
+				"radius": 5.0,
+				"orbit_radius": 78,
+				"axis_longitude_deg": 250
+			},
+			"look": {
+				"color": "#d9b38c",
+				"color2": "#96684a",
+				"fallback": "bands",
+				"atmosphere": {
+					"color": "#ffdcb4",
+					"strength": 0.22,
+					"height": 0.03
+				}
+			},
+			"info": {
+				"type": "Gas giant",
+				"diameter": "139,822 km",
+				"distance": "5.20 AU (778 million km)",
+				"period": "11.9 Earth years",
+				"day": "9 hours 56 minutes",
+				"moons": "Over 90",
+				"description": "The largest planet: its Great Red Spot is a storm wider than the Earth."
+			}
+		},
+		{
+			"id": "saturn",
+			"name": "Saturn",
+			"kind": "planet",
+			"parent": "sun",
+			"hotkey": 6,
+			"real": {
+				"radius_km": 58232,
+				"semi_major_axis_au": 9.53668,
+				"period_days": 10759.22,
+				"eccentricity": 0.05386,
+				"inclination_deg": 2.486,
+				"ascending_node_deg": 113.662,
+				"perihelion_longitude_deg": 92.599,
+				"mean_longitude_deg": 49.954,
+				"rotation_hours": 10.656,
+				"obliquity_deg": 26.73
+			},
+			"scene": {
+				"radius": 4.2,
+				"orbit_radius": 110,
+				"axis_longitude_deg": 165
+			},
+			"look": {
+				"color": "#e3cb98",
+				"color2": "#b08f5c",
+				"fallback": "bands",
+				"atmosphere": {
+					"color": "#ffe9bd",
+					"strength": 0.22,
+					"height": 0.03
+				},
+				"rings": {
+					"inner_radii": 1.22,
+					"outer_radii": 2.34,
+					"color": "#d8c3a0",
+					"shadow_strength": 0.8
+				}
+			},
+			"info": {
+				"type": "Gas giant",
+				"diameter": "116,464 km",
+				"distance": "9.54 AU (1,427 million km)",
+				"period": "29.5 Earth years",
+				"day": "10 hours 39 minutes",
+				"moons": "Over 250",
+				"description": "Its bright rings are made of countless pieces of ice and rock, yet are mostly only tens of metres thick."
+			}
+		},
+		{
+			"id": "uranus",
+			"name": "Uranus",
+			"kind": "planet",
+			"parent": "sun",
+			"hotkey": 7,
+			"real": {
+				"radius_km": 25362,
+				"semi_major_axis_au": 19.18916,
+				"period_days": 30688.5,
+				"eccentricity": 0.04726,
+				"inclination_deg": 0.773,
+				"ascending_node_deg": 74.017,
+				"perihelion_longitude_deg": 170.954,
+				"mean_longitude_deg": 313.238,
+				"rotation_hours": 17.24,
+				"obliquity_deg": 97.77
+			},
+			"scene": {
+				"radius": 2.6,
+				"orbit_radius": 142,
+				"axis_longitude_deg": 200
+			},
+			"look": {
+				"color": "#9fd9dc",
+				"color2": "#74b6c4",
+				"fallback": "bands",
+				"atmosphere": {
+					"color": "#bdf4ff",
+					"strength": 0.3,
+					"height": 0.04
+				}
+			},
+			"info": {
+				"type": "Ice giant",
+				"diameter": "50,724 km",
+				"distance": "19.2 AU (2,871 million km)",
+				"period": "84 Earth years",
+				"day": "17 hours 14 minutes",
+				"moons": "Over 25",
+				"description": "It is tipped over so far that it rolls around the Sun on its side."
+			}
+		},
+		{
+			"id": "neptune",
+			"name": "Neptune",
+			"kind": "planet",
+			"parent": "sun",
+			"hotkey": 8,
+			"real": {
+				"radius_km": 24622,
+				"semi_major_axis_au": 30.06992,
+				"period_days": 60182,
+				"eccentricity": 0.00859,
+				"inclination_deg": 1.77,
+				"ascending_node_deg": 131.784,
+				"perihelion_longitude_deg": 44.965,
+				"mean_longitude_deg": 304.88,
+				"rotation_hours": 16.11,
+				"obliquity_deg": 28.32
+			},
+			"scene": {
+				"radius": 2.5,
+				"orbit_radius": 170,
+				"axis_longitude_deg": 140
+			},
+			"look": {
+				"color": "#3f66d6",
+				"color2": "#2a3f9e",
+				"fallback": "bands",
+				"atmosphere": {
+					"color": "#7fa8ff",
+					"strength": 0.4,
+					"height": 0.04
+				}
+			},
+			"info": {
+				"type": "Ice giant",
+				"diameter": "49,244 km",
+				"distance": "30.1 AU (4,498 million km)",
+				"period": "165 Earth years",
+				"day": "16 hours 7 minutes",
+				"moons": "At least 16",
+				"description": "The most distant planet, with the fastest winds measured anywhere in the Solar System."
+			}
+		},
+		{
+			"id": "moon",
+			"name": "Moon",
+			"kind": "moon",
+			"parent": "earth",
+			"hotkey": 9,
+			"real": {
+				"radius_km": 1737.4,
+				"semi_major_axis_km": 384400,
+				"period_days": 27.3217,
+				"eccentricity": 0.0549,
+				"inclination_deg": 5.145,
+				"ascending_node_deg": 125.08,
+				"perihelion_longitude_deg": 83.35,
+				"mean_longitude_deg": 218.32,
+				"tidally_locked": true,
+				"obliquity_deg": 6.68
+			},
+			"scene": {
+				"radius": 0.43,
+				"orbit_radius": 4.2,
+				"axis_longitude_deg": 215.08
+			},
+			"look": {
+				"color": "#b9b6b0",
+				"color2": "#77736d",
+				"fallback": "rocky"
+			},
+			"info": {
+				"type": "Moon of Earth",
+				"diameter": "3,475 km",
+				"distance": "1 AU (384,400 km from Earth)",
+				"period": "27.3 days around Earth",
+				"day": "29.5 Earth days from sunrise to sunrise",
+				"moons": "None",
+				"description": "It always shows us the same face, and it is the only other world people have walked on."
+			}
+		}
+	]
+}
