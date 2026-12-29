@@ -285,11 +285,13 @@ func _chain(shot: String) -> void:
 		await ticks(1)
 	attack()
 	var second: int = mini(1, player.visual.attack_count - 1)
+	var timing: Dictionary = player.visual.get_attack_timing(second)
+	var middle: float = (timing.hit_start + timing.hit_end) * 0.5
 	var swings: Array[int] = [0]
 	player.visual.attack_hit_started.connect(func(_index: int) -> void: swings[0] += 1, CONNECT_ONE_SHOT)
 	for i: int in 180:
 		await ticks(1)
-		if swings[0] == 1 and player.rules.attack_time > player.visual.get_attack_timing(second).hit_start:
+		if swings[0] == 1 and player.rules.attack_time + 2.0 * DT > middle:
 			break
 	check(player.rules.attack_index == second, "the second swing of the chain")
 	await _shoot(shot)

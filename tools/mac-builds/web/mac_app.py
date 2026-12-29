@@ -45,6 +45,7 @@ CATEGORY = "public.app-category.action-games"
 MACH_O_64, FAT = 0xFEEDFACF, (0xCAFEBABE, 0xCAFEBABF)
 CPU_ARM64 = 0x0100000C
 LC_CODE_SIGNATURE = 0x1D
+CODE_DIRECTORY = 0xFADE0C02
 
 failures = 0
 
@@ -242,6 +243,12 @@ def compare_app(app: Path, electron: Path, overlay: Path) -> None:
     check(f"all {len(programs)} programs and libraries are arm64 and carry a signature", not wrong, wrong)
     plist = plistlib.loads((app / "Contents/Info.plist").read_bytes())
     program = f"Contents/MacOS/{plist['CFBundleExecutable']}"
+    # Otherwise our Info.plist would make the official signature invalid. Look again after every Electron update.
+    seals = sorted(name for name in found if "_CodeSignature" in name)
+    check("the official app folder has no seal that the overlay could break", not seals, seals[:3])
+    if program in programs:
+        slots = special_slots(app / program)
+        check("the main program's signature does not cover Info.plist", slots == 0, f"{slots} special slots")
     check(f"Info.plist names a program that exists ({program})", program in programs and os.access(app / program, os.X_OK))
     icon = app / "Contents/Resources" / plist["CFBundleIconFile"]
     check("Info.plist names an icon that exists", icon.is_file() and icon.read_bytes()[:4] == b"icns")
@@ -271,6 +278,22 @@ def macho(path: Path) -> tuple[int, bool] | None:
         signed |= command == LC_CODE_SIGNATURE
         offset += length
     return cpu, signed
+
+
+def special_slots(path: Path) -> int | None:
+    """How many things besides its own bytes (Info.plist, sealed files...) the program's signature covers."""
+    data = path.read_bytes()
+    count = struct.unpack_from("<I", data, 16)[0]
+    offset = 32
+    for _ in range(count):
+        command, length, start = struct.unpack_from("<3I", data, offset)
+        if command == LC_CODE_SIGNATURE:
+            for index in range(struct.unpack_from(">I", data, start + 8)[0]):
+                blob = start + struct.unpack_from(">I", data, start + 12 + 8 * index + 4)[0]
+                if struct.unpack_from(">I", data, blob)[0] == CODE_DIRECTORY:
+                    return struct.unpack_from(">I", data, blob + 24)[0]
+        offset += length
+    return None
 
 
 # ---- Browser launcher ----------------------------------------------------------------------------

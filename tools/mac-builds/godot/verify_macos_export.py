@@ -514,8 +514,11 @@ def check_included(pack: Pack, project: Path, files: list[str], filters: list[st
     if not raw and not wrong:
         report.check(False, f"pack: include_filter '{text}' adds files", "no file in the project fits")
         return
-    report.check(not wrong, f"pack: include_filter '{text}' added {len(raw)} file(s), same bytes as in the project "
-                            f"({some(raw, 20)})", some(wrong))
+    if wrong:
+        report.check(False, f"pack: include_filter '{text}' adds files", some(wrong))
+    else:
+        report.check(True, f"pack: include_filter '{text}' added {len(raw)} file(s), same bytes as in the project "
+                           f"({some(raw, 20)})")
     if converted:
         report.add("info", f"pack: {len(converted)} file(s) that fit include_filter are there in converted form")
 
@@ -539,7 +542,7 @@ def check_left_out(pack: Pack, project: Path, files: list[str], expected: list[s
         users = [source for source, text in sources.items() if quoted.search(text)]
         if users:
             named.append(f"{path} (named in {some(users, 2)}; is include_filter complete?)")
-    report.check(not named, f"pack: the game names none of the {len(left_out)} project file(s) that were left out",
+    report.check(not named, f"pack: the game asks for no file that was left out ({len(left_out)} left out)",
                  some(named))
 
 
@@ -738,7 +741,8 @@ def main() -> int:
     if args.show_preset:
         preset = choose_preset(project, args.arch, args.preset)
         if not preset:
-            parser.error(f"no macOS preset for {args.arch or 'any architecture'} in {args.project}/export_presets.cfg")
+            wanted = f"named '{args.preset}'" if args.preset else f"for {args.arch or 'any architecture'}"
+            parser.error(f"no macOS preset {wanted} in {args.project}/export_presets.cfg")
         for key in ("name", "binary_format/architecture", "export_path"):
             print(preset.get(key, ""))
         return 0

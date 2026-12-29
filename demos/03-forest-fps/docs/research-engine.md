@@ -3,8 +3,8 @@
 Question: what is it like for a team of AI agents to build a 3D game with a web engine that consists of code
 only, compared with Godot, and what should we do next time?
 
-State on 29 December 2026, 07:00 UTC, during the third round of work.
-<!-- refresh: date and round -->
+State on 29 December 2026, 17:00 UTC, after the third round of work and a final pass, with the final forest and
+the final rifle.
 
 Engine: Three.js 0.188.0 (its makers count "r188") in headless Chromium, on a Linux container with 4 shared
 CPUs and no graphics card. The document has the same order as the [findings from demo
@@ -37,17 +37,17 @@ verified_: nobody has checked it.
 ## 1. Summary
 
 1. **It works, as far as we can tell without a Mac.** Seven workers built the forest, the rules of the game,
-   rifle, displays and sound in two rounds. After round 2 the manager's run gave 315 passing unit tests and
-   34 of 35 passing browser tests (measured). The game has two runtime dependencies.
+   rifle, displays and sound in two rounds. After a third round and a final pass all 434 unit tests and
+   all 51 browser tests pass (measured). The game has two runtime dependencies.
 2. **The working loop is the strength of the web.** There is no import step and no engine to install. The
    build takes about one second (measured), and the tests drive the real game inside a real browser.
 3. **The amount of code is the price.** Three.js draws triangles; batching plants, levels of detail, shadow
    set-up, the main loop, collisions, input, sound and menus were all written here. Reading and drawing the
-   shared forest took about 3,300 lines, against about 2,000 in Godot (counted, section 8).
-4. **Grouping decides the draw calls, not the engine.** The same plant list costs about 97 draw calls per
-   picture here and 967 in demo 02, both on Medium (measured in each project, not under equal conditions).
-   Ours is one batch per model for the whole map; theirs was one per 25 m cell, and shadows are drawn
-   several times.
+   shared forest took about 3,300 lines, against about 2,800 in Godot (counted, section 8).
+4. **Grouping decides the draw calls, not the engine.** The same plant list cost about 97 draw calls per
+   picture here and 1,064 in demo 02, both on Medium (measured in each project, not under equal conditions).
+   Ours is one batch per model for the whole map; theirs was one per model and 25 m cell, and shadows were
+   drawn four times. After regrouping, demo 02 needs 303.
 5. **Tests did not notice what a player would.** A sight dot that was "centred" but nearly invisible, a
    reload bar that was missing, water that glowed: only opened pictures showed them. In turn, tests found
    faults no picture shows.
@@ -69,30 +69,27 @@ synthesized sound. The [README](../README.md) describes it for players. A manage
 parts of the browser in a throwaway project, then wrote the shared rules, the type file and one brief per
 worker.
 
-| Round | Worker                 | Result                                                                   | Unit tests, reported                           |
-| ----- | ---------------------- | ------------------------------------------------------------------------ | ---------------------------------------------- |
-| 1     | Shell                  | Start-up, main loop, input, settings, test hook, picture tool            | 41, and 10 browser tests                       |
-| 1     | World                  | Map reader, stand-in forest, ground, plants, water, sky, shadows         | 47                                             |
-| 1     | Simulation             | Walking, collisions, rifle rules, targets, without any drawing           | 129                                            |
-| 2     | Player and HUD         | Camera movement, panels, crosshair, ammunition                           | 65 in the folders touched                      |
-| 2     | Rifle                  | Aiming, clips, flash, casings, bullet marks, targets                     | 175 with the simulation, and 6 browser tests   |
-| 2     | Sound                  | 36 one-shot sounds, wind, river, birds                                   | 28, and 5 browser tests                        |
-| 2     | World tune-up          | A cheap Low level, clearer water, recovery after a lost graphics context | 74 in the folders touched, and 6 browser tests |
-| 3     | Four at once, then one | Benchmark, real rifle, fog and tools, these documents; then a final pass | under way                                      |
+| Round | Worker         | Result                                                                   | Unit tests, reported                           |
+| ----- | -------------- | ------------------------------------------------------------------------ | ---------------------------------------------- |
+| 1     | Shell          | Start-up, main loop, input, settings, test hook, picture tool            | 41, and 10 browser tests                       |
+| 1     | World          | Map reader, stand-in forest, ground, plants, water, sky, shadows         | 47                                             |
+| 1     | Simulation     | Walking, collisions, rifle rules, targets, without any drawing           | 129                                            |
+| 2     | Player and HUD | Camera movement, panels, crosshair, ammunition                           | 65 in the folders touched                      |
+| 2     | Rifle          | Aiming, clips, flash, casings, bullet marks, targets                     | 175 with the simulation, and 6 browser tests   |
+| 2     | Sound          | 36 one-shot sounds, wind, river, birds                                   | 28, and 5 browser tests                        |
+| 2     | World tune-up  | A cheap Low level, clearer water, recovery after a lost graphics context | 74 in the folders touched, and 6 browser tests |
+| 3     | Four at once   | Benchmark, real rifle, fog and tools, these documents                    | 411 in all, and 49 browser tests               |
+| 3     | Final pass     | Larger far targets, a notice before slow changes, sound start, one check | 434 in all, and 51 browser tests               |
 
-<!-- refresh: round 3 row, from reports 08 to 12 -->
-
-| Size of the project, counted on 29 December, 07:00 UTC | Lines  |
+| Size of the project, counted on 29 December, 17:00 UTC | Lines  |
 | ------------------------------------------------------ | ------ |
-| Game code, shader text and styles included             | 20,400 |
-| Unit tests and their helpers                           | 5,800  |
-| Browser tests                                          | 1,800  |
+| Game code, shader text and styles included             | 20,500 |
+| Unit tests and their helpers                           | 6,000  |
+| Browser tests                                          | 1,900  |
 | Tools in `scripts/`                                    | 3,900  |
 
-<!-- refresh: wc -l over src, tests, scripts; tests from `npx vitest run` and `npx playwright test --list` -->
-
-On that tree all 411 unit tests passed (measured). 48 browser tests exist; they were not run for this
-document. The instructions took about 11,400 words before round 1 and 8,200 more for round 2 (counted).
+On that tree all 434 unit tests and all 51 browser tests passed, in the project folder and in a fresh copy
+after `npm ci` (measured). The instructions took about 11,400 words before round 1 and 8,200 more for round 2 (counted).
 
 **What it is made of.** All versions are fixed.
 
@@ -120,7 +117,7 @@ document. The instructions took about 11,400 words before round 1 and 8,200 more
 
 | Means               | What it does                                                                                                              | Where                                                       |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| Type file           | Every type the parts share, with units and directions in comments. No running code                                        | [`contracts.ts`](../src/core/contracts.ts), about 910 lines |
+| Type file           | Every type the parts share, with units and directions in comments. No running code                                        | [`contracts.ts`](../src/core/contracts.ts), about 930 lines |
 | Event bus           | Parts report what happened ("shot", "footstep"). Sound and HUD only listen                                                | [`events.ts`](../src/core/events.ts)                        |
 | One folder per part | Each worker owns folders. World, player, rifle, sound and HUD do not import each other; they share the rules in `src/sim` | `src/*`                                                     |
 | Stand-ins           | Box rifle, generated forest, silent sound: the game ran before the parts existed                                          | -                                                           |
@@ -141,7 +138,7 @@ the code.
 - **Everyone built into the same output folder** and overwrote each other's game. Now each worker has a
   folder and a port with his number.
 - **Who may change the contract?** The rule that worked: anyone may add, marked with the brief's number;
-  only the manager may rename or remove. By round 3 it had 23 such marks (counted).
+  only the manager may rename or remove. By round 3 it had 24 such marks (counted).
 - **Types do not carry meaning.** `fog.density` was a number in both programs. Three.js squares it and Godot
   does not, so the same forest had 10 % haze at 50 m in one and 28 % in the other (calculated). The map now
   means the plain formula, and the game replaces two lines of Three.js's shader text
@@ -174,9 +171,9 @@ browser reads the same `.glb` model and `.jpg` files that the art teams wrote.
 - **Raw numbers stay raw.** The height file is 401 x 401 numbers of 16 bits, read in a few lines.
 - **HTML for displays.** Text is sharp at any screen scale, sliders and buttons exist, and a test can ask
   whether two boxes overlap.
-- **One bundle to hand over.** The built game is a folder of static files: 936 kB of code (268 kB
-  compressed), 10.7 MB of forest and 4.2 MB of rifle (measured).
-  <!-- refresh: output of vite build; scripts/asset-audit.mjs -->
+- **One bundle to hand over.** The built game is a folder of static files: 939 kB of code (270 kB
+  compressed), 10.7 MB of forest and 4.2 MB of rifle (measured). Source maps would add 4.6 MB; they are left out
+  unless asked for.
 
 **Names in the model file are the contract with the art team.** The game looks for `muzzle`, `eject`, `aim`
 and `magazine` in the rifle, and for clips called `fire` or `reload`. Times such as "the magazine clicks in"
@@ -265,9 +262,9 @@ about 90 % of a frame.
   happen. The first version of the wading recipe photographed dry land on another map without complaint.
 - **Measure visibility by drawing.** A free line to a target says nothing about leaves and grass, which are
   not solid. A tool now counts the pixels of each target that survive in the picture. It showed that only 2
-  of 7 targets were clear from the start, so the map team opened lanes. On the final map 4 are at least 91 %
-  uncovered (reported); two of those look small, at 38 and 57 m.
-  <!-- refresh: result of scripts/target-sight.mjs, if the map changes again -->
+  of 7 targets were clear from the start, so the map team opened lanes. Then 4 were uncovered, but the gongs
+  at 38 and 57 m were only 44 and 19 pixels in size. The game now hangs larger steel farther out, with slightly
+  self-lit paint: 62 pixels or more each, and 5 of 7 clear (measured).
 - **Rebuild what you doubt, and see the test fail.** The world worker removed the environment map's repair
   in a scratch copy, and the test failed as it should (reported).
 
@@ -295,31 +292,19 @@ Safari.
 
 ### First check on the Mac
 
-In this order, because each step tells whether the next is worth doing. A sentence per step is enough.
+The list for the owner is [first-run-on-a-mac.md](first-run-on-a-mac.md): one screen, with the benchmark first. It
+merges the questions that the workers for rifle, sound and shell had left open.
 
-1. **Does it start?** Follow the [README](../README.md#run-it) in Chrome. Write down any message on the
-   start panel.
-2. **Benchmark.** Click it on the start panel and leave the window in front for about a minute. Then "Copy
-   results" and send the text. This is the most valuable minute of the list.
-3. **Speed by eye.** Play on the advised level. Turn quickly, and run through the trees. Does it stutter,
-   above all at the first shot and the first reload?
-4. **Mouse and trackpad.** Is the turning speed right? Can you hold W and turn on the trackpad at the same
-   time? Does a two-finger click aim, and is E comfortable?
-5. **The rifle.** Fire a full magazine, then watch the reload. Do recoil, flash and movement look right? Is
-   the aiming dot easy to see in the sun?
-6. **Sound.** Is the shot a rifle or a drum? Do the reload clicks match the picture? Are footsteps annoying
-   after a minute? Can you hear wind and river at all?
-7. **Leaving and returning.** Press Esc, click at once, then again. Cmd+Tab away and back. Try Fullscreen,
-   then Esc.
-8. **Flicker.** Walk slowly and watch grass, far leaves and shadow edges.
-9. **The same in Safari,** at least steps 1, 2, 4 and 6. Sound may need a second click there.
-10. **Medium or High?** If both run smoothly, is there a difference worth having? In our pictures there is
-    little.
+What the answers would change:
 
-Values to change after steps 4 and 5: `sensitivity` in [`settings.ts`](../src/app/settings.ts), the tables
-at the top of [`feel.ts`](../src/player/feel.ts) (camera), [`rig.ts`](../src/weapon/rig.ts) (rifle) and
-[`weapon.ts`](../src/sim/weapon.ts) (recoil). After step 2: `maxPixels` in
-[`quality.ts`](../src/app/quality.ts).
+- Turning speed: `sensitivity` in [`settings.ts`](../src/app/settings.ts). Camera movement: the table at the top of
+  [`feel.ts`](../src/player/feel.ts).
+- Rifle movement: [`rig.ts`](../src/weapon/rig.ts). Recoil: [`weapon.ts`](../src/sim/weapon.ts).
+- Size of far targets: `TARGET_SIZE` in [`targets.ts`](../src/sim/targets.ts). Their glow: `PAINT_GLOW` in
+  [`range.ts`](../src/weapon/targets/range.ts).
+- Loudness of wind, leaves and river: `WIND_DB`, `LEAVES_DB`, `RIVER_DB` in
+  [`ambience.ts`](../src/audio/ambience.ts).
+- Speed: `maxPixels` and the other numbers per level in [`quality.ts`](../src/app/quality.ts).
 
 ## 7. Renderer and performance
 
@@ -336,8 +321,6 @@ with `scripts/shot.mjs`; they do not depend on the machine).
 | Ground, water, bark                 | simple       | full             | full           |
 | Anisotropic filtering               | off          | 4x               | 8x             |
 | At most so many pixels              | 1.3 million  | 2.5 million      | 5 million      |
-
-<!-- refresh: shot.mjs --pose spawn --pose forest --pose river --steps 60; src/app/quality.ts -->
 
 The budget was set before any drawing: 350 draw calls and 1.2 million triangles on Medium. The counts keep
 it. Whether the budget itself is right for a MacBook is not verified.
@@ -357,10 +340,18 @@ it. Whether the budget itself is right for a MacBook is not verified.
   verified.
 - **What did not help:** building the programs in the background (`compileAsync`) did not shorten the first
   frame (reported).
+- **A new graphics level is as slow as the first frame,** because it builds 16 or 17 shader programs. The game
+  cannot avoid that, so it says so: a notice is painted first, and the level changes two frames later. A browser
+  test writes down every painted picture and proves the order.
+- **Starting the sound cost a frame.** On Low the first frame after the click took 1.9 times as long as a normal
+  one. The cause was not our code: the browser reads its tables for sounds from a direction (HRTF) when the first
+  such sound source is made. Two unused sources, made while the game loads, bring the ratio to 1.05, against 0.99
+  without any sound (medians of 5 and 7 starts, measured). Loading takes about half a second longer here.
 
 Earlier times of 4 to 27 s per frame, from an overloaded machine, should not be compared with any of these.
 
-**Results from a real Mac.** Empty until somebody runs `?bench=1`.
+**Results from a real Mac.** Empty until somebody runs `?bench=1`. The time of the graphics chip, `gpuMs` in the
+result, is experimental: its code is tested only with an imitation, because no machine here offers the timer.
 <!-- refresh: fill from the benchmark's JSON; one column per level -->
 
 | Computer, browser, window size | Low: average / slowest 1 % (frames per second) | Medium | High | Advice given |
@@ -378,14 +369,14 @@ the first frame; whether anything stutters while memory is cleaned up; heat and 
 
 The same plant list, two teams, the same days. The games differ: demo 02 is seen from behind an animated
 warrior and has no sound; demo 03 shows a rifle and has sound, settings and a benchmark. So total lines
-compare badly (about 7,200 of game code and shaders there, 20,400 here). The forest compares best, and even
+compare badly (about 8,200 of game code and shaders there, 20,500 here). The forest compares best, and even
 there the features are not identical.
 
 |                                | Web: Three.js, TypeScript, Vite                                                                                      | Godot 4.8                                                                                                      | Better for agents (judged) |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------- |
 | **Authoring**                  | Only text. A strict type check of the whole project before running                                                   | Text works too, but classes need an import run, and settings files are edited beside code                      | Web                        |
-| **Code for the shared forest** | About 3,300 lines, plus 1,470 for a generated stand-in forest                                                        | About 1,570 lines and 410 of shaders, with a simpler stand-in                                                  | Godot                      |
-| **Testing**                    | 315 unit tests in 10 s without a browser, then the real game in Chromium                                             | 1,333 checks headless, the running game included                                                               | Equal                      |
+| **Code for the shared forest** | About 3,300 lines, plus 1,470 for a generated stand-in forest                                                        | About 2,240 lines and 560 of shaders, with a simpler stand-in; 1,570 and 410 before its draw calls were cut    | Godot                      |
+| **Testing**                    | 434 unit tests in 25 s without a browser, then the real game in Chromium                                             | 1,333 checks headless, the running game included                                                               | Equal                      |
 | **Look out of the box**        | Bare: shadows, fog, reflections and tone mapping need work. The result is close to demo 02's (seen)                  | Soft corner shadows, cascades and sky light are settings                                                       | Godot                      |
 | **Asset pipeline**             | Files are used as they are; names are found at run time, and a missing file is a clear 404                           | Import adds mipmaps and settings, but resamples clips, recolours hidden pixels, and reports success on failure | Web                        |
 | **Character animation**        | Clips and simple mixing exist; the state logic would be ours. Not tried here                                         | Blend spaces, state machines and bone filters, all usable from code                                            | Godot                      |
@@ -398,17 +389,17 @@ there the features are not identical.
 **Sources.** Demo 02's numbers are from its [research document](../../02-action-rpg/docs/research-engine.md)
 and its source files (lines counted on 29 December); the Mac app's are from demo 01's [build
 notes](../../01-solar-system/docs/research-macos-build.md).
-<!-- refresh: demo 02's draw calls and line counts after its second round -->
-
 **The draw calls again.** Godot is not slower by nature. Demo 02 made a batch for each model in each cell of
-the map, up to 1,124 of them, and draws shadows for up to four distances. We draw one shadow map. Demo 02 is
-now merging its batches, an approach that needs the same kind of code we wrote. The lesson for either
-engine: decide the grouping before writing the loader.
+the map, up to 1,124 of them, and drew shadows for up to four distances. We draw one shadow map. Demo 02 has
+since merged all plants of a cell into one mesh, and needs 303 draw calls and 861,000 triangles on Medium,
+before 1,064 and 2,338,000 (its own measurement, at the most expensive of six viewpoints). That took about 700
+more lines, the same kind of code we wrote. The lesson for either engine: decide the grouping before writing
+the loader.
 
 **Where demo 02's notes and ours disagree**
 
-- _Is about 970 draw calls a problem?_ Its worker first called it a light load for an Apple chip; its
-  research document calls it high; our budget was 350. Nobody has measured. The first Mac run should settle
+- _Were about 970 draw calls a problem?_ Its worker first called it a light load for an Apple chip; its
+  research document called it high; our budget was 350. Nobody has measured. The first Mac run should settle
   it.
 - _Can a 16-bit PNG carry heights?_ Demo 02 says no, because Godot reads it as 8-bit. In the browser it can,
   with `fast-png` (measured in our first tests). Both games use the raw file anyway.
@@ -473,5 +464,6 @@ For the next agents:
 - Do Safari and Firefox behave like Chromium with the captured pointer, sound and full screen?
 - Would WebGPU, or a ready batching add-on, make a difference on a real chip?
 - Does the picture stay smooth when the display shows 120 frames per second and the rules run at 60?
-- Do the two forests look alike side by side on the same screen, now that both use the same fog formula?
-  <!-- refresh: once demo 02 confirms its formula -->
+- Do the two forests look alike side by side on the same screen? Since 29 December both use the same fog
+  formula and density (read in demo 02's `sky_builder.gd`), but demo 02 finds its distant trees paler and dims
+  the fog's colour by eye.

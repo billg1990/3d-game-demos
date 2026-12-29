@@ -13,7 +13,6 @@ bridge](docs/screenshots/river.jpg), [wading](docs/screenshots/wading.jpg), [the
 panel](docs/screenshots/pause.jpg), [the debug numbers](docs/screenshots/debug.jpg),
 [low](docs/screenshots/quality-low.jpg) and [high](docs/screenshots/quality-high.jpg) graphics, [all on one
 sheet](docs/screenshots/sheet.jpg).
-<!-- refresh: all pictures, with scripts/tour.mjs, when art or game have changed -->
 
 > **Not tried on a real computer yet.** Every picture was drawn on Linux by software, without a graphics
 > chip. Nobody has played the game on a Mac, measured its speed there, or heard its sound.
@@ -85,15 +84,14 @@ Fullscreen button.
 
 ## If it runs slowly
 
-1. Press **G**, or choose Low under Graphics on the pause panel. Low is a different, simpler way of drawing,
-   not only a shorter view. Antialiasing (smooth edges) changes only after the page is loaded again.
+1. Press **G**, or choose Low under Graphics on the pause panel. The first change to a level takes a moment;
+   "Changing graphics..." stands at the top of the picture until it is done. Low is a different, simpler way
+   of drawing, not only a shorter view. Antialiasing (smooth edges) changes only after the page is loaded again.
 2. Make the browser window smaller.
 3. Run the **benchmark**: the link on the start panel, or `?bench=1` at the end of the address. It walks
    through the forest by itself on each graphics level, for about a minute in all, and then says which level
    suits the computer. "Copy results" puts the numbers on the clipboard. Please send them to us: they would
    be the first from a real computer.
-
-<!-- refresh: check the texts and the length of the benchmark against 08-shell-bench.report.md -->
 
 A first visit starts on Medium, or on Low if the browser draws without a graphics chip. The game never
 changes the level by itself. If it runs below 30 frames per second for five seconds, it tells you once.
@@ -103,7 +101,6 @@ changes the level by itself. If it runs below 30 frames per second for five seco
 **The forest** is 200 m across, with trails, a river, a wooden bridge and a ford. It has 856 trees and about
 10,000 tufts of grass, ferns, flowers and reeds. You can wade through the river anywhere; deep water slows
 you down. There are no enemies.
-<!-- refresh: counts from public/assets/forest/map.json -->
 
 **Seven steel targets** of three kinds stand in the forest:
 
@@ -111,10 +108,9 @@ you down. There are no enemies.
 - _Plate_ (two): falls over with a thud and stands up again after about four seconds.
 - _Spinner_ (one): a paddle that turns round its axle, faster the farther from the axle you hit it.
 
-<!-- refresh: how many targets can be seen from the start, from scripts/target-sight.mjs -->
-
-Four of them have a free line from the starting point, two of these far away and small. Follow the trails to
-find the other three.
+Four of them are in view as soon as you start, a fifth when you turn left, and a small one far off when you
+turn right. The last is hidden by a rise near the river; follow the trails. As on a real range, the steel is
+larger the farther it hangs from the starting point, up to 1.8 times.
 
 **The rifle** is an invented model, the FR-27 Kestrel. It fires automatically or in single shots, 30 rounds
 per magazine, with unlimited magazines, and reloads by itself shortly after the last round. Shots leave
@@ -143,13 +139,13 @@ npm test                                      # unit tests: logic, sound numbers
 npm run e2e                                   # browser tests of the built game (after npm run build)
 node scripts/shot.mjs --pose spawn --out a.png    # one picture of the built game; --help for more
 node scripts/tour.mjs                             # remakes docs/screenshots from dist/
+npm run build:maps                                # a build with source maps, for a browser's developer tools
 ```
 
 `npm run check` runs ESLint, Prettier, the type check, the unit tests, the build, a check for absolute
-addresses, an audit of the art files, and the browser tests. With software drawing this takes several
+addresses, an audit of the art files, and the browser tests. With software drawing this takes about ten
 minutes (`-- --skip-e2e` leaves out the slow part). On another computer, `npx playwright install chromium`
-fetches the browser that tests and pictures need. <!-- refresh: list of stages, from scripts/check.mjs
---help -->
+fetches the browser that tests and pictures need.
 
 ```
 index.html, src/main.ts   the page and the start of the program
@@ -168,9 +164,8 @@ public/assets/, docs/     art; research notes and pictures
 [`shared/forest-kit`](../../shared/forest-kit/MANIFEST.md), made by scripts in `tools/forest-kit/` and
 copied to `public/assets/forest/`. The rifle and its movements come from
 [`tools/weapon-pipeline`](../../tools/weapon-pipeline/README.md); its files are described in
-[`public/assets/weapons/MANIFEST.md`](public/assets/weapons/MANIFEST.md). Muzzle flash, dust, bullet marks
-and the targets are made by the game's own code.
-<!-- refresh: muzzle flash and casing may come from the weapon kit's extra files, see rifle.meta.json -->
+[`public/assets/weapons/MANIFEST.md`](public/assets/weapons/MANIFEST.md). Muzzle flash, casing and dropped
+magazine are among them. Dust, bullet marks and the targets are made by the game's own code.
 
 **Licences.** The code and the art made by agents are under the repository's [MIT licence](../../LICENSE).
 The game contains two libraries, both MIT: [Three.js](https://threejs.org) and
@@ -179,7 +174,7 @@ The game contains two libraries, both MIT: [Three.js](https://threejs.org) and
 ## Known limits
 
 - **Never run on a real Mac or a real graphics chip.** Speed, trackpad feel, full screen and Safari are
-  unproven. The [first things to check](docs/research-engine.md#first-check-on-the-mac) are listed.
+  unproven. [Five minutes on a Mac](docs/first-run-on-a-mac.md) would settle most of it.
 - **The sound has never been heard by anyone.**
 - Desktop only: it needs a keyboard and a mouse or trackpad. There are no touch controls.
 - No enemies, no score, no saving of progress. Only the settings are kept.

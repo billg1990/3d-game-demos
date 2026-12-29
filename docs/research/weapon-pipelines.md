@@ -139,7 +139,7 @@ Everything in this section was run here (T) unless marked otherwise. Blender run
 | The same with contact sheets and videos | 10 min (599 s, with the bakes already cached) | Not recorded |
 | Rebuild after a paint change | 1 to 2 min | About 76 s |
 | Khronos file validator | 0 errors, 6 warnings (missing tangents, left out on purpose), 3 notices | The same |
-| Repeatability | @@VERIFY@@ | Byte-identical in three builds |
+| Repeatability | Byte-identical: `build.py --verify` rebuilt all five kit files from nothing in a new folder (555 s) and each matched the shipped checksum | Byte-identical in three builds |
 
 <!-- /FINAL-NUMBERS-MODEL -->
 

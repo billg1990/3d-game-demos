@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests of the Mac installer and of build.sh, on Linux.
 #
-#   tests/run_tests.sh                     every case, on small stand-in apps (about a minute)
+#   tests/run_tests.sh                     every case, on small stand-in apps (20-60 seconds)
 #   tests/run_tests.sh --builds <folder>   installs everything from a finished builds folder and compares each
 #                                          app with its zip files (build.sh runs this after every build)
 #

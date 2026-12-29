@@ -21,7 +21,7 @@ fetched by the owner with one line in Terminal. Nothing here was ever run on a M
 tools/mac-builds/build.sh all                                    # build what is committed, into builds/mac/
 tools/mac-builds/build.sh 02                                     # only demo 02; the others stay as they are
 tools/mac-builds/build.sh all --source worktree --out <folder>   # try out uncommitted files; never commit the result
-tools/mac-builds/tests/run_tests.sh                              # every test case, on stand-ins (20 seconds)
+tools/mac-builds/tests/run_tests.sh                              # every test case, on stand-ins (20-60 seconds)
 tools/mac-builds/tests/run_tests.sh --builds <folder>            # install everything from a finished folder and compare
 ```
 

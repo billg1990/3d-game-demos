@@ -181,7 +181,7 @@ async function firstStart() {
   });
   await clickOn(app, page.locator('button.start'));
   same('a click on the start button captures the pointer', await until(() => lockedTo(page)), 'game');
-  same('and the game is being played', await state(page), 'playing');
+  same('and the game is being played', await until(async () => (await state(page)) === 'playing'), true);
   await page.evaluate(() => (window.seen = []));
   const keys = {
     W: 'KeyW',

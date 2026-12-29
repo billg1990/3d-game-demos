@@ -17,6 +17,15 @@ previews/            anim_* clips, model_* model, extras_* extras, baseline_* fr
 checksums.sha256     sha256 of the shipped files
 ```
 
+## State
+
+Shipped on 2026-12-29, 17:06 UTC, with `build.py --model detailed --ship`: `rifle.glb` (39,915 triangles, 4,162,860 bytes),
+`rifle.meta.json`, `casing.glb`, `magazine.glb`, `muzzle_flash.png`, 4,780,386 bytes together. `build.py --verify` then
+rebuilt all five from nothing and they matched `checksums.sha256` ("OK in 555 s"). Times of that day on a shared machine
+with two threads: 424 s for a build from nothing without previews, 599 s with previews and cached bakes.
+Not checked anywhere: a real graphics card, a Mac, a person watching the clips at full speed.
+How the method was found and how good the result is: [docs/research/weapon-pipelines.md](../../docs/research/weapon-pipelines.md).
+
 ## Setup
 
 Python 3.13 with Blender as a module, outside the repo:
@@ -83,6 +92,10 @@ node tools/weapon-pipeline/viewer/preview.js rifle.glb rifle.meta.json out/ relo
 are a sheet (`anim_<clip>_sheet.jpg`) and a real-time video per clip, `anim_reload_side_sheet.jpg` for the mechanism, and
 `anim_reload_before_after.jpg` (made once by hand from two builds; `build.py` does not renew it). The game adds its own
 recoil, sway, muzzle flash and red dot, none of which is in these pictures.
+
+`previews/extras_*.jpg` and `previews/doc_*.jpg` are not renewed by `build.py` either. The extras pictures were composed
+once by hand and show the first version of the rifle next to the extras; the `doc_*` figures belong to the research
+document and show the shipped kit (`doc_in_game.jpg`: in a build of demo 03).
 
 ## Conventions
 
