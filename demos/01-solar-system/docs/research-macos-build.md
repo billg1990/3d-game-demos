@@ -6,6 +6,14 @@ How does it do that, and how much of it can it check?
 State on 2026-12-28. Engine: Godot 4.8-stable (commit 6b1d9928d). Steps for the player are in
 [run-on-mac.md](run-on-mac.md).
 
+> **Note of 29 December 2026.** GitHub Actions is switched off at the owner's request, so the workflow, artifacts and
+> release steps described here no longer run. The files are kept in [ci-disabled/](ci-disabled/README.md), and links to
+> `.github/` below lead nowhere. The three export tools are now thin wrappers around `tools/mac-builds/godot/` and need the
+> whole repository. The app is built on Linux, committed, and installed with one line in Terminal. What replaced
+> this page's route, and the results of the later workflow run 52412123107 (second start: 10 seconds):
+> [Bringing agent-made games to a Mac](../../../docs/research/mac-distribution.md). The rest of this page is unchanged,
+> as the record of our only measurements on a Mac.
+
 > **The app was checked and started on a GitHub-hosted Mac, not on a real desktop.** The first
 > [workflow run](https://github.com/billg1990/3d-game-demos/actions/runs/52409951823) (macOS 26.7.3, virtual
 > Apple M1) accepted the signature and drew the game with Metal. Nobody has looked at the pictures from

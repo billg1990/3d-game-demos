@@ -36,7 +36,7 @@ document](../../01-solar-system/docs/research-engine.md))
 ## 1. Summary
 
 1. **It works, as far as we can tell without a Mac.** Agents wrote the level, the controller, the animation logic, the
-   camera and the display as text. @CHECKS@ automated checks pass (measured).
+   camera and the display as text. 3,418 automated checks pass (measured).
 2. **The complete animation logic can be written and tested as code, without a window.** Poses, blends and signals can
    be checked in seconds (measured). The editor's visual animation graph is not needed.
 3. **Measure the clips; do not trust their labels.** The "jog" planned at 3 to 3.5 m/s covers 5.8 m/s (measured).
@@ -52,9 +52,9 @@ document](../../01-solar-system/docs/research-engine.md))
 8. **A small team can work at the same time if each side gets a stand-in:** a capsule for the warrior, a test forest
    for the forest, a scripted double for the animation. Player and warrior fitted at the first try; the rule for the
    player's speed was corrected afterwards.
-9. **Count what you draw from the first day, and check the counter.** Our straightforward forest needed 1,064 draw calls in
-   its worst view on Medium. Merging plants per piece of map brought it to 303 (measured). The engine's triangle count,
-   on which our first goals rested, was too low by a factor of more than two.
+9. **Count what you draw from the first day, and check the counter.** Our straightforward forest needed 1,064 draw calls
+   in its worst view on Medium. Merging plants per piece of map brought it to 303 (measured). The engine's triangle
+   count, on which our first goals rested, was too low by a factor of more than two.
 10. **Look from the player's camera, and run the drawn game.** From the side the first sword swing was a broad arc; from
     behind it was a thin line (seen). A freeze of the whole game showed only when it was drawn; every test without a
     window had passed. And nobody has yet felt the controls: that needs a person at a Mac.
@@ -79,7 +79,7 @@ part's tests at the end of the round.
 | Warriors | 5 | Any skeleton, changing warriors without a stall, a sweep of the sword that shows from behind | 1,600 | about 2 h 10 min |
 | Player and camera | 6 | Three paces for all, river rule, second swing, shoulder view, light for the warrior, more posts | 996 | about 2.5 h |
 | Documents | 7 | README and this document | - | not timed as a whole; writing 7 min |
-| Final pass | 8 | All tests and pictures on the final files, three small repairs, these numbers | @CHECKS@ in all | @TIME08@ |
+| Final pass | 8 | All tests and pictures on the final files, four small repairs, these numbers | 3,418 in all | about 1.5 h, half of it waiting for pictures |
 
 The result is about 7,500 lines of game code, 700 lines of shaders and 6,400 lines of tests and tools. The manager
 ran the whole suite again after each round, so the totals do not rest on the workers' reports alone.
@@ -209,7 +209,7 @@ half a step drags it.
 | Knight, 100% agent-made | 1.45 / 3.56 / 5.71 | 1.01 to 7.71 | 1.40 / 3.50 / 5.90 | 0.1 / 0.4 / 0.0 cm |
 | Man-at-arms | 1.40 / 3.48 / 5.79 | 0.98 to 7.82 | 1.40 / 3.50 / 5.90 | 0.3 / 1.0 / 1.5 cm |
 | Ranger | 1.03 / 5.97 / 9.16 | 0.72 to 12.37 | 1.40 / 3.50 / 5.90 | 7.0 / 1.4 / 2.3 cm |
-| KayKit knight | 0.34 / 2.08 / none | 0.24 to 2.81 | 0.91 / 2.02 / 2.81 | @KKSLIDE@ |
+| KayKit knight | 0.34 / 2.08 / none | 0.24 to 2.81 | 0.91 / 2.02 / 2.81 | 1.1 / 0.2 / 0.5 cm |
 | Wooden figure | 1.20 / 3.00 / 5.00 | 0.84 to 6.75 | 1.40 / 3.50 / 5.90 | 2.0 / 2.1 / 2.0 cm |
 
 (All measured.) The ranger's walk comes from a library, and its feet wander on the ground; no playback rate can repair
@@ -230,9 +230,10 @@ the attack stays with the physics, so that a hit always comes at the same tick.
 
 **Changing the warrior without a stall.** The others are now prepared from one second after the start. Engine threads
 read the files, the main thread fetches vertices and pictures in small portions, and a worker thread builds and
-measures. A prepared change takes @SWMED@ ms (middle value) and at worst @SWMAX@ ms; unprepared it took 211 to 279 ms,
-at worst 774 (all measured without drawing). The price is memory: about 230 MB of textures if all five stay loaded
-(calculated). While it prepares, single frames of 20 to 33 ms occurred here; whether a Mac shows them is not verified.
+measures. A prepared change takes 0.5 ms (middle value) and at worst 0.8 ms on a quiet machine; unprepared it took 211
+to 279 ms, at worst 774 (all measured without drawing). The price is memory: about 230 MB of textures if all five stay
+loaded (calculated). While it prepares, single frames of 20 to 33 ms occurred here; whether a Mac shows them is not
+verified.
 
 Two traps on the way, both invisible to tests without a window:
 
@@ -246,8 +247,10 @@ Two traps on the way, both invisible to tests without a window:
 them. From the side it is a broad arc. From behind, where the player's camera is, the blade moves almost in the line
 of sight, and the ribbon is seen edge-on, as a thin line (seen). So the trail got a second part: a band along the path
 of the blade's tip that the shader turns towards the camera. Its core is brighter than a dark forest and its rim darker
-than a bright sky, so that one of the two always stands out. It grows with the length of the cut; at full width from
-the start it looked like a small flag on the blade (seen). The picture shows
+than a bright sky, so that one of the two always stands out. At the start of a cut the tip moves almost towards the
+camera, and the band stood on the blade like a small flag (seen). Now pieces that point at the camera stay narrow until
+the tip has travelled 0.9 m. Narrowing them during the whole cut looked cleaner still, but it hid the KayKit knight's
+second swing, which our tests forbid. The picture shows
 [six moments of a swing](screenshots/attack.jpg), also [over the shoulder](screenshots/attack_shoulder.jpg). What the
 trail cannot do is shine through a body: the KayKit knight hides his own swing.
 
@@ -271,9 +274,9 @@ capsule that is told where to go and slides along what it touches. The rest is o
 **The river rule.** In round 1 one could jump from the bank into deep water and wade across. An invisible wall over the
 river would stop a jump in mid-air. Instead a jump towards deep water is braked evenly over its whole length, so that it
 looks like a short jump and lands on the near side. Solid things above the water, such as the bridge and boulders, are
-free. In 108 tries at 12 places (running, one jump, hopping) nobody got across, and the ground under the body was
-never deeper than 0.40 m. Ford and bridge work both ways: @FORD@ (measured). In the worst corners the braking is
-hard and could feel abrupt (not verified).
+free. In 108 tries at 12 places (running, one jump, hopping) nobody got across, and the ground under the body was never
+deeper than 0.40 m. Ford and bridge work both ways: the bridge is 15.5 m in 4.2 s with dry feet, the ford 17.5 m in 5.0
+s through 0.22 m of water (measured). In the worst corners the braking is hard and could feel abrupt (not verified).
 
 **Movement between ticks.** With `physics/common/physics_interpolation=true` the engine draws bodies between their
 last two positions. The rules are short, and breaking any of them gives a stutter that no still picture shows:
@@ -307,7 +310,14 @@ The land is a grid of 401 x 401 heights, half a metre apart.
 - **The ground shader** mixes four tiling textures. Bright spots of a texture win at the borders, so sand fills the
   gaps between grass and does not fade over it. A second, larger tiling hides the repetition in the distance.
 - **Steep faces are textured from the side,** or the picture smears down the slope. A hard change at 52 degrees left
-  smears on the rock behind the ford (seen). Now the two directions are mixed between 38 and 52 degrees.
+  smears on the rock behind the ford. Now the two directions are mixed between 38 and 52 degrees, and the smears are
+  gone (seen). Some ripples remain at the foot of that rock. They are in the height file itself: a wall of almost
+  80 degrees that runs diagonally over a half-metre grid comes out as steps (measured).
+- **Two levels of the ground need the same switching distance, without a margin.** Each piece of ground has a fine and a
+  coarse mesh. A margin of 2 m on both (`visibility_range_begin_margin`, `visibility_range_end_margin`) was meant to
+  stop flicker. But a piece that is first seen inside the margin counts as "not yet visible" for both meshes. So there
+  were holes in the ground until the camera left that zone, with trees standing over nothing. All tests passed; one saw
+  it at the edge of the picture of a jogging knight. A test now checks the settings.
 
 ### 3.5 Eleven thousand plants
 
@@ -322,7 +332,8 @@ cells, and every batch that casts a shadow again for each shadow cascade. That m
 **The second way** merges. All plants, rocks and objects of one cell become one mesh with one material, whatever their
 kind. Every corner of the mesh carries its plant's root, kind and random number (`CUSTOM0`), so the vertex shader can
 still sway, bend, thin out and exchange each plant by itself. That makes 437 batches. The table is for the most
-expensive of six viewpoints, picture and shadows together (measured on the final forest):
+expensive of six viewpoints, picture and shadows together, forest only, without warrior and posts (measured on the final
+forest):
 
 | Quality | Draw calls before | After | Triangles before | After |
 |---|---|---|---|---|
@@ -346,11 +357,11 @@ Tried and rejected: cells of 12.5 m for trees (100 more draw calls for 5 % fewer
 through `ALPHA_ANTIALIASING_EDGE` (draws every leaf twice and came no closer to a picture with four times the pixels).
 
 **The engine's triangle count was wrong.** For a `MultiMesh` whose mesh has the detail levels that Godot makes at
-import, Godot 4.8 adds the triangles of one copy and not of all (read, then measured). Our round-1 numbers were 2.2
-to 2.4 times too low, and so were the goals we derived from them: 350,000, 650,000 and 1,000,000 triangles. All goals
-for draw calls are met; those for triangles are not, and were dropped. Getting there would need simple trees closer
-than 25 m, which one would see. The frame rate on the Mac decides whether more is needed. For a true count, build the
-mesh again without such levels (`ArrayMesh.add_surface_from_arrays`).
+import, Godot 4.8 adds the triangles of one copy and not of all (read, then measured). Our round-1 numbers were 2.2 to
+2.4 times too low, and so were the goals we derived from them: 350,000, 650,000 and 1,000,000 triangles. All goals for
+draw calls are met by the forest alone; those for triangles are not, and were dropped. Getting there would need simple
+trees closer than 25 m, which one would see. The frame rate on the Mac decides whether more is needed. For a true count,
+build the mesh again without such levels (`ArrayMesh.add_surface_from_arrays`).
 
 For comparison: demo 03 draws the same forest in the browser with one batch per model for the whole map, refilled when
 the visible plants change: 97 draw calls and 853,000 triangles at its start point on its medium level (its own
@@ -397,7 +408,9 @@ the shader's `TIME`, because `TIME` stands still when nothing is drawn, and pict
   `1 - e^(-0.0065 x metres)`: 23 % at 40 m, 48 % at 100 m (`FOG_MODE_EXPONENTIAL` in Godot).
 - **The same formula is not the same look.** With equal fog our distant trees still looked more washed out than those of
   demo 03, because tone map and sky light differ. We left the shared density alone and dimmed the fog's colour
-  (`fog_light_energy` @FOG@), by eye, against demo 03's pictures.
+  (`fog_light_energy` 0.6). At the same viewpoint distant trees are still greyer than in demo 03 (seen): the darkest
+  parts of the far forest have brightness 77 of 255 here and 46 there. Dimming from 0.7 to 0.6 gained only 5 of them.
+  The rest probably comes from the tone map (not verified).
 - **Shadow settings are per quality level.** The coarse shadows of Low drew faint stripes on open ground (seen) until
   Low got its own offset (`shadow_bias`, `shadow_normal_bias`).
 
@@ -500,10 +513,10 @@ Faults in later stages still need a drawn run.
   frames and the number of changes of direction. A camera that arrives correctly may have shaken on the way.
 - **Random play.** For four minutes of game time a script runs, turns, jumps and swings at random, always in the same
   way. It counts what must never happen: falling through the ground, a camera inside something, standing still for
-  long. In the final forest it covered @ROAM@ (measured, after the repair
-  below).
+  long. In the final forest it covered 848 m (measured, after
+  the river spot in the table below was repaired).
 - **Strips and contact sheets.** Several moments side by side show pose, trail and framing at a glance. The
-  tour of the six figures makes @CHARPICS@ pictures.
+  tour of the six figures makes 1,026 pictures.
 - **Not drawing while waiting.** `RenderingServer.render_loop_enabled = false` lets the game run on without pictures.
   This was the largest saving of time in two of the three reports of round 1.
 - **Planted faults.** Broken files, missing bones, a shader error, a camera on the wrong position, no water barrier:
@@ -516,15 +529,16 @@ Faults in later stages still need a drawn run.
 | A river spot with only 1 way out in 8. All planned water tests had passed; random play found it | The swing trail is a thin line from behind |
 | The "jog" that runs at 5.8 m/s | The freeze described in section 3.2, and the white blot of the trail |
 | A triangle count that is too low | The debug panel covered the controls list, because the test level reported fewer facts than the forest |
-| Drawn and solid ground up to 28 cm apart | Smears on steep rock; a stretched flower |
+| Drawn and solid ground up to 28 cm apart | Smears on steep rock; a hole in the distant ground |
 | A label of 3,559 pixels | Water like a swimming pool; stripes in the shadows |
 | Feet sliding between two gaits | Black back sides of leaves |
 
 The debug panel holds a general lesson: **friendly test data hides faults.** The arena now reports more lines than the
 forest.
 
-**What it costs.** Under load a picture takes up to a minute or more. The final run of all four picture tours took
-@TOURTIME@. Every worker named waiting for pictures as a main use of time.
+**What it costs.** Under load a picture takes up to a minute or more. The final run of all four picture tours took under
+16 minutes on a quiet machine, all tests included, and well over half an hour on a busy one. Every worker named waiting
+for pictures as a main use of time.
 
 **What only a Mac can answer:** speed, smoothness, Metal, Retina text, the trackpad, and whether any of it is fun.
 
@@ -555,8 +569,8 @@ Note "too fast", "too slow" or "fine", or yes or no.
 15. Press Esc, click again, then Cmd+Tab away and back. Is the pointer free when it should be? Press I and send a
     screenshot.
 
-For the frame rate: start point, full screen, wait ten seconds, note "FPS" and "slowest" under I. Repeat with Low and High
-(key G). Does the first minute stutter, and does it still at the second start?
+For the frame rate: start point, full screen, wait ten seconds, note "FPS" and "slowest" under I. Repeat with Low and
+High (key G). Does the first minute stutter, and does it still at the second start?
 
 The values that will most likely change are at the top of [`player.gd`](../scripts/player/player.gd) and
 [`follow_camera.gd`](../scripts/camera/follow_camera.gd), each with its unit.
@@ -572,8 +586,13 @@ times say nothing about a Mac, and on a shared machine even their proportions ar
 took about 90 % of the software time, a cost that no count of triangles shows. Counts are still useful: they are
 exact, they repeat, and they show which change helped. Godot reports them per picture and separately for the shadows
 (`RenderingServer.viewport_get_render_info()`).
-Check the counter itself on a scene you can count by hand: ours was wrong for copied meshes (section 3.5). At the start
-point on Medium the game draws @DRAWS@ (measured; key I shows the same numbers).
+Check the counter itself on a scene you can count by hand: ours was wrong for copied meshes (section 3.5).
+
+At the start point on Medium the whole game makes 661 draw calls with 1,003,000 triangles (measured; key I shows the
+same numbers). The forest needs 275 of these calls, the warrior 6, and **the ten training posts 380**. Each post is 20
+small meshes, and each is drawn again for the shadows. We had measured the forest without them and noticed this only
+in the final pass. Looking away from the posts it is about 270. Joining the parts of a post into two meshes is the
+cheapest saving left (not done).
 
 **What the quality levels change.** The values are one table in
 [`render_quality.gd`](../scripts/world/render_quality.gd).
@@ -617,9 +636,9 @@ In order of expected gain.
 8. **Agree on names for scripts and processes when agents share a machine.** A worker stopped other teams' jobs by a
    common script name. Now jobs are stopped by number only.
 
-**For the engine choice:** what [demo 01's questions](../../01-solar-system/docs/research-engine.md#8-next-time) ask
-for also held for a character game (the Mac app is built by another team and is not covered here). The animation system can be used
-entirely from code. The price: several surprising behaviours are explained only in the engine's source.
+**For the engine choice:** what [demo 01's questions](../../01-solar-system/docs/research-engine.md#8-next-time) ask for
+also held for a character game (the Mac app is built by another team and is not covered here). The animation system can
+be used entirely from code. The price: several surprising behaviours are explained only in the engine's source.
 
 ## 9. Open questions
 

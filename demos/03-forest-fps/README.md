@@ -43,9 +43,9 @@ This prints its own address, normally `http://127.0.0.1:8030/`.
 Double-clicking `dist/index.html` does not work: browsers refuse to load a game's code and models from plain
 files, so a small web server has to hand them out.
 
-<!-- refresh: replace this line with the link to the packaged Mac version, from the Build effort -->
-
-**A version for the Mac that starts without these steps:** not available yet.
+**A version for the Mac that starts without these steps:** see
+[Try the three demos on your Mac](../../docs/run-on-mac.md). It installs this game as an app of its own, or as a
+small one that opens it in your browser. Neither has been started on a Mac yet.
 
 **Browsers:** written for current Chrome and Safari on a Mac. Tested only in Chromium without a window, on
 Linux. Safari and Firefox have never been tried.
@@ -143,7 +143,7 @@ npm run build:maps                                # a build with source maps, fo
 ```
 
 `npm run check` runs ESLint, Prettier, the type check, the unit tests, the build, a check for absolute
-addresses, an audit of the art files, and the browser tests. With software drawing this takes about ten
+addresses, an audit of the art files, and the browser tests. With software drawing this takes five to ten
 minutes (`-- --skip-e2e` leaves out the slow part). On another computer, `npx playwright install chromium`
 fetches the browser that tests and pictures need.
 

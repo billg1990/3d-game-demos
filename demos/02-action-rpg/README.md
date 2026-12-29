@@ -148,13 +148,13 @@ docs/               research notes, screenshots
 ```
 
 **Where the art comes from.** The forest is made entirely by our own scripts: shape of the land, trees, rocks,
-plants, textures and sky. One [map file](../../shared/forest-kit/map.schema.md) describes it, and
-demo 03 uses the same forest in another engine. The warriors differ, and that is the point of the comparison.
-The default knight's body, armour, textures and sword are made by agents, as are his walk, jog and attacks. His skeleton
-and his other movements come from a free library (Quaternius, CC0, which means free of conditions). Other warriors use free models as a
-whole. The [character manifest](assets/character/MANIFEST.md) says for each file who made what and holds the
-sources. How the warriors were made, and which method works best, is in
-[How an AI agent team can make a game character](../../docs/research/character-pipelines.md).
+plants, textures and sky. One [map file](../../shared/forest-kit/map.schema.md) describes it, and demo 03 uses the
+same forest in another engine. The warriors differ, and that is the point of the comparison. The default knight's
+body, armour, textures and sword are made by agents, as are his walk, jog and attacks. His skeleton and his other
+movements come from a free library (Quaternius, CC0, which means free of conditions). Other warriors use free models
+as a whole. The [character manifest](assets/character/MANIFEST.md) says for each file who made what and holds the
+sources. How the warriors were made, and which method works best, is in [How an AI agent team can make a game
+character](../../docs/research/character-pipelines.md).
 
 ## Develop and test without the editor
 
@@ -172,7 +172,7 @@ godot --path . res://scenes/character_lab.tscn
 godot --headless --path . res://scenes/character_lab.tscn -- --metrics
 ```
 
-There are @CHECKS@ checks in 15 test scripts, and four picture tours. All passed on 29 December 2026, on Linux.
+There are 3,418 checks in 15 test scripts, and four picture tours. All passed on 29 December 2026, on Linux.
 
 | Tests cover | For example |
 |---|---|
@@ -188,16 +188,18 @@ the deep water, and a walk to every named place. For example
 `godot --headless --path . --fixed-fps 60 -- --run-script=res://tests/arena/roam.gd`
 (the others are `bank_check.gd`, `river_check.gd` and `landmark_walk.gd`).
 
-The picture tours need patience without a graphics card: @TOURTIME@ for all four on our busy machine.
+The picture tours need patience without a graphics card: under 16 minutes with all tests when our
+machine was quiet, well over half an hour when it was busy.
 
 ## Known gaps
 
 - **Nothing is verified on a Mac.** Metal (Apple's graphics system), full screen, Retina text size, trackpad and
   pointer capture are unproven.
-- **The frame rate is unknown.** We counted what is drawn, not how fast. If it stutters, press G for Low and
-  send us the numbers from I.
-- **The first ten seconds may stutter a little.** The other warriors are prepared in the background then, so that key C
-  is instant. All five together need about 230 MB of memory for their textures (calculated).
+- **The frame rate is unknown.** We counted what is drawn, not how fast. The ten training posts alone need more than
+  half of the draw calls at the start point; that is easy to improve and was found too late. If it stutters, press G
+  for Low and send us the numbers from I.
+- **The first ten seconds may stutter a little.** The other warriors are prepared in the background then, so that key
+  C is instant. All five together need about 230 MB of memory for their textures (calculated).
 - **Nobody has felt the controls.** All speeds, turns and camera movements were calculated and measured, never
   played. Expect to tune them.
 - **Feet do not adapt to slopes.** On a hillside one foot hangs in the air or sinks in.

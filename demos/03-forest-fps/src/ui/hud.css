@@ -119,6 +119,17 @@
 
 /* ---- Ammunition ---- */
 
+/* The rifle's rear end lies behind the numbers, with small bright marks of its own: they need a plate, not
+   only a shade. It leaves out the line above the counter, which is empty most of the time. */
+.ammo::after {
+  content: '';
+  position: absolute;
+  inset: 1.6em -0.85em -0.55em;
+  z-index: -1;
+  border-radius: 0.6em;
+  background: rgb(12 17 11 / 62%);
+}
+
 .ammo {
   position: absolute;
   z-index: 0;

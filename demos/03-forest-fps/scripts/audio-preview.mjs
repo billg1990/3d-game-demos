@@ -156,6 +156,13 @@ async function main() {
     const page = await browser.newPage();
     page.on('pageerror', (error) => console.error(`page error: ${error.message}`));
     await page.addScriptTag({ path: script });
+    // Chromium loads its tables for sounds from a direction (HRTF) in the background. When the very first
+    // such sound is rendered meanwhile, the rendering sometimes never ends. So they are asked for here, well
+    // before that, and kept; the game does the same while it loads (src/audio/prepare.ts).
+    await page.evaluate(() => {
+      globalThis.keepTables = new globalThis.OfflineAudioContext(2, 128, 44100).createPanner();
+      globalThis.keepTables.panningModel = 'HRTF';
+    });
     const names = await page.evaluate(() => AudioLab.SOUND_NAMES);
     const wanted = (await jobs(names)).filter(({ file }) => !values.only || file.includes(values.only));
     // Always measured: the other sounds are compared with it.

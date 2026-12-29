@@ -8,7 +8,8 @@ const AMBIENT_ENERGY := 2.7
 const SKY_BRIGHTNESS := 1.0
 ## Brightness of the haze's colour. The map's fog density is used as it is (demo 03 draws the same
 ## map); at full brightness the haze looked stronger here than there, because our tone map and
-## sky light leave less contrast in distant trees. 0.7 was chosen by eye against demo 03's pictures.
+## sky light leave less contrast in distant trees. 0.6 comes nearest to demo 03's picture of the same
+## view, without becoming as clear; the rest of the difference is probably the tone map.
 const FOG_BRIGHTNESS := 0.6
 const TONE_MAPPERS: Dictionary = {
 	"linear": Environment.TONE_MAPPER_LINEAR, "reinhard": Environment.TONE_MAPPER_REINHARDT,
