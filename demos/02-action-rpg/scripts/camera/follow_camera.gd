@@ -131,8 +131,9 @@ var _shoulder: float = 0.0
 var _shift: float = 0.0
 ## The room there is beside the character, followed smoothly.
 var _room: float = 0.0
-## How see-through the character is now, and the meshes that were told so.
+## How see-through the character is now (0: solid), and the materials that show it.
 var _fade: float = 0.0
+var _materials: Array[BaseMaterial3D] = []
 var _shake: float = 0.0
 var _shake_time: float = 0.0
 ## Goal (yaw, pitch) of a set_view() that is not instant; the player's hand overrules it.
@@ -167,6 +168,8 @@ func setup(target: Player, world: GameWorld) -> void:
 	sensitivity = Settings.get_value(&"look_sensitivity", sensitivity)
 	over_shoulder = Settings.get_value(&"shoulder_view", over_shoulder)
 	target.teleported.connect(reset_view)
+	target.visual.character_changed.connect(func(_name: String) -> void: _find_materials())
+	_find_materials()
 	target.hit_landed.connect(func(_hit: Node3D, _at: Vector3) -> void: add_shake(0.6))
 	reset_view()
 
@@ -387,10 +390,37 @@ func _show_character(distance: float, delta: float) -> void:
 	_fade = lerpf(_fade, goal, _damp(10.0, delta)) if delta > 0.0 else goal
 	if _fade < 0.01:
 		_fade = 0.0
-	if _fade != before or _fade > 0.0:
-		for mesh: Node in _target.visual.find_children("*", "GeometryInstance3D", true, false):
-			(mesh as GeometryInstance3D).transparency = _fade
+	if _fade != before:
+		_set_dither(1.0 - _fade, distance)
 	_target.visual.visible = distance > HIDE_DISTANCE
+
+
+## The materials are told once per character to leave out pixels: what is left out stays correct in depth.
+## (GeometryInstance3D.transparency draws the back of the body over its front: legs through the skirt.)
+func _find_materials() -> void:
+	_materials.clear()
+	for node: Node in _target.visual.find_children("*", "MeshInstance3D", true, false):
+		var instance := node as MeshInstance3D
+		for surface: int in instance.get_surface_override_material_count():
+			var material := instance.get_active_material(surface) as BaseMaterial3D
+			if material != null and material not in _materials:
+				material.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+				_materials.append(material)
+	_set_dither(1.0 - _fade, 1.0)
+
+
+## Draws the given share of the pixels of a character whose head is `distance` metres away. The engine
+## offers this as a fade over distance: so wide a range makes it even over the whole body.
+func _set_dither(share: float, distance: float) -> void:
+	const RANGE := 12.0
+	# Wholly solid at every distance, also as seen from the sun, for the shadow.
+	var nearest: float = -2.0 * RANGE
+	if share < 1.0:
+		# The inverse of smoothstep().
+		nearest = distance - RANGE * (0.5 - sin(asin(1.0 - 2.0 * share) / 3.0))
+	for material: BaseMaterial3D in _materials:
+		material.distance_fade_min_distance = nearest
+		material.distance_fade_max_distance = nearest + RANGE
 
 
 # --- Looking ---

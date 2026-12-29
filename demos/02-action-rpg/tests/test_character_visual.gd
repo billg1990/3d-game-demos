@@ -338,7 +338,8 @@ func _check_trail_shape() -> void:
 		check(arc[i].tip.length() > 1.25, "the arc keeps its radius (%.2f)" % arc[i].tip.length())
 		if i > 0:
 			sharpest = maxf(sharpest, rad_to_deg((arc[i].tip - arc[i].guard).angle_to(arc[i - 1].tip - arc[i - 1].guard)))
-		check(SwordTrail.seen_width(arc[i], camera, 60.0) > 0.008, "a level cut seen from its own height is not a line")
+		check(arc[i].taper < 0.5 or SwordTrail.seen_width(arc[i], camera, 60.0) > 0.008, "a level cut seen from its own height is not a line")
+	check(arc[0].taper < 0.01 and arc[-1].taper < 0.01 and arc[arc.size() / 2].taper > 0.99, "pointed at both ends only")
 	check(sharpest < 9.0, "no corner sharper than %.1f degrees" % sharpest)
 	check_near(arc[-1].age, 0.0, 0.001, "the blade end is new")
 	check_near(arc[0].age, 0.06 / SwordTrail.LIFE_S, 0.001, "the far end is old")

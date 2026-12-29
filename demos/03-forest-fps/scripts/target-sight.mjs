@@ -50,6 +50,7 @@ const USAGE = `Measures how well the shooting targets can be seen (run "npm run 
   --out <dir>         folder for sight.json and the contact sheets (default: out/sight)
   --no-sheets         numbers only
   --need <n>          exit with 1 unless n targets are clear from the spawn point
+  --need-open <n>     exit with 1 unless n targets are uncovered from there, however small they look
   --help
 
 Verdicts: clear = at least ${THRESHOLDS.clearShare * 100} % of the plate uncovered and at least ${THRESHOLDS.clearPixels} of its pixels visible;
@@ -67,6 +68,7 @@ const { values } = parseArgs({
     out: { type: 'string', default: 'out/sight' },
     'no-sheets': { type: 'boolean', default: false },
     need: { type: 'string' },
+    'need-open': { type: 'string' },
     help: { type: 'boolean', short: 'h', default: false },
   },
 });
@@ -122,8 +124,10 @@ async function measureAll(browser, baseUrl, { width, height }) {
 
   const viewpoints = await placeViewpoints(page, level);
   const rows = [];
-  for (const viewpoint of viewpoints) {
-    if (viewpoint.blocked) continue;
+  const free = viewpoints.filter((viewpoint) => !viewpoint.blocked);
+  for (const [i, viewpoint] of free.entries()) {
+    // To stderr, so that the tables can be redirected into a file.
+    if (i % 10 === 0) console.error(`measuring from ${i + 1} of ${free.length} places ...`);
     for (const target of targets) {
       const row = await look(page, viewpoint, target, level, { width, height, fovDeg });
       if (row) rows.push(row);
@@ -140,8 +144,10 @@ async function measureAll(browser, baseUrl, { width, height }) {
   printSummary(summary, targets);
   if (!values['no-sheets'])
     await makeSheets(browser, page, { rows, targets, viewpoints, level, width, height });
-  if (values.need !== undefined && summary.clearFromSpawn.length < Number(values.need)) return 1;
-  return 0;
+  const enough =
+    summary.clearFromSpawn.length >= Number(values.need ?? 0) &&
+    summary.uncovered.length >= Number(values['need-open'] ?? 0);
+  return enough ? 0 : 1;
 }
 
 /** All places to look from, with the height of the eye there. */
@@ -276,9 +282,12 @@ function printSummary(summary, targets) {
     `\nSUMMARY: of ${summary.targets} targets, ${summary.clearFromSpawn.length} are clear from the spawn point` +
       `${list(summary.clearFromSpawn)}, ${summary.clearFromRing.length} from it or from within 4 m of it${list(summary.clearFromRing)}.`,
   );
+  console.log(
+    `  Uncovered from the spawn point, whatever their size: ${summary.uncovered.length}${list(summary.uncovered)}.`,
+  );
   const small = summary.uncovered.filter((id) => !summary.clearFromSpawn.includes(id));
   if (small.length) {
-    console.log(`  Uncovered from the spawn point, but too small, partly or edge on: ${small.join(', ')}.`);
+    console.log(`  Of these not "clear", because too small, partly or edge on: ${small.join(', ')}.`);
   }
   for (const other of summary.others) {
     const kind = targets.find((t) => t.id === other.target).kind;

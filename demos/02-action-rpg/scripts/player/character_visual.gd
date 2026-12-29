@@ -32,8 +32,8 @@ const STANCE_OUT_S: float = 0.7
 const TRAIL_LEAD_S: float = 0.05
 const TRAIL_TAIL_S: float = 0.06
 ## It is faint while the tip of the blade is slower than x and at full strength from y on, in m/s.
-const TRAIL_SPEEDS := Vector2(5.0, 24.0)
-const TRAIL_FAINT: float = 0.35
+const TRAIL_SPEEDS := Vector2(4.0, 16.0)
+const TRAIL_FAINT: float = 0.4
 ## The other characters are prepared from this long after the start on, in seconds.
 const PREPARE_AFTER_S: float = 1.0
 

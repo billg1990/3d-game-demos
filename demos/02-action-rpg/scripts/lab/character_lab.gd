@@ -19,11 +19,11 @@ const PACES: Array[float] = [1.4, 3.5, 5.9]
 ## The game's camera: distance in metres, degrees above the horizon, height it looks at as a share of
 ## the character's, field of view, and how far to the right the view over the shoulder is moved.
 const GAME_VIEW: Dictionary[String, float] = {"distance": 4.2, "pitch": 12.0, "pivot": 0.82, "fov": 60.0, "shoulder": 0.35}
-## Colours behind the character: forest out of focus, bright haze, deep shade.
+## Colours behind the character: forest out of focus, bright haze, deep shade. The last one is the ground's.
 const BACKDROPS: Dictionary[StringName, Array] = {
-	&"forest": ["22381a", "4f7a2e", "7fa04a"],
-	&"bright": ["b4cbdc", "cfe0ea", "e8f1f5"],
-	&"dark": ["0a1208", "15210f", "22301a"],
+	&"forest": ["22381a", "4f7a2e", "7fa04a", "4d5733"],
+	&"bright": ["b4cbdc", "cfe0ea", "e8f1f5", "b9c3c0"],
+	&"dark": ["0a1208", "15210f", "22301a", "161c10"],
 }
 
 var visual: CharacterVisual
@@ -39,7 +39,7 @@ var drives_motion: bool = true
 var _floor_material: ShaderMaterial
 var _travel: float = 0.0
 var _orbit: float = 0.6
-var _backdrops: Gradient
+var _backdrop_material: ShaderMaterial
 
 
 func _ready() -> void:
@@ -125,6 +125,7 @@ func look_from(from: Vector3, target: Vector3, fov_deg: float = 40.0) -> void:
 	camera.position = from
 	camera.fov = fov_deg
 	camera.look_at(target)
+	camera.reset_physics_interpolation()
 
 
 ## The camera of the game, behind the character: centred, or over the right shoulder.
@@ -132,6 +133,7 @@ func look_from_game(shoulder: bool) -> void:
 	var view: Transform3D = game_view(visual.get_height(), shoulder)
 	camera.transform = view
 	camera.fov = GAME_VIEW.fov
+	camera.reset_physics_interpolation()
 
 
 ## Where the game's camera is for a character of this height who stands at the origin and faces +Z.
@@ -144,8 +146,10 @@ static func game_view(height_m: float, shoulder: bool) -> Transform3D:
 
 
 func set_backdrop(which: StringName) -> void:
-	for i: int in 3:
-		_backdrops.set_color(i, Color(BACKDROPS[which][i] as String))
+	var names: Array[StringName] = [&"shade", &"middle", &"light"]
+	for i: int in names.size():
+		_backdrop_material.set_shader_parameter(names[i], Color(BACKDROPS[which][i] as String))
+	_floor_material.set_shader_parameter("ground", Color(BACKDROPS[which][3] as String))
 
 
 ## Two tables for every model: the loops and the attacks. For the people who make the clips.
@@ -303,23 +307,19 @@ func _build_stage() -> void:
 	add_child(camera)
 
 
-## A ring of blotches, as busy as foliage out of focus.
+## A ring around the stage.
 func _build_backdrop() -> MeshInstance3D:
 	var noise := FastNoiseLite.new()
 	noise.frequency = 0.02
-	_backdrops = Gradient.new()
-	_backdrops.add_point(0.5, Color.WHITE)
-	set_backdrop(&"forest")
 	var texture := NoiseTexture2D.new()
 	texture.noise = noise
-	texture.color_ramp = _backdrops
 	texture.seamless = true
 	texture.width = 512
 	texture.height = 256
-	var material := StandardMaterial3D.new()
-	material.albedo_texture = texture
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.uv1_scale = Vector3(6.0, 1.0, 1.0)
+	_backdrop_material = ShaderMaterial.new()
+	_backdrop_material.shader = preload("res://shaders/character_lab_backdrop.gdshader")
+	_backdrop_material.set_shader_parameter("noise", texture)
+	set_backdrop(&"forest")
 	var ring := CylinderMesh.new()
 	ring.top_radius = 15.0
 	ring.bottom_radius = 15.0
@@ -327,7 +327,7 @@ func _build_backdrop() -> MeshInstance3D:
 	ring.cap_top = false
 	ring.cap_bottom = false
 	ring.flip_faces = true
-	ring.material = material
+	ring.material = _backdrop_material
 	var backdrop := MeshInstance3D.new()
 	backdrop.mesh = ring
 	backdrop.position.y = 3.4

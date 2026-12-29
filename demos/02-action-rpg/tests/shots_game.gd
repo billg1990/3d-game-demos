@@ -348,14 +348,14 @@ func _wade(shot: String) -> void:
 
 func _bridge(shot: String) -> void:
 	var bridge: Dictionary = _landmark("bridge")
-	var crossing: Dictionary = _crossing(bridge) if not bridge.is_empty() else {}
-	if crossing.is_empty():
+	if bridge.is_empty():
 		check(false, "no bridge to cross")
 		return
 	var middle: Vector3 = bridge.position
 	# The deck lies above the ground that the level reports, so look for it from above.
 	var deck: Dictionary = _ray(middle + Vector3.UP * 4.0, middle + Vector3.DOWN * 4.0)
-	var yaw: float = crossing.yaw
+	var way: Dictionary = bridge_way(middle)
+	var yaw: float = atan2(way.to.x - way.from.x, way.to.z - way.from.z)
 	await place(middle.x, middle.z, yaw, (deck.get("position", middle) as Vector3).y + 0.02)
 	rig.set_view(yaw + 0.7, 0.2, 5.0)
 	await _wait(20)

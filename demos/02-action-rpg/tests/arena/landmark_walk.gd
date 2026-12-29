@@ -13,54 +13,30 @@ var _rescues: int = 0
 func _ready() -> void:
 	await take_over()
 	player.teleported.connect(func() -> void: _rescues += 1)
-	var bridge := Vector3.INF
+	var way: Dictionary = {}
 	var stops: Array[Dictionary] = []
 	for landmark: Dictionary in world.get_landmarks():
 		if landmark.type == "bridge":
-			bridge = landmark.position
-		if landmark.type != "wall" and landmark.type != "trunk":
+			way = bridge_way(landmark.position as Vector3, 3.0)
+		elif landmark.type != "wall" and landmark.type != "trunk":
 			stops.append(landmark)
-	stops.append({"name": "start again", "position": world.get_spawn_transform().origin})
-	var side: float = _river_side(world.get_spawn_transform().origin)
+	stops.append({"name": "the start again", "position": world.get_spawn_transform().origin})
 	for stop: Dictionary in stops:
 		var goal: Vector3 = stop.position
-		# To the other side of the river by way of the bridge.
-		if bridge != Vector3.INF and stop.name != "bridge" and _river_side(goal) != side:
-			var along: Vector3 = _bridge_direction(bridge) * side
-			await _go("the bridge", bridge - along * 6.0)
-			await _go("over the bridge", bridge + along * 6.0)
-			side = -side
+		# To the other bank by way of the bridge.
+		if not way.is_empty() and _is_beyond(goal, way) != _is_beyond(player.global_position, way):
+			var over: bool = _is_beyond(goal, way)
+			await _go("the bridge", way.from if over else way.to)
+			await _go("its other end", way.to if over else way.from)
 		await _go(stop.name as String, goal)
 	check(_rescues == 0, "%d falls through the ground" % _rescues)
 	done()
 
 
-## 1 north of the river and -1 south of it, told by the bridge: good enough for a river from west to east.
-func _river_side(at: Vector3) -> float:
-	for landmark: Dictionary in world.get_landmarks():
-		if landmark.type == "bridge":
-			var along: Vector3 = _bridge_direction(landmark.position as Vector3)
-			return 1.0 if (at - (landmark.position as Vector3)).dot(along) < 0.0 else -1.0
-	return 1.0
-
-
-## Unit vector over the bridge, towards the south: the way on which dry land is nearest on both sides.
-func _bridge_direction(bridge: Vector3) -> Vector3:
-	var best := Vector3.BACK
-	var shortest: float = INF
-	for i: int in 24:
-		var along := Vector3(sin(i * PI / 24.0 - PI / 2.0), 0.0, cos(i * PI / 24.0 - PI / 2.0))
-		var length: float = 0.0
-		for direction: float in [-1.0, 1.0] as Array[float]:
-			for step: int in 60:
-				var at: Vector3 = bridge + along * direction * step * 0.25
-				if world.get_water_depth(at.x, at.z) <= 0.0:
-					break
-				length += 0.25
-		if length < shortest:
-			shortest = length
-			best = along
-	return best
+## On the far side of the river, told by the bridge: good enough for a river without big bends.
+func _is_beyond(at: Vector3, way: Dictionary) -> bool:
+	var middle: Vector3 = ((way.from as Vector3) + (way.to as Vector3)) * 0.5
+	return (at - middle).dot((way.to as Vector3) - (way.from as Vector3)) > 0.0
 
 
 func _go(name_of: String, goal: Vector3) -> void:

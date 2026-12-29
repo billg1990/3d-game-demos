@@ -8,8 +8,9 @@ extends RefCounted
 const LAYERS: int = 0b11
 ## Rim light: a thin sheen where a surface turns away from the camera. It is lit by the scene's own
 ## lights (StandardMaterial3D's built-in rim), so it is sun-coloured on the sunny side.
-const RIM: float = 0.35
-const RIM_TINT: float = 0.4
+## Mostly in the colour of the surface itself, or red cloth turns pink.
+const RIM: float = 0.25
+const RIM_TINT: float = 0.7
 const DONE: StringName = &"model_look_done"
 
 const TEXTURES: Dictionary[BaseMaterial3D.TextureParam, bool] = {  # value: is it a normal map
@@ -61,6 +62,17 @@ static func _add_rim(material: BaseMaterial3D, enabled: bool) -> void:
 	material.rim_tint = RIM_TINT
 
 
+## The textures that finish() will have to read and copy.
+static func unfinished_textures(material: Material) -> Array[Texture2D]:
+	var textures: Array[Texture2D] = []
+	if material is BaseMaterial3D and not material.has_meta(DONE):
+		for parameter: BaseMaterial3D.TextureParam in TEXTURES:
+			var texture: Texture2D = (material as BaseMaterial3D).get_texture(parameter)
+			if texture != null and not texture.has_mipmaps() and not texture in textures:
+				textures.append(texture)
+	return textures
+
+
 ## Textures inside a .glb arrive without mipmaps and would sparkle as soon as the camera backs off.
 static func _add_mipmaps(material: BaseMaterial3D) -> void:
 	# One picture often serves several parameters (occlusion, roughness and metal in one).
@@ -78,7 +90,7 @@ static func _add_mipmaps(material: BaseMaterial3D) -> void:
 static func _mipmapped(texture: Texture2D, is_normal_map: bool) -> Texture2D:
 	if texture.has_mipmaps():
 		return texture
-	var image: Image = texture.get_image()
+	var image: Image = ModelData.image(texture)
 	if image == null or image.is_compressed() or image.has_mipmaps() or image.generate_mipmaps(is_normal_map) != OK:
 		return texture
 	return ImageTexture.create_from_image(image)

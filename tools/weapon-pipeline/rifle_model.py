@@ -3,13 +3,14 @@
     build(work_dir, texture_size, quality) -> {node name: object}     same contract as blockout.build()
     export_glb(path, animations)                                      export with the right settings
 
-Pipeline (one module per step in `model/`):
-    parts.py   closed, bevelled solids per part, tagged with node, surface and texel density
-    atlas.py   all parts as one mesh -> UV layout -> Cycles bakes of GEOMETRY masks only
-               (normal, occlusion, cavity, convex edges, position, surface id)
-    paint.py   the look, in numpy, from those masks: base colour, ORM and fine normal detail
+Pipeline (one module per step in `model/`, explained in `model/README.md`):
+    parts.py   closed, bevelled solids per part, tagged with node and surface
+    layout.py  one UV layout for all parts, sharpest where the first-person camera comes closest
+    atlas.py   all parts as one mesh -> layout -> Cycles bakes of GEOMETRY masks only
+               (normal, occlusion, position, facing, part ids) and the distance to convex edges
+    paint.py   the look, in numpy, from those masks: base colour, ORM, fine normal detail, lens
 Baking masks once and painting in numpy (the Substance Painter idea) makes a change of the look a
-matter of seconds; the bake is cached under `work_dir` and keyed by the mesh.
+matter of a minute or two; the bake is cached under `work_dir` and keyed by the mesh.
 
 Qualities: "clay" (no textures), "draft" (few bake samples), "final".
 """

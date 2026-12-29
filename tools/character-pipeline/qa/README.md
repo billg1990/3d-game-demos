@@ -13,12 +13,12 @@ and return a non-zero exit code on FAIL. None of them writes into the repository
 cd tools/character-pipeline/qa
 C=../../../demos/02-action-rpg/assets/character
 python3 validate_character.py $C/warrior.glb --sword $C/sword.glb
-python3 anim_metrics.py $C/warrior.glb --speeds walk=1.4,run=4.5 --json /tmp/metrics.json
+python3 anim_metrics.py $C/warrior.glb --speeds walk=1.4,run=3.49 --json /tmp/metrics.json
 /opt/venvs/asset-pipeline/bin/python run_godot_check.py $C/warrior.glb --sword $C/sword.glb --out /tmp/check
 ```
 
 Characters with other names or another rig: `--map idle=Idle,walk=Walking_A` tells all three tools which clip plays which
-role; `--lenient` (validator only) turns contract differences into warnings, while damage still fails.
+role (a new name that the file already uses is refused); `--lenient` (validator only) turns contract differences into warnings, while damage still fails.
 `--clips-only` (validator) is for clip libraries without a mesh. `.gltf` files work as input everywhere.
 
 ## What each tool checks
@@ -41,13 +41,15 @@ role; `--lenient` (validator only) turns contract differences into warnings, whi
 2. loads the scene, lists nodes, bones, materials and clips, plays every clip, compares bone positions with the numpy
    result, hangs the sword on `weapon_r`, records the blade tip, and blends idle, run, attack_1, idle twice: with
    `AnimationPlayer.play(name, 0.15)` and with an `AnimationTree` state machine;
-3. draws the pictures: rest pose, idle, two phases of walk and run, fall, and the attack at wind-up, hit and
+3. draws the pictures: rest pose, idle, two phases of walk, run and sprint, fall, and the attack at wind-up, hit and
    follow-through, from the front, the back, three-quarter and the game camera (4 m behind, 2.5 m up, looking slightly
    down), plus one contact sheet per clip. The hit is the moment of the fastest blade tip, unless `--hit-time` is given.
 
 `--out` receives the pictures, `sheet_<clip>.jpg`, `logic.json` (all positions), the logs and `summary.json`.
 A `.import` file next to the `.glb` is honoured (only its settings are copied), so the check sees what the game sees.
 Other options: `--renderer mobile|both`, `--no-render`, `--no-sheets`, `--zoom 1.3` for large characters, `--keep`.
+
+**final_previews.py** makes the pictures in `../previews/final/` from these pictures and draws all shipped characters side by side.
 
 ## How to read the numbers
 

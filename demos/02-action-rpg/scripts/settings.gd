@@ -1,6 +1,7 @@
 class_name Settings
 extends RefCounted
-## The few choices the game remembers between runs: look sensitivity, quality preset, controls hint.
+## The few choices the game remembers between runs: look sensitivity, the view over
+## the shoulder, quality preset, controls hint.
 ## Any run with game arguments (tests, picture tours) neither reads nor writes the player's file.
 
 const SECTION := "game"

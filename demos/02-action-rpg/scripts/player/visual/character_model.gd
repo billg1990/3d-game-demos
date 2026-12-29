@@ -45,7 +45,6 @@ var height: float = CAPSULE_HEIGHT_M
 var hand: BoneAttachment3D
 var blade := Vector2.ZERO
 
-
 var _sword_scene: PackedScene
 
 
@@ -224,7 +223,7 @@ static func _blade_span(sword: Node3D) -> Vector2:
 		var instance := node as MeshInstance3D
 		var place: Transform3D = instance.transform if instance != sword else Transform3D.IDENTITY
 		for surface: int in instance.mesh.get_surface_count():
-			for point: Vector3 in instance.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+			for point: Vector3 in ModelData.arrays(instance.mesh, surface)[Mesh.ARRAY_VERTEX]:
 				points.append(place * point)
 				widest = maxf(widest, absf(points[-1].x))
 	var guard: float = 0.0

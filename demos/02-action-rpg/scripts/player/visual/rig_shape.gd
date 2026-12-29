@@ -135,7 +135,7 @@ func _collect_vertices(instance: MeshInstance3D, side_of: Dictionary[int, int], 
 		bone_of_bind.append(bone if bone >= 0 else instance.skin.get_bind_bone(bind))
 	# In the rest pose a skinned vertex stands where its mesh has it, in the skeleton's space.
 	for surface: int in instance.mesh.get_surface_count():
-		var arrays: Array = instance.mesh.surface_get_arrays(surface)
+		var arrays: Array = ModelData.arrays(instance.mesh, surface)
 		if arrays[Mesh.ARRAY_BONES] == null or arrays[Mesh.ARRAY_WEIGHTS] == null:
 			continue
 		var points: PackedVector3Array = to_model * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)

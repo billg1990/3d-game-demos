@@ -83,6 +83,16 @@ test('every event starts its sound and every sound ends', async ({ page }) => {
     ['weapon:reload', { stage: 'mag_in', ammo: 30 }, 'reload.mag_in'],
     ['weapon:reload', { stage: 'charge', ammo: 30 }, 'reload.charge'],
     ['weapon:reload', { stage: 'ready', ammo: 30 }, 'reload.ready'],
+    ['weapon:cue', { clip: 'reload', name: 'mag_touch' }, 'reload.mag_touch'],
+    ['weapon:reload', { stage: 'mag_in', ammo: 30, cues: ['mag_touch'] }, 'reload.seat'],
+    ['weapon:cue', { clip: 'reload', name: 'handle_pull' }, 'reload.handle_pull'],
+    ['weapon:cue', { clip: 'reload', name: 'handle_back' }, 'reload.handle_back'],
+    ['weapon:reload', { stage: 'charge', ammo: 30, cues: ['bolt_home'] }, 'reload.release'],
+    ['weapon:cue', { clip: 'inspect', name: 'bolt_home' }, 'reload.bolt_home'],
+    ['weapon:cue', { clip: 'inspect', name: 'selector' }, 'selector'],
+    ['weapon:cue', { clip: 'draw', name: 'shoulder' }, 'draw.shoulder'],
+    ['weapon:magazine', { point, surface: 'grass' }, 'magazine.drop'],
+    ['weapon:magazine', { point, surface: 'water' }, 'magazine.water'],
     ['weapon:draw', {}, 'draw'],
     ['weapon:firemode', { automatic: false }, 'firemode'],
     ['weapon:casing', { point, surface: 'rock' }, 'casing.hard'],
@@ -95,6 +105,8 @@ test('every event starts its sound and every sound ends', async ({ page }) => {
     ['player:footstep', { surface: 'grass', wading: true, foot: 1 }, 'step.wade'],
     ['player:jump', {}, 'jump'],
     ['player:land', { speed: 6 }, 'land'],
+    ['player:land', { speed: 6, surface: 'wood' }, 'step.wood'],
+    ['player:land', { speed: 6, surface: 'rock' }, 'step.rock'],
   ];
   for (const [name, payload, sound] of cases) {
     const { before, after } = await page.evaluate(
@@ -134,6 +146,17 @@ test('200 shots leave nothing behind', async ({ page }) => {
       return nodesCreated - nodesEnded;
     })
     .toBe(0);
+});
+
+test('muted on the start panel, the game starts silent; unmuting works at once', async ({ page }) => {
+  await openGame(page);
+  await page.keyboard.press('KeyM'); // before the first sound: there is no audio context yet
+  expect((await page.evaluate(() => window.__fps!.snapshot())).settings.muted).toBe(true);
+  await page.evaluate(() => window.__fps!.play());
+  await expect.poll(async () => (await stats(page)).context).toBe('running');
+  expect((await stats(page)).volumeGain).toBe(0);
+  await page.evaluate(() => window.__fps!.setSettings({ muted: false }));
+  await expect.poll(async () => (await stats(page)).volumeGain).toBeCloseTo(0.64, 2);
 });
 
 test('volume, mute and pause', async ({ page }) => {

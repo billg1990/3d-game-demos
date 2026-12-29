@@ -1,0 +1,328 @@
+{
+ "version": 1,
+ "about": "Written by tools/character-pipeline/build_all.py. Speeds are measured on each file: the ground speed at which its feet do not slide. MANIFEST.md explains the rest.",
+ "blade": {
+  "guard_y_m": 0.07,
+  "tip_y_m": 0.83
+ },
+ "characters": {
+  "warrior.glb": {
+   "display_name": "Knight (built by code)",
+   "route": "a_codegen",
+   "made_by": "Body, armour, textures, walk, jog, attacks: AI agents. Skeleton, idle, sprint, jump: Quaternius (CC0).",
+   "height_m": 1.949,
+   "ground_speed_mps": {
+    "walk": 1.4,
+    "run": 3.49,
+    "sprint": 5.8
+   },
+   "attacks": {
+    "attack_1": {
+     "windup_end_s": 0.26667,
+     "hit_start_s": 0.3,
+     "hit_end_s": 0.46667,
+     "chain_s": 0.6,
+     "recover_s": 0.66667,
+     "end_s": 1.0
+    },
+    "attack_2": {
+     "windup_end_s": 0.2,
+     "hit_start_s": 0.23333,
+     "hit_end_s": 0.4,
+     "recover_s": 0.56667,
+     "end_s": 1.0
+    }
+   },
+   "blade": {
+    "guard_y_m": 0.07,
+    "tip_y_m": 0.83
+   },
+   "clip_origins": {
+    "idle": "library:Idle_Loop",
+    "walk": "code",
+    "run": "code",
+    "sprint": "library:Jog_Fwd_Loop",
+    "jump_start": "library:Jump_Start",
+    "fall": "library:Jump_Loop",
+    "land": "library:Jump_Land",
+    "attack_1": "code",
+    "attack_2": "code",
+    "sword_idle": "library:Sword_Idle"
+   },
+   "clip_lengths_s": {
+    "idle": 2.5,
+    "walk": 1.0,
+    "run": 0.7333,
+    "jump_start": 0.3,
+    "fall": 2.5,
+    "land": 0.5,
+    "attack_1": 1.0,
+    "sprint": 0.9333,
+    "attack_2": 1.0,
+    "sword_idle": 1.6667
+   },
+   "blend_in_s": {
+    "idle": 0.2,
+    "walk": 0.2,
+    "run": 0.2,
+    "sprint": 0.2,
+    "jump_start": 0.06,
+    "fall": 0.1,
+    "land": 0.05,
+    "attack_1": 0.08,
+    "attack_2": 0.05,
+    "sword_idle": 0.25
+   },
+   "triangles": 29688,
+   "bones": 54
+  },
+  "alternates/warrior_agentmade.glb": {
+   "display_name": "Knight, 100% agent-made",
+   "route": "a_codegen on rigs/agent_rig.json",
+   "made_by": "Body, armour, textures, skeleton and every movement: AI agents. No third-party file is used.",
+   "height_m": 1.965,
+   "ground_speed_mps": {
+    "walk": 1.45,
+    "run": 3.56,
+    "sprint": 5.71
+   },
+   "attacks": {
+    "attack_1": {
+     "windup_end_s": 0.26667,
+     "hit_start_s": 0.3,
+     "hit_end_s": 0.46667,
+     "chain_s": 0.6,
+     "recover_s": 0.66667,
+     "end_s": 1.0
+    },
+    "attack_2": {
+     "windup_end_s": 0.2,
+     "hit_start_s": 0.23333,
+     "hit_end_s": 0.4,
+     "recover_s": 0.56667,
+     "end_s": 1.0
+    }
+   },
+   "blade": {
+    "guard_y_m": 0.07,
+    "tip_y_m": 0.83
+   },
+   "clip_origins": {
+    "idle": "code",
+    "walk": "code",
+    "run": "code",
+    "sprint": "code",
+    "jump_start": "code",
+    "fall": "code",
+    "land": "code",
+    "attack_1": "code",
+    "attack_2": "code"
+   },
+   "clip_lengths_s": {
+    "idle": 3.6,
+    "walk": 1.0,
+    "run": 0.7333,
+    "jump_start": 0.3,
+    "fall": 1.0,
+    "land": 0.4667,
+    "attack_1": 1.0,
+    "sprint": 0.6667,
+    "attack_2": 1.0
+   },
+   "blend_in_s": {
+    "idle": 0.2,
+    "walk": 0.2,
+    "run": 0.2,
+    "sprint": 0.2,
+    "jump_start": 0.06,
+    "fall": 0.1,
+    "land": 0.05,
+    "attack_1": 0.08,
+    "attack_2": 0.05
+   },
+   "triangles": 29688,
+   "bones": 54
+  },
+  "alternates/warrior_manatarms.glb": {
+   "display_name": "Man-at-arms (MakeHuman body, coded armour)",
+   "route": "b_mpfb",
+   "made_by": "Armour, clothes, beard: AI agents. Head and hands: MakeHuman (CC0). Moves like the default knight.",
+   "height_m": 1.924,
+   "ground_speed_mps": {
+    "walk": 1.4,
+    "run": 3.48,
+    "sprint": 5.79
+   },
+   "attacks": {
+    "attack_1": {
+     "windup_end_s": 0.26667,
+     "hit_start_s": 0.3,
+     "hit_end_s": 0.46667,
+     "chain_s": 0.6,
+     "recover_s": 0.66667,
+     "end_s": 1.0
+    },
+    "attack_2": {
+     "windup_end_s": 0.2,
+     "hit_start_s": 0.23333,
+     "hit_end_s": 0.4,
+     "recover_s": 0.56667,
+     "end_s": 1.0
+    }
+   },
+   "blade": {
+    "guard_y_m": 0.07,
+    "tip_y_m": 0.83
+   },
+   "clip_origins": {
+    "idle": "library:Idle_Loop",
+    "walk": "code",
+    "run": "code",
+    "sprint": "library:Jog_Fwd_Loop",
+    "jump_start": "library:Jump_Start",
+    "fall": "library:Jump_Loop",
+    "land": "library:Jump_Land",
+    "attack_1": "code",
+    "attack_2": "code",
+    "sword_idle": "library:Sword_Idle"
+   },
+   "clip_lengths_s": {
+    "idle": 2.5,
+    "walk": 1.0,
+    "run": 0.7333,
+    "jump_start": 0.3,
+    "fall": 2.5,
+    "land": 0.5,
+    "attack_1": 1.0,
+    "sprint": 0.9333,
+    "attack_2": 1.0,
+    "sword_idle": 1.6667
+   },
+   "blend_in_s": {
+    "idle": 0.2,
+    "walk": 0.2,
+    "run": 0.2,
+    "sprint": 0.2,
+    "jump_start": 0.06,
+    "fall": 0.1,
+    "land": 0.05,
+    "attack_1": 0.08,
+    "attack_2": 0.05,
+    "sword_idle": 0.25
+   },
+   "triangles": 39428,
+   "bones": 54
+  },
+  "alternates/warrior_ranger.glb": {
+   "display_name": "Ranger (Quaternius library, CC0)",
+   "route": "c_library",
+   "made_by": "Model and all movement: Quaternius (CC0). Converted, dyed and trimmed by AI agents.",
+   "height_m": 1.865,
+   "ground_speed_mps": {
+    "walk": 1.03,
+    "run": 5.97,
+    "sprint": 9.16
+   },
+   "attacks": {
+    "attack_1": {
+     "windup_end_s": 0.26667,
+     "hit_start_s": 0.3,
+     "hit_end_s": 0.36667,
+     "recover_s": 0.6,
+     "end_s": 1.0
+    }
+   },
+   "blade": {
+    "guard_y_m": 0.07,
+    "tip_y_m": 0.83
+   },
+   "clip_origins": {
+    "idle": "library:Idle_Loop",
+    "walk": "library:Walk_Loop",
+    "run": "library:Jog_Fwd_Loop",
+    "sprint": "library:Sprint_Loop",
+    "jump_start": "library:Jump_Start",
+    "fall": "library:Jump_Loop",
+    "land": "library:Jump_Land",
+    "attack_1": "library:Sword_Attack",
+    "sword_idle": "library:Sword_Idle"
+   },
+   "clip_lengths_s": {
+    "idle": 2.5,
+    "walk": 1.3333,
+    "run": 0.9333,
+    "jump_start": 0.3,
+    "fall": 2.5,
+    "land": 0.5,
+    "attack_1": 1.0,
+    "sprint": 0.6667,
+    "sword_idle": 1.6667
+   },
+   "blend_in_s": {
+    "idle": 0.2,
+    "walk": 0.2,
+    "run": 0.2,
+    "sprint": 0.2,
+    "jump_start": 0.06,
+    "fall": 0.1,
+    "land": 0.05,
+    "attack_1": 0.08,
+    "sword_idle": 0.25
+   },
+   "triangles": 32488,
+   "bones": 54
+  },
+  "alternates/warrior_kaykit.glb": {
+   "display_name": "KayKit knight (CC0 library)",
+   "route": "c_library",
+   "made_by": "Model, sword and all movement: KayKit by Kay Lousberg (CC0). Converted by AI agents.",
+   "height_m": 1.5,
+   "ground_speed_mps": {
+    "walk": 0.34,
+    "run": 2.08
+   },
+   "attacks": {
+    "attack_1": {
+     "hit_start_s": 0.35,
+     "hit_end_s": 0.45,
+     "chain_s": 0.55,
+     "recover_s": 0.667,
+     "end_s": 1.0
+    },
+    "attack_2": {
+     "hit_start_s": 0.517,
+     "hit_end_s": 0.617,
+     "recover_s": 0.8,
+     "end_s": 1.067
+    }
+   },
+   "blade": {
+    "guard_y_m": 0.19,
+    "tip_y_m": 0.88
+   },
+   "sword_file": "alternates/sword_kaykit.glb",
+   "clip_origins": {
+    "idle": "library:Idle",
+    "walk": "library:Walking_B",
+    "run": "library:Running_A",
+    "jump_start": "library:Jump_Start",
+    "fall": "library:Jump_Idle",
+    "land": "library:Jump_Land",
+    "attack_1": "library:1H_Melee_Attack_Slice_Diagonal",
+    "attack_2": "library:1H_Melee_Attack_Chop"
+   },
+   "clip_lengths_s": {
+    "idle": 1.0667,
+    "walk": 1.0667,
+    "run": 0.8,
+    "jump_start": 0.2,
+    "fall": 1.0667,
+    "land": 0.4667,
+    "attack_1": 1.0,
+    "attack_2": 1.0667
+   },
+   "triangles": 4712,
+   "bones": 22
+  }
+ }
+}

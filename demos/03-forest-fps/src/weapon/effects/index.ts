@@ -15,8 +15,6 @@ import { Tracers } from './tracers';
 /** Pool sizes: the largest values any quality level asks for. */
 const MAX_MARKS = 128;
 const MAX_PARTICLES = 700;
-/** One streak for every second bullet; one for each draws a solid line at 10 shots per second. */
-const TRACER_EVERY = 2;
 
 export class Effects {
   readonly group = new Group();
@@ -37,7 +35,6 @@ export class Effects {
   private readonly dustLight = new Color();
   /** Metres around the player in which there are shadows at all; 0 when they are switched off. */
   private shadowReach = 0;
-  private shots = 0;
   /** A streak waits for the next frame: only then is it known where the muzzle is on screen. */
   private waiting = false;
   private readonly waitingFor = new Vector3();
@@ -93,12 +90,9 @@ export class Effects {
   /** The rifle went off at simulated time `at`; the bullet flies to `end`. */
   shoot(end: Vec3Like, at: number, aimed: number): void {
     this.flash?.fire(at, this.rng, aimed);
-    if (this.shots % TRACER_EVERY === 0) {
-      this.waiting = true;
-      this.waitingFor.set(end.x, end.y, end.z);
-      this.waitingSince = at;
-    }
-    this.shots += 1;
+    this.waiting = true;
+    this.waitingFor.set(end.x, end.y, end.z);
+    this.waitingSince = at;
   }
 
   /** The bullet struck something. `plate` and `owner` are set for the moving part of a target. */

@@ -90,6 +90,32 @@ export function createParticleSpec(): ParticleSpec {
   };
 }
 
+/** Field by field: `Object.assign` makes garbage for every number, and a shot launches 20 particles. */
+function copySpec(from: ParticleSpec, to: ParticleSpec): void {
+  to.x = from.x;
+  to.y = from.y;
+  to.z = from.z;
+  to.vx = from.vx;
+  to.vy = from.vy;
+  to.vz = from.vz;
+  to.drag = from.drag;
+  to.gravity = from.gravity;
+  to.life = from.life;
+  to.size = from.size;
+  to.grow = from.grow;
+  to.r = from.r;
+  to.g = from.g;
+  to.b = from.b;
+  to.alpha = from.alpha;
+  to.glow = from.glow;
+  to.sprite = from.sprite;
+  to.angle = from.angle;
+  to.spin = from.spin;
+  to.stretch = from.stretch;
+  to.flat = from.flat;
+  to.floor = from.floor;
+}
+
 /** Place and velocity of a particle at `age` seconds. */
 export function particleAt(spec: ParticleSpec, age: number, position: Vec3Like, velocity: Vec3Like): void {
   const { drag } = spec;
@@ -186,6 +212,7 @@ export class Particles {
   private readonly color: InstancedBufferAttribute;
   private readonly look: InstancedBufferAttribute;
   private readonly stretch: InstancedBufferAttribute;
+  private readonly buffers: readonly InstancedBufferAttribute[];
   private readonly position = { x: 0, y: 0, z: 0 };
   private readonly velocity = { x: 0, y: 0, z: 0 };
   /** Nothing is alive after this moment, so idle frames cost nothing. */
@@ -210,6 +237,7 @@ export class Particles {
     this.color = attribute('iColor', 4);
     this.look = attribute('iLook', 4);
     this.stretch = attribute('iStretch', 3);
+    this.buffers = [this.place, this.color, this.look, this.stretch];
     geometry.instanceCount = 0;
     const material = new ShaderMaterial({
       name: 'particles',
@@ -235,7 +263,7 @@ export class Particles {
   /** Launches a copy of `spec` at simulated time `at`. */
   spawn(spec: ParticleSpec, at: number): void {
     const slot = this.ring.next();
-    Object.assign(this.specs[slot]!, spec);
+    copySpec(spec, this.specs[slot]!);
     this.bornAt[slot] = at;
     this.quietAt = Math.max(this.quietAt, at + spec.life);
   }
@@ -300,7 +328,7 @@ export class Particles {
     }
     mesh.visible = n > 0;
     mesh.geometry.instanceCount = n;
-    for (const buffer of [this.place, this.color, this.look, this.stretch]) {
+    for (const buffer of this.buffers) {
       buffer.clearUpdateRanges();
       buffer.addUpdateRange(0, n * buffer.itemSize);
       buffer.needsUpdate = true;

@@ -9,7 +9,14 @@ needs to know how a bone is rolled; the roll only matters in `local_quats`, wher
 Axes (Blender space, metres): the character faces -Y, its left is +X, up is +Z.
 Angles are degrees. Sign rules: yaw + turns left, pitch + leans forward, roll + raises the left side.
 """
+import sys
+from pathlib import Path
+
 import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from charlib import rigdef  # noqa: E402
 
 SIDES = ("L", "R")
 
@@ -93,7 +100,7 @@ GRIP_TILT = 13.0
 _g = np.radians(GRIP_TILT)
 BLADE_REST = np.cos(_g) * np.array([0, -1.0, 0]) + np.sin(_g) * np.array([-1.0, 0, 0])
 EDGE_REST = np.cos(_g) * np.array([-1.0, 0, 0]) - np.sin(_g) * np.array([0, -1.0, 0])
-GRIP_OFFSET = np.array([-0.098, 0.003, -0.030])  # grip centre relative to the DEF-hand.R head, rest axes
+GRIP_SIDE, GRIP_DOWN = 0.003, -0.030  # grip centre relative to the DEF-hand.R head, rest axes; how far along the hand: Rig.grip
 
 # Sole contact points as shares of the ankle-to-ball distance: a rig table holds joints, not the outline of the shoe.
 HEEL_BACK, TOE_AHEAD = 0.62, 0.52
@@ -121,6 +128,7 @@ class Rig:
         # The channels are written for legs of REF_LEG metres; other legs take proportionally longer or shorter steps,
         # so the ground speed of a gait is `scale` times the one stated in motion.py.
         self.scale = (self.l_thigh + self.l_shin) / REF_LEG
+        self.grip = np.array([-rigdef.grip_distance(h[rigdef.HAND], [h[k] for k in rigdef.KNUCKLES]), GRIP_SIDE, GRIP_DOWN])
         self.pivot = (h["DEF-thigh.L"] + h["DEF-thigh.R"]) / 2
 
     # ---- helpers -------------------------------------------------------------------------------------------------
@@ -347,7 +355,7 @@ class Rig:
         return self.rest["DEF-hips"].T @ (P["DEF-hips"] - self.head["DEF-hips"])
 
     def grip_point(self, D, P):
-        return P["DEF-hand.R"] + D["DEF-hand.R"] @ GRIP_OFFSET
+        return P["DEF-hand.R"] + D["DEF-hand.R"] @ self.grip
 
     def blade_dir(self, D):
         return D["DEF-hand.R"] @ BLADE_REST

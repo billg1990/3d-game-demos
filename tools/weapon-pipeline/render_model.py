@@ -1,6 +1,7 @@
 """Cycles preview renders of an exported rifle .glb (what is in the file, not the build scene).
 
     python render_model.py MODEL.glb OUT_DIR [--views fp_cycles,left,...] [--samples 64] [--three HARNESS] [--textures WORK_DIR]
+                           [--animated RIFLE.glb [--before OLDER.glb]]
 
 Views: fp_cycles (the game's first-person camera from rifle_spec), left, right, top, rear34, receiver, under,
 exploded (magazine out, bolt and handle back, trigger pulled), clay (rear34 without materials).

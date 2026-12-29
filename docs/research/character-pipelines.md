@@ -1,6 +1,6 @@
 # How an AI agent team can make a game character
 
-Status: demo 02, 29 December 2026. All routes are finished and compared. The shipped files are still being assembled: parts marked **planned** or **round 2 in progress** will be replaced with final facts.
+Status: demo 02, 29 December 2026. All routes are finished and compared, and five characters are in the game's folder.
 
 Demo 02 needs a warrior: a body, a skeleton, clothes and armour that bend with it, materials, and movement. This document answers one question: **can a team of AI agents make such a character without an artist?** It covers the routes we tried, what was made by agents and what was reused, how good the results look, and what you would have to authorize to do better.
 
@@ -38,10 +38,10 @@ It replaces the parts about characters in [How an AI agent team can obtain 3D ga
 
 *The four candidates after round 1. A and B are drawn by the game engine, the two library characters by Blender, so light and scale differ.*
 
-**Yes, for an armoured warrior (T).** Agents wrote a complete knight as code: shape, skin weights and textures, with no third-party model or image in it. It will be the default hero of demo 02. In our judgement it looks like a coherent, stylised game character, clearly below the work of a good character artist when seen up close.
+**Yes, for an armoured warrior (T).** Agents wrote a complete knight as code: shape, skin weights and textures, with no third-party model or image in it. It is the default hero of demo 02. In our judgement it looks like a coherent, stylised game character, clearly below the work of a good character artist when seen up close.
 
 1. **Armour made this possible.** Plates are hard shapes, which agents build well, and a closed helmet avoids the face. The result says nothing about bare skin, hair, an open face or loose cloth.
-2. **"Made by agents" has limits.** The default hero reuses a free skeleton, and some of its movements come from a free library (CC0). A second version, made by agents throughout, is planned as an alternate (section 2).
+2. **"Made by agents" has limits.** The default hero reuses a free skeleton, and some of its movements come from a free library (CC0). A second version, made by agents throughout, ships as an alternate (section 2).
 3. **Movement can be written as code too (T).** Eight clips were computed from formulas. They have cleaner loops and foot contact than the library clips, but less energy and personality.
 4. **Real motion capture is within reach (T).** One script gave the knight a natural jog about ten minutes after the first download. A captured sword cut was not usable as it came.
 5. **A free ready-made character is the fastest good result (T).** Converting one took 10 to 25 minutes, plus about ten minutes of licence checks. You trade away originality.
@@ -71,31 +71,51 @@ It replaces the parts about characters in [How an AI agent team can obtain 3D ga
 
 <!-- SHIPPED-BEGIN -->
 
-**Planned.** The files are being assembled; sizes, triangle counts and speeds will be filled in. Until then demo 02 runs with a grey library mannequin as a placeholder.
+![The five characters, front and back](../../tools/character-pipeline/previews/final/lineup.jpg)
 
-All files belong in `demos/02-action-rpg/assets/character/`.
+*Drawn by Godot at the same scale, all in the first pose of `idle`. The post is 1.8 m high.*
+
+All files are in `demos/02-action-rpg/assets/character/`, 16.3 MB together (T). Key C in the game switches between them. The full record, with every source and known defect, is the [manifest](../../demos/02-action-rpg/assets/character/MANIFEST.md).
 
 | File | Body and armour | Skeleton | Movement | Third-party material in it |
 |---|---|---|---|---|
 | `warrior.glb` (default) | Knight, 100% code (route A), crimson | Quaternius, CC0 | Mix of library and code, see below | Skeleton and library clips |
-| `alternates/warrior_agentmade.glb` | The same knight in other colours | Our own table of joint positions, based on published body proportions; bone names follow the common convention | 100% code | **None planned** |
+| `alternates/warrior_agentmade.glb` | The same knight in dark steel and azure | Our own table of joint positions; bone names follow the common convention | 100% code | **None**, see the note below |
 | `alternates/warrior_manatarms.glb` | Coded armour around a MakeHuman body (route B) | Quaternius, CC0 | Same as the default | Head, hands, eyes, face texture and part of the skin weights (MakeHuman, CC0); skeleton; library clips |
 | `alternates/warrior_ranger.glb` | Ready-made ranger (route C) | Quaternius, CC0 | 100% library | Everything except our conversion, recolouring and small clip edits |
-| `alternates/warrior_kaykit.glb` | Ready-made toy-like knight (route C) | Its own, CC0 | Its own clips | Everything except our conversion |
+| `alternates/warrior_kaykit.glb` | Ready-made toy-like knight (route C), with his own sword | Its own, CC0 | Its own clips | Everything except our conversion |
 | `sword.glb` | Code | - | - | None |
 
-**Where each movement comes from (planned).** "Library" is the Quaternius Universal Animation Library with our trimming and timing.
+**What "none" means.** The build of the agent-made knight opens no file but our own scripts and our joint table; the build script checks this each time, and a system-level trace confirmed it (T). It does not mean that the agents worked without examples. The shapes were first tuned around the library's joints and mannequin, and the body proportions were written from memory and not checked against a source.
 
-| Clip | Default set | Library set | Code set |
+| Measured (T) | Default knight | Agent-made knight | Man-at-arms | Ranger | KayKit knight |
+|---|---|---|---|---|---|
+| File size, clips included | 4.91 MB | 2.76 MB | 5.00 MB | 2.95 MB | 0.39 MB |
+| Triangles | 29,688 | 29,688 | 39,428 | 32,488 | 4,712 |
+| Height with helmet or hood | 1.95 m | 1.97 m | 1.92 m | 1.87 m | 1.50 m |
+| `walk` | 1.40 m/s | 1.45 m/s | 1.40 m/s | 1.03 m/s | 0.34 m/s |
+| `run` | 3.49 m/s | 3.56 m/s | 3.48 m/s | 5.97 m/s | 2.08 m/s |
+| `sprint` | 5.80 m/s | 5.71 m/s | 5.79 m/s | 9.16 m/s | None |
+
+Speeds are those at which the feet do not slide, measured on each file.
+
+**Where each movement comes from.** "Library" is the Quaternius Universal Animation Library with our trimming, timing and sword position. The KayKit knight uses KayKit's own clips.
+
+| Clip | Default set (knight, man-at-arms) | Library set (ranger) | Code set (agent-made knight) |
 |---|---|---|---|
-| `idle` | Library, sword moved so that it shows from behind | Library | Code |
-| `walk` | Code, about 1.4 m/s | Library, about 1.0-1.1 m/s | Code, about 1.4 m/s |
-| `run` (normal pace) | Code, a new jog of about 3.5 m/s | Library run, about 5.9 m/s | Code, about 3.5 m/s |
-| `sprint` | Library run, about 5.9 m/s | Library sprint, about 8.5 m/s, only if a knee fault can be repaired | Code, about 5.5 m/s |
+| `idle` | Library | Library | Code |
+| `walk` | Code | Library | Code |
+| `run` (normal pace) | Code, a jog | Library, a fast run | Code, a jog |
+| `sprint` | Library, the same fast run | Library, knee fault repaired | Code |
 | `jump_start`, `fall`, `land` | Library | Library | Code |
-| `attack_1`, `attack_2` | Code | Library; the second only if it works on the spot | Code |
+| `attack_1` | Code | Library | Code |
+| `attack_2` | Code | None: the feet slid 26 to 37 cm on the spot | Code |
 
 Reasons for the mix are in section 5.4.
+
+![The default from the game camera](../../tools/character-pipeline/previews/final/game_warrior.jpg)
+
+*The default knight from the game camera, 4 m behind and 2.5 m above the ground.*
 
 <!-- SHIPPED-END -->
 
@@ -140,7 +160,13 @@ What we learned about skeletons (T):
 The first complete version [already read as a knight](../../tools/character-pipeline/previews/route_a/README.md). Most later rounds went into which plate lies outside which, and into the plume.
 
 <!-- ROUND2-KNIGHT-BEGIN -->
-**Round 2 in progress (knight).** The skirt, hip plates, boots, knee plates and close-up edges are being improved, and the script is being changed so that it accepts any skeleton table and several colour schemes. The numbers above describe round 1.
+**Round 2 (T).** The numbers above describe round 1. A second pass of about one hour and six look-and-adjust rounds fixed most of the listed faults ([before and after](../../tools/character-pipeline/previews/route_a/before_after_poses.jpg)):
+
+- The skirt is split into panels that part in a stride, and the hip plates are rigid and hang on the thigh.
+- The boots have stepped plates, a heel and a pointed toe.
+- **One design now fits two skeletons.** The shapes are drawn for our own joint table and shifted, bone by bone, onto any other. Colours are a small table, so the azure version cost seconds.
+
+Still visible: high knees lift the skirt as stiff flaps, the plume does not move, and the shoulder plates show a dark hollow next to the neck. In the sprint the helmet cuts up to 2.9 cm into a shoulder plate. Better cloth needs extra bones in the skirt.
 <!-- ROUND2-KNIGHT-END -->
 
 ### 4.2 Route B: a MakeHuman body in coded armour
@@ -200,7 +226,7 @@ The domain manager, also an agent, compared A and B in the same Godot scene from
 - its back view is richer, and the back is what the player sees;
 - it rebuilds in seconds without a download.
 
-B was a close second. The verdict was not unanimous: each of the three route workers recommended its own candidate. All are planned as alternates in the game, so you can judge for yourself.
+B was a close second. The verdict was not unanimous: each of the three route workers recommended its own candidate. All ship as alternates in the game, so you can judge for yourself.
 
 ![The game camera view](../../tools/character-pipeline/previews/bakeoff/bake_loco.jpg)
 
@@ -230,7 +256,16 @@ An agent described each movement as about 60 curves: where the pelvis is, how th
 **Weaknesses (T):** movement looks regular. Left and right are perfect mirror images, the sword arm swings like a pendulum, and the idle is a quiet sine wave. Weight and character appear only if someone thinks of writing them down.
 
 <!-- ROUND2-CLIPS-BEGIN -->
-**Round 2 in progress (clips).** A new jog of about 3.5 m/s, a faster coded sprint, attacks that read as a wide slash from behind, and a sword position that shows from the game camera are being made. Numbers for coded clips in this section describe round 1.
+**Round 2 (T).** The numbers above describe round 1. What changed:
+
+- **The sword now shows.** It is held low, out to the right and back. From the game camera at least 99% of the blade, on average, is outside the body's outline in idle, walk, run and sprint.
+- **A coded jog at 3.5 m/s** fills the gap between walk and fast run. The old coded run was replaced by a sprint.
+- **Two new attacks** sweep about 180 degrees, first right to left, then back, and can be chained.
+- **Less mirror-like:** left and right now differ a little, and the sword arm no longer swings like a pendulum.
+- **The library's knee fault is real.** It is in the original keys, not an export error. Limiting the knee to 24 degrees per frame removed the jump and moved a foot by at most 7 cm.
+- **On the armoured knight the coded clips' feet now slide by 0.1 cm or less** per step.
+
+A small optimiser set the wrist and arm of the attacks after a first draft by hand. For about two frames in mid-swing the blade points away from the camera and nearly disappears; a trail in the game helps.
 <!-- ROUND2-CLIPS-END -->
 
 ### 5.3 Real motion capture: a small test
@@ -337,19 +372,21 @@ The third tool draws the character from the game camera, 4 m behind and 2.5 m ab
 
 These limits are our judgement, not an industry standard.
 
-**Blind spots.** The tools do not see ugly poses, pinched skin or a sword inside the body; a separate script in `charlib` measures the sword against simple body shapes. Foot results also depend on the shoe: the coded run slid 0.2 cm on the mannequin and 3.5 cm on the armoured knight. Measure on the character that ships.
+**Blind spots.** The tools do not see ugly poses, pinched skin or a sword inside the body; a separate script in `charlib` measures the sword against simple body shapes. Foot results also depend on the shoe: the coded run of round 1 slid 0.2 cm on the mannequin and 3.5 cm on the armoured knight. Measure on the character that ships.
 
 <!-- QA-BEGIN -->
 
-**Final results: planned.** To be filled in for each shipped character.
+**Final results (T).** Passed / warnings / failed, on the shipped files, at the speeds in section 2.
 
 | Character | File rules | Movement | In Godot | Remarks |
 |---|---|---|---|---|
-| Default knight | planned | planned | planned | |
-| Agent-made knight | planned | planned | planned | |
-| Man-at-arms | planned | planned | planned | |
-| Ranger | planned | planned | planned | |
-| KayKit knight | planned | planned | planned | |
+| Default knight | 57 / 1 / 0 | 31 / 1 / 0 | 19 / 0 / 0 | Slide at most 0.3 cm. In the first frames of `land` a hanging foot is 4 cm too low |
+| Agent-made knight | 53 / 3 / 0, lenient | 29 / 0 / 0 | 18 / 0 / 0 | Fails the strict file check on bone axes, by design: it has its own skeleton |
+| Man-at-arms | 58 / 0 / 0 | 31 / 1 / 0 | 19 / 0 / 0 | Same landing remark, 3 cm |
+| Ranger | 56 / 1 / 0 | 27 / 2 / 0 | 18 / 0 / 0 | The library walk slides up to 4.7 cm |
+| KayKit knight | 39 / 12 / 0, lenient | 20 / 3 / **2** | 17 / 0 / 0 | Knees snap by up to 67 degrees; the original has the same fault |
+
+"Lenient" turns differences from our shared skeleton into warnings. We also ran the game's own tests on a copy of the game with these files. The character tests pass for all five.
 
 <!-- QA-END -->
 
@@ -448,7 +485,7 @@ In order of value. None of them blocks demo 02. Questions about art style, free 
 
 - **Library run: 5.9 m/s.** Measurements range from 5.82 to 5.99 depending on tool, copy and shoe. Early planning notes that call it a jog of 3 to 3.5 m/s are wrong.
 - **Library walk: 1.10 m/s** from the 24 per second copy (used in the placeholder), **1.00 m/s** from the 30 per second copy, 1.03 on the ranger. An early report says that the walk fails the slide check; that was an older version. The current result is a warning.
-- **Coded run: 4.6 m/s in round 1.** Round 2 replaces it with a jog and a sprint.
+- **Coded run: 4.6 m/s in round 1.** Round 2 replaced it with a jog (3.5 m/s) and a sprint (5.7 m/s on the agent-made knight).
 - **Sprint:** an early report left it out for sliding. The corrected tool found no slide; the remaining fault is the knee.
 
 ### 11.2 Sources and licences

@@ -200,7 +200,7 @@ export const WEAPON_SOUNDS = {
    * reload, less when the rifle is only being looked at. */
   'reload.mag_touch': {
     category: 'weapon',
-    db: -9,
+    db: -5,
     echo: 0.03,
     render(p, { intensity: f }) {
       // The new magazine meets the edge of the well and starts to slide in.

@@ -1,7 +1,7 @@
 /** The plain-number parts: envelopes, volume, noise, the ceiling curve, measurements. */
 import { describe, expect, it } from 'vitest';
 import { createRng } from '../sim';
-import { dbToGain, envelope, envelopeLength, volumeToGain } from './envelope';
+import { type Automation, dbToGain, type EnvelopeShape, volumeToGain, writeEnvelope } from './envelope';
 import { ceilingCurve } from './master';
 import { measure } from './measure';
 import { BANK_RATE, brownNoise, crackleNoise, forestImpulse, makeLoop, pinkNoise, riverLoop } from './noise';
@@ -17,23 +17,39 @@ function sine(frequency: number, seconds: number, level = 1): Float32Array {
   );
 }
 
+/** Records what is written to a parameter instead of playing it. */
+function envelope(shape: EnvelopeShape, start = 0) {
+  const points: Array<{ curve: 'set' | 'linear' | 'exponential'; value: number; time: number }> = [];
+  const note = (curve: (typeof points)[number]['curve']) => (value: number, time: number) => {
+    points.push({ curve, value, time });
+    return param as AudioParam;
+  };
+  const param: Automation = {
+    setValueAtTime: note('set'),
+    linearRampToValueAtTime: note('linear'),
+    exponentialRampToValueAtTime: note('exponential'),
+  };
+  return { points, length: writeEnvelope(param, shape, start) };
+}
+
 describe('envelope', () => {
   it('starts and ends at zero, in order, and peaks at its level', () => {
     for (const shape of [
       { attack: 0, decay: 0.05, level: 0.8 },
       { attack: 0.03, hold: 0.1, decay: 2, level: 1.4 },
     ]) {
-      const points = envelope(shape);
+      const { points, length } = envelope(shape);
       expect(points[0]).toMatchObject({ time: 0, value: 0, curve: 'set' });
       expect(points.at(-1)?.value).toBe(0);
       for (let i = 1; i < points.length; i++) expect(points[i]!.time).toBeGreaterThan(points[i - 1]!.time);
       expect(Math.max(...points.map(({ value }) => value))).toBe(shape.level);
-      expect(envelopeLength(points)).toBeGreaterThanOrEqual(shape.attack + shape.decay);
+      expect(points.at(-1)!.time).toBeCloseTo(length, 12);
+      expect(length).toBeGreaterThanOrEqual(shape.attack + shape.decay);
     }
   });
 
   it('never ramps exponentially from or to zero, which WebAudio forbids', () => {
-    const points = envelope({ attack: 0.01, decay: 0.1, level: 0.5 });
+    const { points } = envelope({ attack: 0.01, decay: 0.1, level: 0.5 });
     points.forEach(({ curve, value }, i) => {
       if (curve === 'exponential') expect(Math.min(value, points[i - 1]!.value)).toBeGreaterThan(0);
     });

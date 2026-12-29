@@ -6,7 +6,7 @@
 |---|---|
 | `game_locomotion_before_after.jpg` | Godot, the game's camera: idle, two phases of walk and run. Top two rows round 1, below the three sets now. |
 | `game_attacks_before_after.jpg` | Godot, the game's camera: attacks before and now |
-| `game_sprint.jpg` | Godot: two phases of `sprint` from `clips_default` (left pair, library jog) and `clips_codegen` (right pair) |
+| `game_sprint.jpg` | Godot, the game's camera: two phases of `sprint` from each set |
 | `game_route_b.jpg` | Godot: `clips_default` on the character of route B |
 | `tip_path_attacks.jpg` | path of the blade tip from above and from behind, hit window in red |
 | `sheet_*.jpg` | contact sheets drawn by `../../anim_codegen/preview.py` (no engine), side view and close game camera |

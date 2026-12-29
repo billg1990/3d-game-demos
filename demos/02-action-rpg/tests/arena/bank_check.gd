@@ -21,6 +21,11 @@ func _ready() -> void:
 		# Mostly around the wading limit, where the rules change.
 		if depth < 0.1 or (tried % 3 != 0 and absf(depth - world.get_max_wade_depth()) > 0.15):
 			continue
+		# Nobody gets under a bridge or an overhanging rock by himself.
+		var above := Vector3(x, world.get_ground_height(x, z) + 0.05, z)
+		var line := PhysicsRayQueryParameters3D.create(above, above + Vector3.UP * 2.2, Player.LAYER_WORLD)
+		if not world.get_world_3d().direct_space_state.intersect_ray(line).is_empty():
+			continue
 		tried += 1
 		var ways: int = 0
 		for turn: int in 8:

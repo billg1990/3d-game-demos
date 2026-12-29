@@ -15,10 +15,13 @@ const DEGREES_PER_SECTION: float = 4.0
 const METRES_PER_SECTION: float = 0.08
 const SECTIONS_MAX: int = 24
 ## Width of the band in metres, at the blade and at the old end, soft edges included.
-const BAND_NEW_M: float = 0.30
-const BAND_OLD_M: float = 0.10
+const BAND_NEW_M: float = 0.40
+const BAND_OLD_M: float = 0.16
+## The band runs out to a point over this many metres at the blade and at the old end.
+const POINT_NEW_M: float = 0.2
+const POINT_OLD_M: float = 0.35
 ## The middle of the band lies this far below the tip of the blade.
-const BAND_INSET_M: float = 0.10
+const BAND_INSET_M: float = 0.14
 ## The soft edges of the band take up this share of its width: what is left counts as visible.
 const BAND_VISIBLE: float = 0.6
 
@@ -91,12 +94,14 @@ class Section:
 	## 0 at the blade, 1 where the sweep has faded out.
 	var age: float
 	var strength: float
+	## 0 at the two points in which the band ends, 1 where it has its full width.
+	var taper: float = 1.0
 
 	func band_middle() -> Vector3:
 		return tip + (guard - tip).normalized() * BAND_INSET_M
 
 	func band_width() -> float:
-		return lerpf(BAND_NEW_M, BAND_OLD_M, age)
+		return lerpf(BAND_NEW_M, BAND_OLD_M, age) * taper
 
 
 ## The cross-sections of the sweep, oldest first.
@@ -126,12 +131,21 @@ static func sections(samples: Array[Sample], now: float) -> Array[Section]:
 		var step: Vector3 = result[mini(i + 1, result.size() - 1)].band_middle() - result[maxi(i - 1, 0)].band_middle()
 		if step.length() > 0.0001:
 			result[i].way = step.normalized()
+	_sharpen_ends(result)
 	return result
+
+
+static func _sharpen_ends(all: Array[Section]) -> void:
+	var travel: PackedFloat32Array = [0.0]
+	for i: int in range(1, all.size()):
+		travel.append(travel[-1] + all[i].tip.distance_to(all[i - 1].tip))
+	for i: int in all.size():
+		all[i].taper = minf(smoothstep(0.0, POINT_OLD_M, travel[i]), smoothstep(0.0, POINT_NEW_M, travel[-1] - travel[i]))
 
 
 ## Mesh arrays with four vertices per section: guard, tip, and the band's two edges, which both lie on
 ## its middle line until the shader parts them. UV.x: age. UV.y: 0 at the guard, 1 at the tip; in the
-## band 0 and 1 are its edges. UV2: (which way the edge goes, or 0 in the ribbon; 1 in the band).
+## band 0 and 1 are its edges. UV2: (which way the edge goes and how far, or 0 in the ribbon; 1 in the band).
 static func build_mesh(all: Array[Section]) -> Array:
 	var vertices: PackedVector3Array = []
 	var normals: PackedVector3Array = []
@@ -143,7 +157,7 @@ static func build_mesh(all: Array[Section]) -> Array:
 		var section: Section = all[i]
 		vertices.append_array([section.guard, section.tip, section.band_middle(), section.band_middle()])
 		uvs.append_array([Vector2(section.age, 0.0), Vector2(section.age, 1.0), Vector2(section.age, 0.0), Vector2(section.age, 1.0)])
-		parts.append_array([Vector2.ZERO, Vector2.ZERO, Vector2(-1.0, 1.0), Vector2(1.0, 1.0)])
+		parts.append_array([Vector2.ZERO, Vector2.ZERO, Vector2(-section.taper, 1.0), Vector2(section.taper, 1.0)])
 		for corner: int in 4:
 			normals.append(section.way)
 			colors.append(Color(1.0, 1.0, 1.0, section.strength))

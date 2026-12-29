@@ -2,6 +2,7 @@ extends TestCase
 ## scene: res://scenes/character_lab.tscn
 ## Key C must not stall the game: characters are prepared in the background, unseen, and a switch then
 ## costs next to nothing. The times are printed; the checks allow for a very busy machine.
+## With a window the drawing itself takes its time, so the length of an ordinary frame is taken off.
 ## `--cold` measures switches that come before anything was prepared, for comparison.
 
 ## The Player calls update_motion() 60 times a second, so a switch should fit into one such frame.
@@ -17,7 +18,7 @@ func _ready() -> void:
 	_visual = _lab.visual
 	_lab.speed = 2.0
 	if DevTools.has_arg("cold"):
-		done("switches without preparation: " + await _switches(1))
+		done("switches without preparation: " + await _switches(1, 0.0))
 		return
 	await DevTools.wait_frames(20)
 	check(not _visual.is_everything_ready() or _visual.get_character_count() == 1, "nothing is prepared in the first moments")
@@ -34,12 +35,12 @@ func _ready() -> void:
 	for node: Node in _visual.get_children():
 		check(node == _visual.model or not node is Node3D or node.find_children("*", "Skeleton3D", true, false).is_empty(),
 				"only the active character is in the scene")
-	var text: String = await _switches(3)
+	var text: String = await _switches(3, _middle(quiet))
 	done(note + "prepared switches: " + text)
 
 
-## Goes round all characters and returns the times of the whole frames in which they changed.
-func _switches(rounds: int) -> String:
+## Goes round all characters; `ordinary` is the length of a frame without a switch. Returns the times of the whole frames in which they changed.
+func _switches(rounds: int, ordinary: float) -> String:
 	var times: PackedFloat32Array = []
 	var calls: PackedFloat32Array = []
 	for i: int in rounds * _visual.get_character_count():
@@ -57,9 +58,10 @@ func _switches(rounds: int) -> String:
 	times.sort()
 	calls.sort()
 	if not DevTools.has_arg("cold"):
-		check(_middle(times) < LIMIT_MS, "a switch takes %.1f ms" % _middle(times))
-		if _middle(times) > GOOD_MS:
-			print("note: a switch took %.1f ms, more than the %.0f ms aimed for" % [_middle(times), GOOD_MS])
+		var cost: float = _middle(times) - ordinary
+		check(cost < LIMIT_MS, "a switch adds %.1f ms to a frame" % cost)
+		if cost > GOOD_MS:
+			print("note: a switch added %.1f ms, more than the %.0f ms aimed for" % [cost, GOOD_MS])
 	return "whole frame median %.1f ms, worst %.1f ms; the call itself median %.2f, worst %.2f ms (first round: %s)" % [
 			_middle(times), times[-1], _middle(calls), calls[-1], ", ".join(each)]
 
@@ -69,7 +71,7 @@ func _check_pose() -> void:
 	if _visual.graph == null:
 		return
 	var from_rest: float = 0.0
-	for bone: int in _visual.rig.upper_body:
+	for bone: int in _visual.skeleton.get_bone_count():
 		from_rest = maxf(from_rest, _visual.skeleton.get_bone_pose_rotation(bone).angle_to(
 				_visual.skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()))
 	check(rad_to_deg(from_rest) > 25.0, "%s: posed at once, %.0f degrees from the rest pose" % [_visual.get_character_name(), rad_to_deg(from_rest)])

@@ -7,7 +7,7 @@
  * and the tests render the same sounds through an `OfflineAudioContext`.
  */
 import type { Rng } from '../core/contracts';
-import { applyEnvelope, envelope, envelopeLength } from './envelope';
+import { writeEnvelope } from './envelope';
 import {
   BANK_RATE,
   brownNoise,
@@ -218,11 +218,10 @@ export class Patch {
   }
 
   private shaped({ at = 0, attack = 0.001, hold, decay, level, into = this.out }: Shape) {
-    const points = envelope({ attack, hold, decay, level });
     const start = this.start + at * this.variation.timing;
     const gain = this.gain(0, into);
-    applyEnvelope(gain.gain, points, start);
-    return { start, end: start + envelopeLength(points), gain };
+    const length = writeEnvelope(gain.gain, { attack, hold, decay, level }, start);
+    return { start, end: start + length, gain };
   }
 
   private play(source: AudioScheduledSourceNode, start: number, end: number, offset?: number): void {

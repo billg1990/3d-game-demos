@@ -7,12 +7,12 @@ all of it, without a graphical editor, to find out how the two ways of working c
 
 ![The forest from the starting point, with the rifle and the ammunition display](docs/screenshots/forest.jpg)
 
-More pictures: [the start panel](docs/screenshots/start.jpg), [aiming](docs/screenshots/aim.jpg),
-[firing at a gong](docs/screenshots/fire.jpg), [reloading](docs/screenshots/reload.jpg),
-[the river and the bridge](docs/screenshots/river.jpg), [wading](docs/screenshots/wading.jpg),
-[the pause panel](docs/screenshots/pause.jpg), [the debug numbers](docs/screenshots/debug.jpg),
-[low](docs/screenshots/quality-low.jpg) and [high](docs/screenshots/quality-high.jpg) graphics,
-[all on one sheet](docs/screenshots/sheet.jpg).
+More pictures: [the start panel](docs/screenshots/start.jpg), [aiming](docs/screenshots/aim.jpg), [firing at
+a gong](docs/screenshots/fire.jpg), [reloading](docs/screenshots/reload.jpg), [the river and the
+bridge](docs/screenshots/river.jpg), [wading](docs/screenshots/wading.jpg), [the pause
+panel](docs/screenshots/pause.jpg), [the debug numbers](docs/screenshots/debug.jpg),
+[low](docs/screenshots/quality-low.jpg) and [high](docs/screenshots/quality-high.jpg) graphics, [all on one
+sheet](docs/screenshots/sheet.jpg).
 <!-- refresh: all pictures, with scripts/tour.mjs, when art or game have changed -->
 
 > **Not tried on a real computer yet.** Every picture was drawn on Linux by software, without a graphics
@@ -27,28 +27,25 @@ In Terminal, in the folder `demos/03-forest-fps`:
 
 ```
 npm ci
-FOREST_KIT_DIR=../../shared/forest-kit npm run dev
+npm run dev
 ```
 
 Then open the address it prints, normally `http://127.0.0.1:5173/`. Ctrl+C in Terminal stops it.
-
-<!-- refresh: once public/assets/forest/ exists, drop FOREST_KIT_DIR above, --kit below, and this paragraph -->
-The part `FOREST_KIT_DIR=...` is needed for now, because the forest has not been copied into this demo yet.
-Without it you see a simpler forest that the game generates itself.
 
 To run the finished build and not the development version:
 
 ```
 npm run build
-node scripts/static-server.mjs --root dist --kit ../../shared/forest-kit
+node scripts/static-server.mjs --root dist
 ```
 
 This prints its own address, normally `http://127.0.0.1:8030/`.
 
-Double-clicking `dist/index.html` does not work: browsers refuse to load a game's code and models from
-plain files, so a small web server has to hand them out.
+Double-clicking `dist/index.html` does not work: browsers refuse to load a game's code and models from plain
+files, so a small web server has to hand them out.
 
 <!-- refresh: replace this line with the link to the packaged Mac version, from the Build effort -->
+
 **A version for the Mac that starts without these steps:** not available yet.
 
 **Browsers:** written for current Chrome and Safari on a Mac. Tested only in Chromium without a window, on
@@ -58,21 +55,21 @@ Linux. Safari and Firefox have never been tried.
 
 Click the button on the start panel. The browser then hides the pointer, and the mouse turns your view.
 
-| Input | Action |
-|---|---|
-| Mouse or trackpad | Look |
-| W A S D, or arrow keys | Move |
-| Shift (hold) | Sprint |
-| Space | Jump |
-| Left button | Fire |
-| Right button, or E (hold) | Aim through the sight |
-| R | Reload |
-| B | Automatic fire or single shots |
-| F | Look at the rifle from all sides |
-| M | Sound on or off |
-| G | Graphics: one level lower with each press; after Low comes High |
-| F3, or the key left of 1 (`` ` ``) | Debug numbers, such as frames per second |
-| Esc | Pause. The browser gives the pointer back |
+| Input                              | Action                                                          |
+| ---------------------------------- | --------------------------------------------------------------- |
+| Mouse or trackpad                  | Look                                                            |
+| W A S D, or arrow keys             | Move                                                            |
+| Shift (hold)                       | Sprint                                                          |
+| Space                              | Jump                                                            |
+| Left button                        | Fire                                                            |
+| Right button, or E (hold)          | Aim through the sight                                           |
+| R                                  | Reload                                                          |
+| B                                  | Automatic fire or single shots                                  |
+| F                                  | Look at the rifle from all sides                                |
+| M                                  | Sound on or off                                                 |
+| G                                  | Graphics: one level lower with each press; after Low comes High |
+| F3, or the key left of 1 (`` ` ``) | Debug numbers, such as frames per second                        |
+| Esc                                | Pause. The browser gives the pointer back                       |
 
 **On a trackpad,** aim with a two-finger click, or hold E and click with the other hand. E exists because a
 trackpad cannot hold its right button and click the left one. On a Mac, Ctrl+click aims as well. On many
@@ -83,8 +80,8 @@ Keys go by their place on the keyboard, so on a French keyboard W A S D are the 
 If a click right after Esc does nothing, click again: browsers block the pointer for about a second.
 
 The pause panel (Esc) has sliders for mouse sensitivity, field of view and volume, and switches for mute,
-inverted mouse and head bob (the up and down of walking). Both panels have the graphics level and a Fullscreen
-button.
+inverted mouse and head bob (the up and down of walking). Both panels have the graphics level and a
+Fullscreen button.
 
 ## If it runs slowly
 
@@ -93,8 +90,8 @@ button.
 2. Make the browser window smaller.
 3. Run the **benchmark**: the link on the start panel, or `?bench=1` at the end of the address. It walks
    through the forest by itself on each graphics level, for about a minute in all, and then says which level
-   suits the computer. "Copy results" puts the numbers on the clipboard. Please send them to us: they would be
-   the first from a real computer.
+   suits the computer. "Copy results" puts the numbers on the clipboard. Please send them to us: they would
+   be the first from a real computer.
 
 <!-- refresh: check the texts and the length of the benchmark against 08-shell-bench.report.md -->
 
@@ -103,37 +100,40 @@ changes the level by itself. If it runs below 30 frames per second for five seco
 
 ## What is in it
 
-**The forest** is 200 m across, with trails, a river, a wooden bridge and a ford. It has 863 trees and about
-10,000 tufts of grass, ferns, flowers and reeds. <!-- refresh: counts from shared/forest-kit/map.json --> You
-can wade through the river anywhere; deep water slows you down. There are no enemies.
+**The forest** is 200 m across, with trails, a river, a wooden bridge and a ford. It has 856 trees and about
+10,000 tufts of grass, ferns, flowers and reeds. You can wade through the river anywhere; deep water slows
+you down. There are no enemies.
+<!-- refresh: counts from public/assets/forest/map.json -->
 
 **Seven steel targets** of three kinds stand in the forest:
 
-- *Gong* (four): a hanging disc. It rings and swings.
-- *Plate* (two): falls over with a thud and stands up again after about four seconds.
-- *Spinner* (one): a paddle that turns round its axle, faster the farther from the axle you hit it.
+- _Gong_ (four): a hanging disc. It rings and swings.
+- _Plate_ (two): falls over with a thud and stands up again after about four seconds.
+- _Spinner_ (one): a paddle that turns round its axle, faster the farther from the axle you hit it.
 
 <!-- refresh: how many targets can be seen from the start, from scripts/target-sight.mjs -->
-From the starting point only two of them can be seen clearly. Follow the trails to find the others.
+
+Four of them have a free line from the starting point, two of these far away and small. Follow the trails to
+find the other three.
 
 **The rifle** is an invented model, the FR-27 Kestrel. It fires automatically or in single shots, 30 rounds
-per magazine, with unlimited magazines, and reloads by itself shortly after the last round. Shots leave marks
-and debris that depend on what they hit: wood, rock, soil, leaves, water or metal.
+per magazine, with unlimited magazines, and reloads by itself shortly after the last round. Shots leave
+marks and debris that depend on what they hit: wood, rock, soil, leaves, water or metal.
 
 **All sound is calculated by code** while the game runs: shots, steel, footsteps, wind, river and birds.
-Agents cannot record sound or listen to it. They judged it by measured loudness and pictures of the sound, so
-some of it may sound artificial.
+Agents cannot record sound or listen to it. They judged it by measured loudness and pictures of the sound,
+so some of it may sound artificial.
 
 ## Addresses for the curious
 
 Add these to the end of the address; join several with `&`, as in `?quality=low&debug=1`.
 
-| Add | Effect |
-|---|---|
-| `?quality=low`, `medium` or `high` | Starts on this graphics level |
-| `?debug=1` | Shows the debug numbers |
-| `?noassets=1` | Pretends that all art is missing: a generated forest and a plain box as the rifle |
-| `?bench=1` | Runs the benchmark. `&benchSeconds=5` makes it shorter, `&benchQuality=low,high` picks levels |
+| Add                                | Effect                                                                                        |
+| ---------------------------------- | --------------------------------------------------------------------------------------------- |
+| `?quality=low`, `medium` or `high` | Starts on this graphics level                                                                 |
+| `?debug=1`                         | Shows the debug numbers                                                                       |
+| `?noassets=1`                      | Pretends that all art is missing: a generated forest and a plain box as the rifle             |
+| `?bench=1`                         | Runs the benchmark. `&benchSeconds=5` makes it shorter, `&benchQuality=low,high` picks levels |
 
 ## For developers
 
@@ -142,13 +142,14 @@ npm run check                                 # everything below, in order; stop
 npm test                                      # unit tests: logic, sound numbers, level reading
 npm run e2e                                   # browser tests of the built game (after npm run build)
 node scripts/shot.mjs --pose spawn --out a.png    # one picture of the built game; --help for more
-node scripts/tour.mjs --kit ../../shared/forest-kit   # remakes docs/screenshots from dist/
+node scripts/tour.mjs                             # remakes docs/screenshots from dist/
 ```
 
 `npm run check` runs ESLint, Prettier, the type check, the unit tests, the build, a check for absolute
-addresses, an audit of the art files, and the browser tests. With software drawing this takes several minutes
-(`-- --skip-e2e` leaves out the slow part). On another computer, `npx playwright install chromium` fetches
-the browser that tests and pictures need. <!-- refresh: list of stages, from scripts/check.mjs --help -->
+addresses, an audit of the art files, and the browser tests. With software drawing this takes several
+minutes (`-- --skip-e2e` leaves out the slow part). On another computer, `npx playwright install chromium`
+fetches the browser that tests and pictures need. <!-- refresh: list of stages, from scripts/check.mjs
+--help -->
 
 ```
 index.html, src/main.ts   the page and the start of the program
@@ -164,15 +165,16 @@ public/assets/, docs/     art; research notes and pictures
 ```
 
 **Where the art comes from.** The forest is the shared kit in
-[`shared/forest-kit`](../../shared/forest-kit/map.schema.md), made by scripts in `tools/forest-kit/`. The
-rifle and its movements come from [`tools/weapon-pipeline`](../../tools/weapon-pipeline/README.md); its files
-are described in [`public/assets/weapons/MANIFEST.md`](public/assets/weapons/MANIFEST.md). Muzzle flash, dust,
-bullet marks and the targets are made by the game's own code.
+[`shared/forest-kit`](../../shared/forest-kit/MANIFEST.md), made by scripts in `tools/forest-kit/` and
+copied to `public/assets/forest/`. The rifle and its movements come from
+[`tools/weapon-pipeline`](../../tools/weapon-pipeline/README.md); its files are described in
+[`public/assets/weapons/MANIFEST.md`](public/assets/weapons/MANIFEST.md). Muzzle flash, dust, bullet marks
+and the targets are made by the game's own code.
 <!-- refresh: muzzle flash and casing may come from the weapon kit's extra files, see rifle.meta.json -->
 
-**Licences.** The code and the art made by agents are under the repository's [MIT licence](../../LICENSE). The
-game contains two libraries, both MIT: [Three.js](https://threejs.org) and
-[fast-png](https://github.com/image-js/fast-png).
+**Licences.** The code and the art made by agents are under the repository's [MIT licence](../../LICENSE).
+The game contains two libraries, both MIT: [Three.js](https://threejs.org) and
+[fast-png](https://github.com/image-js/fast-png). The latter brings two small ones, also MIT.
 
 ## Known limits
 
@@ -183,8 +185,6 @@ game contains two libraries, both MIT: [Three.js](https://threejs.org) and
 - No enemies, no score, no saving of progress. Only the settings are kept.
 - The rifle has no hands. During a reload the magazine moves by itself.
 - Motion was judged from still pictures and numbers, so flicker or jerks may have been missed.
-- The red aiming dot was hard to see on bright ground when these notes were written.
-  <!-- refresh: remove if brief 09's new dot is in; look at docs/screenshots/aim.jpg -->
 
 What the agents learned, and how this compares with Godot, is in
 [docs/research-engine.md](docs/research-engine.md).

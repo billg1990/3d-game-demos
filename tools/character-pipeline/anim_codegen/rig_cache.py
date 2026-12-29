@@ -45,7 +45,7 @@ def skeleton_gltf(rig, armature="Rig"):
     bones = [(n, rig.parent[n], rig.head[n], rig.rest[n]) for n in rig.names]
     hand = "DEF-hand.R"
     edge, blade = rigpose.EDGE_REST, rigpose.BLADE_REST
-    bones.append((WEAPON, hand, rig.head[hand] + rigpose.GRIP_OFFSET, np.column_stack([edge, blade, np.cross(edge, blade)])))
+    bones.append((WEAPON, hand, rig.head[hand] + rig.grip, np.column_stack([edge, blade, np.cross(edge, blade)])))
     world, at, binds = {}, {}, []
     for name, parent, head, rot in bones:
         m = np.eye(4)

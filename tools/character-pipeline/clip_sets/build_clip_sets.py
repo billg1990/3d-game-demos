@@ -1,6 +1,6 @@
 """Builds the three animation sets of the third-person game: skeleton + clips, no mesh.
 
-    python build_clip_sets.py [--rig ../rigs/canonical_ual.json] [--out DIR]        default folder: this one
+    python build_clip_sets.py [--rig ../rigs/canonical_ual.json] [--out DIR] [--only clips_codegen]   default folder: this one
 
   clips_default.glb   the set to ship: per clip the better of the two sources (table SETS below)
   clips_library.glb   everything from the CC0 Quaternius library (library_clips.py)
@@ -11,6 +11,7 @@ Put a set on a character with  ../assemble_character.py --mesh X.glb --clips cli
 Offline, no Blender, no randomness: the same input gives the same bytes.
 """
 import argparse
+import functools
 import json
 import sys
 from pathlib import Path
@@ -110,14 +111,14 @@ def ground_speeds(path):
 
 
 def build(name, table, rig, library, out):
-    """library = (its Rig, clips, origins, notes) from library_clips.build()."""
-    lib_rig, lib_clips, lib_origin, lib_notes = library
+    """library = function that returns (its Rig, clips, origins, notes); only called when the table asks for a library clip."""
     skeleton = rig_cache.skeleton_gltf(rig)
     skeleton.data["asset"]["generator"] = "3d-game-demos character-pipeline/clip_sets/build_clip_sets.py"
     target = g.Rig.from_gltf(skeleton)
     clips, rows = {}, {}
     for clip_name, source in table.items():
         if source.startswith("library"):
+            lib_rig, lib_clips, lib_origin, lib_notes = library()
             theirs = source.partition(":")[2] or clip_name
             clip = transfer.transfer_clip(lib_clips[theirs], lib_rig, target)[0]
             clip.name, clips[clip_name] = clip_name, clip
@@ -154,7 +155,8 @@ def main():
     ap.add_argument("--only", help="comma-separated set names")
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
-    rig, library = rig_cache.load_rig(a.rig), library_clips.build()
+    # read on demand: clips_codegen on our own rig table must not open any third-party file
+    rig, library = rig_cache.load_rig(a.rig), functools.cache(library_clips.build)
     for name, table in SETS.items():
         if not a.only or name in a.only.split(","):
             build(name, table, rig, library, a.out)

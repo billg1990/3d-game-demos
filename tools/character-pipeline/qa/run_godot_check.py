@@ -69,6 +69,9 @@ def prepare(options, project, report):
     shutil.copytree(HERE / "godot_check", project, ignore=shutil.ignore_patterns(".godot", "*.import", "*.uid"))
     glb = Glb(options.glb)
     if options.map or not glb.is_binary:
+        taken = [new for new, old in options.map.items() if new != old and new in glb.clips and new not in options.map.values()]
+        if taken:
+            raise SystemExit(f"--map: the file already has {names(taken)}; two clips of one name would show the old one")
         for new, old in options.map.items():
             found = [a for a in glb.doc["animations"] if a.get("name") == old]
             if not found:
@@ -178,7 +181,7 @@ def shot_list(logic, options, moments):
         for camera in ("front", "back", "three_quarter", "face"):
             add(f"idle_{camera}", "idle", 0, camera)
         add("idle_game", "idle", 0, "game", wide, post=True)
-    for clip in ("walk", "run"):
+    for clip in ("walk", "run", "sprint"):
         if clip in length:
             for k, part in enumerate((0.0, 0.25)):
                 add(f"{clip}_{k + 1}_three_quarter", clip, length[clip] * part, "three_quarter")

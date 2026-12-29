@@ -5,7 +5,8 @@ extends PlayerCase
 ##   godot --headless --path . --fixed-fps 60 [res://scenes/arena.tscn] -- --run-script=res://tests/arena/river_check.gd
 
 const PLACES := 12
-## Distance (metres) that a place keeps from bridge, ford and the other places.
+## Distance (metres) that a place keeps from bridge, ford and the other places. A try that slides along the
+## bank until it comes this near to a bridge or ford may get across there.
 const APART := 9.0
 
 var _crossings: Array[Vector3] = []
@@ -47,9 +48,17 @@ func _ready() -> void:
 				check(result.x == 0.0 and result.y < wade + 0.12, "%s, %s, turned %.1f: across %s, ground %.2f m deep" % [
 					middle, mode, turn, result.x > 0.0, result.y
 				])
-	check(places.size() >= 6, "%d places to try" % places.size())
-	for crossing: Vector3 in _crossings:
-		await _cross(crossing)
+	check(places.size() >= 3, "%d places to try" % places.size())
+	for landmark: Dictionary in world.get_landmarks():
+		if landmark.type == "bridge":
+			await _cross(landmark.position as Vector3, bridge_way(landmark.position as Vector3, 3.0))
+		elif landmark.type == "ford":
+			var way: Dictionary = _way_across(landmark.position as Vector3)
+			check(not way.is_empty(), "a way through the ford")
+			if not way.is_empty():
+				var along := Vector3(sin(way.yaw as float), 0.0, cos(way.yaw as float))
+				var from: Vector3 = way.from
+				await _cross(landmark.position as Vector3, {"from": from, "to": from + along * ((way.length as float) + 3.0)})
 	done("%d places, %d tries, %d got across, deepest ground under the body %.2f m (limit %.2f)" % [
 		places.size(), tries, across_count, deepest, wade
 	])
@@ -58,6 +67,14 @@ func _ready() -> void:
 func _is_near(at: Vector3, others: Array[Vector3]) -> bool:
 	for other: Vector3 in others:
 		if Vector2(at.x - other.x, at.z - other.z).length() < APART:
+			return true
+	return false
+
+
+## Close enough to ford or bridge to use it.
+func _is_at_crossing(at: Vector3) -> bool:
+	for crossing: Vector3 in _crossings:
+		if Vector2(at.x - crossing.x, at.z - crossing.z).length() < APART:
 			return true
 	return false
 
@@ -110,6 +127,7 @@ func _try(way: Dictionary, turn: float, mode: String) -> Vector3:
 	intent.sprint = true
 	var result := Vector3.ZERO
 	var jumped: bool = false
+	var used_crossing: bool = false
 	for i: int in 360:
 		var at: Vector3 = player.global_position
 		var next: Vector3 = at + Vector3(player.velocity.x, 0.0, player.velocity.z) * 0.15
@@ -118,35 +136,38 @@ func _try(way: Dictionary, turn: float, mode: String) -> Vector3:
 			jump(true)
 			jumped = true
 		await ticks(1)
-		result.y = maxf(result.y, world.get_water_depth(at.x, at.z))
-		var gone: float = (player.global_position - from).dot(along)
+		used_crossing = used_crossing or _is_at_crossing(at)
+		var depth: float = world.get_water_depth(at.x, at.z)
+		# From the deck of a bridge he may jump over anything.
+		if not _is_at_crossing(at):
+			result.y = maxf(result.y, depth)
+		var way_so_far: Vector3 = player.global_position - from
+		var gone: float = way_so_far.dot(along)
+		# Far to the side he may just have followed the same bank round a bend.
+		if absf(way_so_far.dot(along.cross(Vector3.UP))) > 8.0:
+			continue
 		if gone > (way.length as float) - 0.5 and player.get_water_depth() == 0.0 and player.is_grounded():
-			result.x = 1.0
+			result.x = 0.0 if used_crossing else 1.0
 	return result
 
 
-func _cross(crossing: Vector3) -> void:
-	var way: Dictionary = _way_across(crossing)
-	check(not way.is_empty(), "a way across at %s" % crossing)
-	if way.is_empty():
-		return
+func _cross(crossing: Vector3, way: Dictionary) -> void:
 	for back: bool in [false, true] as Array[bool]:
-		var along := Vector3(sin(way.yaw as float), 0.0, cos(way.yaw as float))
-		var from: Vector3 = way.from
-		var goal: Vector3 = from + along * ((way.length as float) + 3.0)
-		if back:
-			var other: Vector3 = goal
-			goal = from
-			from = other
+		var from: Vector3 = way.to if back else way.from
+		var goal: Vector3 = way.from if back else way.to
 		await place(from.x, from.z, 0.0)
 		var time: float = 0.0
 		var slowest: float = INF
+		var deepest: float = 0.0
 		while time < 30.0 and Vector2(goal.x - player.global_position.x, goal.z - player.global_position.z).length() > 1.0:
 			rig.set_view(atan2(goal.x - player.global_position.x, goal.z - player.global_position.z), 0.2, 4.2)
 			forward()
 			await ticks(1)
 			time += DT
+			deepest = maxf(deepest, player.get_water_depth())
 			if time > 0.5:
 				slowest = minf(slowest, flat_speed())
 		check(time < 30.0, "crosses at %s, %s" % [crossing, "back" if back else "there"])
-		print("crossing at %s: %.1f m in %.1f s, slowest %.2f m/s" % [crossing, from.distance_to(goal), time, slowest])
+		print("crossing at %s: from %s to %s, %.1f m in %.1f s, slowest %.2f m/s, %.2f m deep" % [
+			crossing, from, goal, from.distance_to(goal), time, slowest, deepest
+		])

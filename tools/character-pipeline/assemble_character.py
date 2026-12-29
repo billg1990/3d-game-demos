@@ -1,6 +1,6 @@
 """Combine one skinned mesh with one or more clip libraries into a contract GLB.
 
-    python assemble_character.py --mesh knight.glb --clips clips_ual/clips_ual.glb \\
+    python assemble_character.py --mesh knight.glb --clips clip_sets/clips_default.glb \\
         [--clips more.glb] [--rename Walk_Loop=walk] [--only idle,walk,run] --out warrior.glb
 
 The mesh must be skinned to the canonical bone names (see README.md); clips it brings along are
@@ -22,7 +22,7 @@ from charlib import gltf_io as g, measure, rigdef, transfer  # noqa: E402
 CONTRACT = ("idle", "walk", "run", "jump_start", "fall", "land", "attack_1")
 
 
-def assemble(mesh, libraries, out, rename=None, only=None, keep_clips=False, name=None, log=print):
+def assemble(mesh, libraries, out, rename=None, only=None, keep_clips=False, name=None, credit=None, log=print):
     rename = rename or {}
     model = g.Gltf.load(mesh)
     if not model.data.get("skins"):
@@ -72,7 +72,9 @@ def assemble(mesh, libraries, out, rename=None, only=None, keep_clips=False, nam
         g.write_clip(model, clips[clip_name])
     if name:
         model.data["nodes"][model.data["scenes"][model.data.get("scene", 0)]["nodes"][0]]["name"] = name
-    model.data["asset"] = {"version": "2.0", "generator": "3d-game-demos character-pipeline/assemble_character.py"}
+    credit = credit or model.data["asset"].get("copyright")  # who made what travels inside the file
+    model.data["asset"] = {"version": "2.0", "generator": "3d-game-demos character-pipeline/assemble_character.py",
+                           **({"copyright": credit} if credit else {})}
     size = model.save(out)
     absent = [n for n in CONTRACT if n not in clips]
     log(f"wrote {out}: {size / 1024:.0f} KB, {len(rig.names)} bones, clips {', '.join(order)}")
@@ -89,11 +91,12 @@ def main():
     p.add_argument("--rename", action="append", default=[], metavar="OLD=NEW")
     p.add_argument("--only", help="comma-separated clip names (after renaming) to keep")
     p.add_argument("--keep-clips", action="store_true", help="also keep clips inside the mesh file")
+    p.add_argument("--credit", help="text for the file's copyright field (default: keep what the mesh file says)")
     p.add_argument("--report", action="store_true", help="print loop, speed and sword measurements")
     p.add_argument("--out", type=Path, required=True)
     a = p.parse_args()
     out = assemble(a.mesh, a.clips, a.out, dict(r.split("=", 1) for r in a.rename),
-                   a.only.split(",") if a.only else None, a.keep_clips)
+                   a.only.split(",") if a.only else None, a.keep_clips, credit=a.credit)
     if a.report:
         print(json.dumps(measure._round(measure.report(out)), indent=1))
 

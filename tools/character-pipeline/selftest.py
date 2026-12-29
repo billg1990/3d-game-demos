@@ -3,6 +3,7 @@
     python selftest.py
 """
 
+import json
 import tempfile
 from pathlib import Path
 
@@ -13,7 +14,7 @@ from charlib import gltf_io as g
 from charlib import measure, rigdef
 
 HERE = Path(__file__).resolve().parent
-CLIPS = HERE / "clips_ual/clips_ual.glb"
+CLIPS = HERE / "clip_sets/clips_library.glb"
 
 
 def variant(path, leg=1.0, turn=False):
@@ -89,6 +90,16 @@ def main():
             check(f"{clip}: 10 % longer legs still reach the ground", -4 < low < 3, f"lowest sole point {low:+.1f} cm")
         _, rig, _ = joints(tmp / "tall_out.glb", "idle")
         check("weapon_r added", "weapon_r" in rig.index)
+
+        # the grip follows the length of the hand; both values were chosen by eye in Godot
+        for table, wanted in (("canonical_ual", 0.098), ("agent_rig", 0.078)):
+            bones = {b["name"]: np.array(b["head"]) for b in json.loads((HERE / f"rigs/{table}.json").read_text())["bones"]}
+            got = rigdef.grip_distance(bones[rigdef.HAND], [bones[k] for k in rigdef.KNUCKLES])
+            check(f"grip on {table}", abs(got - wanted) < 1e-6, f"{100 * got:.1f} cm from the wrist")
+
+        # putting the same clips on a finished character again must change nothing (build_all.py --reattach)
+        assemble_character.assemble(tmp / "tall_out.glb", [CLIPS], tmp / "again.glb", **quiet)
+        check("re-attaching clips is idempotent", (tmp / "tall_out.glb").read_bytes() == (tmp / "again.glb").read_bytes())
 
         model = g.Gltf.load(tmp / "same.glb")
         paths = {(c["target"]["path"], model.data["nodes"][c["target"]["node"]]["name"] in g.TRANSLATED)

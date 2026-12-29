@@ -36,9 +36,10 @@ func _ready() -> void:
 	var before: Vector3 = player.global_position
 	var air: int = 0
 	var jumped: bool = false
-	# Physics ticks in milliseconds: the game's own code and Jolt, on this machine.
-	var slowest_tick: float = 0.0
-	var sum_of_ticks: float = 0.0
+	# The controller and the camera are called from here instead of by the engine, to time them.
+	player.set_physics_process(false)
+	rig.set_process(false)
+	var times: Array[PackedFloat64Array] = [PackedFloat64Array(), PackedFloat64Array()]
 	for i: int in ticks_total:
 		if i % 90 == 0:
 			intent.move = Vector2.from_angle(random.randf() * TAU) if random.randf() < 0.5 else Vector2(0.0, 1.0)
@@ -50,9 +51,12 @@ func _ready() -> void:
 			if random.randf() < 0.25:
 				jump(true)
 		await ticks(1)
-		var took: float = Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
-		slowest_tick = maxf(slowest_tick, took)
-		sum_of_ticks += took
+		var begun: int = Time.get_ticks_usec()
+		player.call(&"_physics_process", DT)
+		times[0].append((Time.get_ticks_usec() - begun) / 1000.0)
+		begun = Time.get_ticks_usec()
+		rig.call(&"_process", DT)
+		times[1].append((Time.get_ticks_usec() - begun) / 1000.0)
 		var step: float = Vector2(player.global_position.x - before.x, player.global_position.z - before.z).length()
 		travelled += step
 		before = player.global_position
@@ -94,5 +98,11 @@ func _ready() -> void:
 		"%.0f m travelled, longest time blocked %.1f s, deepest water %.2f m, " % [travelled, longest_blocked * DT, deepest]
 		+ "%d short losses of the ground (%d air ticks in all), " % [blips, short_air]
 		+ "camera distance changed direction %.1f times a minute, " % (reversals / MINUTES)
-		+ "physics tick %.2f ms on average, %.1f ms at most" % [sum_of_ticks / ticks_total, slowest_tick]
+		+ "controller %s, camera %s" % [_describe(times[0]), _describe(times[1])]
 	)
+
+
+## The median, the slowest of a hundred and the slowest of all, in milliseconds.
+func _describe(times: PackedFloat64Array) -> String:
+	times.sort()
+	return "%.2f / %.2f / %.1f ms" % [times[times.size() / 2], times[times.size() * 99 / 100], times[-1]]

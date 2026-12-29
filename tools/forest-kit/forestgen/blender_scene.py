@@ -4,7 +4,8 @@
            [--models] [--samples 40] [--size 960x540] [--png]
 
 From code:  build_scene(map_dir, use_models=False) -> Scene;  scene.render(view, path)
-With use_models=True every model whose GLB exists is drawn with its real mesh; missing ones fall back to placeholders.
+With use_models=True every model whose GLB exists is drawn with its real mesh; missing ones fall back to placeholders. The ground
+then uses the kit's four texture layers, splat and tint, the sky its panorama, and foliage is lit like in the games (see `foliage`).
 Axes: glTF/map (x, y up, z south) -> Blender (x, -z, y). A yaw about map +Y is the same angle about Blender +Z.
 """
 from __future__ import annotations
@@ -27,6 +28,7 @@ from .mapio import _split, height_at, iter_instances, load_heights, load_map
 from .previews import ground_colour, rgb
 
 THREADS = 2
+FOLIAGE = ("leaves", "needles", "plant", "grass")       # first word of the cut-out materials, map.schema.md 6.2
 
 
 def lin(c):
@@ -227,6 +229,10 @@ class Scene:
         sc.camera = self.cam
         self.fog_group()
         self.sky_and_sun()
+        if use_models:                                    # light from the sky is only blocked by things within 5 m, like the ambient light plus
+            sc.cycles.use_fast_gi = True                  # contact shading of a game; fully blocked, the floor of the forest goes nearly black
+            sc.cycles.fast_gi_method, sc.cycles.ao_bounces, sc.cycles.ao_bounces_render = "REPLACE", 1, 1
+            sc.world.light_settings.distance = 5.0
         self.mat = self.material("placeholder", self.attr_colour, 0.9)
         self.terrain()
         self.water()
@@ -268,6 +274,7 @@ class Scene:
         self.fog, self.fog_mul = g, mul
 
     def add_fog(self, mat):
+        mat.cycles.emission_sampling = "NONE"            # fog glows only towards the camera; it is not a lamp
         nt = mat.node_tree
         out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
         src = out.inputs["Surface"].links[0].from_socket
@@ -324,6 +331,19 @@ class Scene:
         mx.inputs[2].default_value, mx.inputs[3].default_value = 1.15, 0.95     # light strength, visible sky
         L.new(lp.outputs["Is Camera Ray"], mx.inputs[0])
         L.new(mx.outputs[0], bg.inputs[1])
+        if self.use_models and e["sky"].get("texture"):                             # the panorama for the eye; the smooth gradient still gives the light
+            turn, pano, see = N.new("ShaderNodeMapping"), N.new("ShaderNodeTexEnvironment"), N.new("ShaderNodeMix")
+            turn.inputs["Rotation"].default_value = (0, 0, -math.pi / 2)            # Blender's image centre is +X, the kit's is north (+Y)
+            pano.image = bpy.data.images.load(str(self.folder / e["sky"]["texture"]))
+            see.data_type = "RGBA"
+            c = [s for s in see.inputs if s.type == "RGBA"]
+            L.new(tc.outputs["Generated"], turn.inputs[0])
+            L.new(turn.outputs[0], pano.inputs[0])
+            above = self.num(nt, "GREATER_THAN", sep.outputs["Z"], 0.0)             # below the horizon (only seen past the map's edge) plain haze
+            L.new(self.num(nt, "MULTIPLY", lp.outputs["Is Camera Ray"], above), see.inputs[0])
+            L.new(ramp.outputs[0], c[0])
+            L.new(pano.outputs[0], c[1])
+            L.new(next(s for s in see.outputs if s.type == "RGBA"), bg.inputs[0])
         sun = bpy.data.lights.new("sun", "SUN")
         sun.energy, sun.angle, sun.color = 4.2 * e["sun"]["intensity"], math.radians(1.2), lin(e["sun"]["color"])
         o = bpy.data.objects.new("sun", sun)
@@ -337,7 +357,11 @@ class Scene:
         X, Z = np.meshgrid(c, c)
         V = np.stack([X, self.H, Z], -1).reshape(-1, 3)
         i = (np.arange(n - 1)[:, None] * n + np.arange(n - 1)).ravel()
-        F = np.concatenate([np.stack([i, i + n, i + n + 1], 1), np.stack([i, i + n + 1, i + 1], 1)])
+        F = np.concatenate([np.stack([i, i + n, i + 1], 1), np.stack([i + 1, i + n, i + n + 1], 1)])      # diagonal (i+1, j)-(i, j+1), as in both games
+        uv = np.stack([(V[:, 0] + size / 2) / size, 1 - (V[:, 2] + size / 2) / size], 1)
+        if self.use_models:
+            self.link("terrain", make_mesh("terrain", V, F, uv=uv), self.material("ground", self.real_ground, 0.95))
+            return
         px = 2048
         q = -size / 2 + size * (np.arange(px) + 0.5) / px
         col = np.clip(ground_colour(m, self.folder, *np.meshgrid(q, q)), 0, 255).astype(np.uint8)
@@ -369,8 +393,132 @@ class Scene:
             L.new(tc.outputs["Object"], nz.inputs["Vector"])
             L.new(nz.outputs[0], bp.inputs["Height"])
             L.new(bp.outputs[0], b.inputs["Normal"])
-        uv = np.stack([(V[:, 0] + size / 2) / size, 1 - (V[:, 2] + size / 2) / size], 1)
         self.link("terrain", make_mesh("terrain", V, F, uv=uv), self.material("ground", colour, 0.95))
+
+    def image(self, nt, name, vector, data=False):
+        t = nt.nodes.new("ShaderNodeTexImage")
+        t.image = bpy.data.images.load(str(self.folder / name), check_existing=True)
+        if data:
+            t.image.colorspace_settings.name = "Non-Color"
+        nt.links.new(vector, t.inputs[0])
+        return t.outputs[0]
+
+    @staticmethod
+    def vec(nt, op, *args):
+        """One vector-math node; arguments are sockets, tuples or (for SCALE) a number."""
+        n = nt.nodes.new("ShaderNodeVectorMath")
+        n.operation = op
+        for k, a in enumerate(args):
+            sock = n.inputs["Scale"] if op == "SCALE" and k == 1 else n.inputs[k]
+            if hasattr(a, "is_output"):
+                nt.links.new(a, sock)
+            else:
+                sock.default_value = a
+        return n.outputs["Value" if op in ("DOT_PRODUCT", "LENGTH") else 0]
+
+    @staticmethod
+    def num(nt, op, a, b=0.0, clamp=False):
+        n = nt.nodes.new("ShaderNodeMath")
+        n.operation, n.use_clamp = op, clamp
+        for sock, v in zip(n.inputs, (a, b)):
+            if hasattr(v, "is_output"):
+                nt.links.new(v, sock)
+            else:
+                sock.default_value = v
+        return n.outputs[0]
+
+    def real_ground(self, nt, b):
+        """The kit's ground as map.schema.md 4.2-4.3 describes it: four tiling layers by splat weight, a second scale with distance, tint."""
+        t = self.m["terrain"]
+        N, L = nt.nodes, nt.links
+        uv, geo, cam = N.new("ShaderNodeTexCoord").outputs["UV"], N.new("ShaderNodeNewGeometry"), N.new("ShaderNodeCameraData")
+        sep = N.new("ShaderNodeSeparateColor")
+        L.new(self.image(nt, t["splat_file"], uv, True), sep.inputs[0])
+        weights = dict(zip(t["splat_channels"], sep.outputs))
+        rest = self.num(nt, "SUBTRACT", 1.0, sep.outputs[0])
+        rest = self.num(nt, "SUBTRACT", self.num(nt, "SUBTRACT", rest, sep.outputs[1]), sep.outputs[2], True)
+        weights[t["base_layer"]] = rest
+        far = self.num(nt, "MULTIPLY", self.num(nt, "DIVIDE", self.num(nt, "SUBTRACT", cam.outputs["View Distance"], 5.0), 17.0, True), 0.65)
+        near = self.num(nt, "SUBTRACT", 1.0, far)
+        colour = bump = None
+        for name, w in weights.items():
+            y = t["layers"][name]
+            at = self.vec(nt, "SCALE", geo.outputs["Position"], 1 / y["tile_m"])       # Blender (x, y) = (east, north) = (image right, image up)
+            c = self.vec(nt, "ADD", self.vec(nt, "SCALE", self.image(nt, y["albedo"], at), near),
+                         self.vec(nt, "SCALE", self.image(nt, y["albedo"], self.vec(nt, "SCALE", at, 0.23)), far))
+            c, n = self.vec(nt, "SCALE", c, w), self.vec(nt, "SCALE", self.image(nt, y["normal"], at, True), w)
+            colour, bump = (c, n) if colour is None else (self.vec(nt, "ADD", colour, c), self.vec(nt, "ADD", bump, n))
+        if t.get("tint_file"):
+            g = N.new("ShaderNodeGamma")                                              # stored byte 128 = no change
+            g.inputs[1].default_value = 2.2
+            L.new(self.vec(nt, "SCALE", self.image(nt, t["tint_file"], uv, True), 255 / 128), g.inputs[0])
+            colour = self.vec(nt, "MULTIPLY", colour, g.outputs[0])
+        L.new(colour, b.inputs["Base Color"])
+        slope = self.vec(nt, "MULTIPLY", self.vec(nt, "SUBTRACT", self.vec(nt, "SCALE", bump, 2.0), (1.0, 1.0, 1.0)), (1.0, 1.0, 0.0))
+        L.new(self.vec(nt, "NORMALIZE", self.vec(nt, "ADD", geo.outputs["Normal"], slope)), b.inputs["Normal"])
+
+    def imported(self, mat):
+        """Lights the foliage of an imported material by the kit's own normals. (COLOR_0 needs nothing: the importer of Blender 5.3 already
+        multiplies it into the base colour; doing it again here squared the baked shading.)"""
+        nt = mat.node_tree
+        b = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+        if b is None or not b.inputs["Base Color"].links:
+            return
+        if mat.name.split("_")[0] in FOLIAGE:
+            mat.cycles.use_bump_map_correction = False
+            self.foliage(nt, b, b.inputs["Base Color"].links[0].from_socket)
+
+    def leaf_shader(self, nt, albedo, n):
+        """Matte two-sided card lit by n.l from either side, with shadows, for a normal n that need not belong to the card.
+
+        Cycles alone cannot do it: it drops the light of a lamp when n and the lamp lie on opposite sides of the card, so grass with
+        up-pointing normals renders black. Here n is bent just enough to lie on the camera's side of the card for a diffuse lobe (light
+        from the front) and on the far side for a translucent lobe (light from behind). The length lost by bending dims the lobe, so a
+        leaf whose normal faces away from the light stays dark. Needs flat faces and the material's bump-map correction off."""
+        N, L = nt.nodes, nt.links
+        card = N.new("ShaderNodeNewGeometry").outputs["True Normal"]
+        along = self.vec(nt, "DOT_PRODUCT", n, card)
+        out = N.new("ShaderNodeAddShader")
+        for k, (kind, op, eps) in enumerate((("ShaderNodeBsdfDiffuse", "MAXIMUM", 0.02), ("ShaderNodeBsdfTranslucent", "MINIMUM", -0.02))):
+            shift = self.num(nt, "SUBTRACT", self.num(nt, op, along, eps), along)
+            m = self.vec(nt, "ADD", n, self.vec(nt, "SCALE", card, shift))
+            size = self.vec(nt, "LENGTH", m)
+            lobe = N.new(kind)
+            L.new(self.vec(nt, "SCALE", albedo, size), lobe.inputs["Color"])
+            L.new(self.vec(nt, "SCALE", self.vec(nt, "NORMALIZE", m), 1.0 if k == 0 else -1.0), lobe.inputs["Normal"])
+            L.new(lobe.outputs[0], out.inputs[k])
+        return out.outputs[0]
+
+    def foliage(self, nt, b, albedo):
+        """The kit's foliage normals point out of the crown (grass: up), not along the card; `crown_normals` keeps them in an attribute."""
+        N, L = nt.nodes, nt.links
+        at, turn = N.new("ShaderNodeAttribute"), N.new("ShaderNodeVectorTransform")
+        at.attribute_name = "crown_normal"
+        turn.vector_type, turn.convert_from, turn.convert_to = "NORMAL", "OBJECT", "WORLD"
+        L.new(at.outputs["Vector"], turn.inputs[0])
+        clear, cut = N.new("ShaderNodeBsdfTransparent"), N.new("ShaderNodeMixShader")
+        L.new(b.inputs["Alpha"].links[0].from_socket, cut.inputs[0])
+        L.new(clear.outputs[0], cut.inputs[1])
+        L.new(self.leaf_shader(nt, albedo, self.vec(nt, "NORMALIZE", turn.outputs[0])), cut.inputs[2])
+        for k in list(b.outputs[0].links):
+            L.new(cut.outputs[0], k.to_socket)
+
+    @staticmethod
+    def crown_normals(me):
+        """Moves the normals of the foliage faces into the attribute `crown_normal` and gives those faces their flat normal back."""
+        slots = [i for i, mt in enumerate(me.materials) if mt and mt.name.split("_")[0] in FOLIAGE]
+        if not slots:
+            return
+        n = np.empty(len(me.loops) * 3, np.float32)
+        me.corner_normals.foreach_get("vector", n)
+        me.attributes.new("crown_normal", "FLOAT_VECTOR", "CORNER").data.foreach_set("vector", n)
+        which, flat = np.empty(len(me.polygons), np.int32), np.empty(len(me.polygons) * 3, np.float32)
+        me.polygons.foreach_get("material_index", which)
+        me.polygons.foreach_get("normal", flat)
+        n, face = n.reshape(-1, 3), np.repeat(np.arange(len(which)), 3)                 # glTF: triangles only
+        leaf = np.isin(which, slots)[face]
+        n[leaf] = flat.reshape(-1, 3)[face][leaf]
+        me.normals_split_custom_set(n)
 
     def water(self):
         """Surface cells over the river, coloured by the real depth (what a game shader does)."""
@@ -422,8 +570,11 @@ class Scene:
             new = [o for o in bpy.data.objects if o not in before]
             for mt in set(bpy.data.materials) - mats:
                 if mt.node_tree:
+                    self.imported(mt)
                     self.add_fog(mt)
             self.library[mo["file"]] = {o.name: o.data for o in new if o.type == "MESH"}
+            for me in self.library[mo["file"]].values():
+                self.crown_normals(me)
             for o in new:
                 self.sc.collection.objects.unlink(o) if o.name in self.sc.collection.objects else None
         lib = self.library[mo["file"]]
@@ -442,6 +593,9 @@ class Scene:
             k = int(np.searchsorted(mo["lod_distances_m"], d))
             o = bpy.data.objects.new(mid, real[min(k, len(real) - 1)] or real[0])
             o.matrix_world = Matrix.Translation((x, -z, y)) @ Matrix.Rotation(yaw, 4, "Z") @ Matrix.Scale(s, 4)
+            o.visible_shadow = bool(mo.get("cast_shadow", True))
+            if mo["category"] == "groundcover":
+                o.visible_diffuse = False                # engines give tufts no occlusion among themselves
             self.sc.collection.objects.link(o)
             store.append(o)
 
@@ -478,12 +632,12 @@ class Scene:
 
             def put(vv):
                 return np.stack([vv[:, 0] * c + vv[:, 2] * s, vv[:, 1], -vv[:, 0] * s + vv[:, 2] * c], 1) + [x, y, z]
-            a, b = box(0, 0.45, -0.05, 0.08, 1.1, 0.08)
+            a, b = box(0, 0.4, -0.03, 0.07, 1.0, 0.05)            # post 0.9 m above ground, disc 0.5 m across on top of it
             P.append((put(a), b, "#6a4f33"))
-            for r, col, dz in ((0.45, "#e8e0d0", 0.0), (0.3, "#c03028", 0.015), (0.14, "#e8e0d0", 0.03)):
-                k = np.arange(20) * 2 * math.pi / 20
-                disc = np.stack([np.cos(k) * r, 1.25 + np.sin(k) * r, 0 * k + dz], 1)
-                P.append((put(disc), np.array([(0, q, q + 1) for q in range(1, 19)]), col))
+            for r, col, dz in ((0.25, "#e8e0d0", 0.0), (0.18, "#e0701c", 0.012), (0.08, "#e8e0d0", 0.024)):
+                k = np.arange(24) * 2 * math.pi / 24
+                disc = np.stack([np.cos(k) * r, 1.15 + np.sin(k) * r, 0 * k + dz], 1)
+                P.append((put(disc), np.array([(0, q, q + 1) for q in range(1, 23)]), col))
         if P:
             self.link("targets", make_mesh("targets", *join(P), smooth=False), self.mat)
 

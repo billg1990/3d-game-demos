@@ -1,0 +1,13 @@
+# Python packages for tools/forest-kit. Needs Python 3.13 exactly (used: 3.13.18), because of bpy.
+#   python3.13 -m venv <folder outside the repository>
+#   <that folder>/bin/pip install -r tools/forest-kit/requirements.txt
+#
+# The builders give byte-identical files with these versions on Linux x86-64. Other versions were not tried;
+# they may give slightly different pictures and geometry, and with them other checksums.
+numpy==2.6.0
+scipy==1.18.1
+Pillow==13.0.0
+
+# Blender as a Python module (wheel about 430 MB; brings mathutils and bpy_extras). Needed to BUILD rocks.glb and
+# props.glb and to render the preview pictures. Textures, trees, plants and the level are built without it.
+bpy==5.3.1

@@ -7,6 +7,16 @@ import type { RayHit, SurfaceKind, TestSnapshot, Vec3Like } from '../../src/core
 import type { TargetKind } from '../../src/sim';
 import { openGame, snapshot, watchErrors } from './helpers';
 
+interface LogEntry {
+  type: string;
+  time: number;
+  ammo?: number;
+  surface?: string | null;
+  target?: string;
+  clip?: string;
+  name?: string;
+}
+
 /** The part of `src/weapon/testApi.ts` that is used here. */
 interface WeaponApi {
   state(): {
@@ -23,17 +33,24 @@ interface WeaponApi {
       roundsPerMinute: number;
       reloadEvents: { magOut: number; magIn: number; charge: number; ready: number };
       drawReady: number;
+      cues: Record<string, Array<{ name: string; time: number }>>;
     };
   };
   aimAt(goal: string | Vec3Like): { distance: number };
   probe(): RayHit | null;
   findSurface(surface: SurfaceKind, minDistance?: number, minPitch?: number): RayHit | null;
   targets(): Array<{ id: string; kind: TargetKind; yaw: number; centre: Vec3Like; angle: number }>;
-  counts(): { marks: number; marksOnTargets: number[]; particles: number; casings: number };
+  counts(): {
+    marks: number;
+    marksOnTargets: number[];
+    particles: number;
+    casings: number;
+    magazines: number | null;
+  };
   nodeOffset(name: string): number | null;
   muzzleScreen(): { x: number; y: number; depth: number } | null;
   dotScreen(): { x: number; y: number; visible: boolean } | null;
-  log(): Array<{ type: string; time: number; ammo?: number; surface?: string | null; target?: string }>;
+  log(): LogEntry[];
   programs(): number;
 }
 declare global {
@@ -78,6 +95,8 @@ async function hold(page: Page, actions: string[], steps: number): Promise<void>
 const step = (page: Page, steps: number) => page.evaluate((n) => window.__fps!.step(n), steps);
 const state = (page: Page) => page.evaluate(() => window.rifle!.state());
 const log = (page: Page) => page.evaluate(() => window.rifle!.log());
+/** Without the casings, which land when they land, and the cues, which have a test of their own. */
+const main = (events: LogEntry[]) => events.filter(({ type }) => !/^(casing|magazine|cue)$/.test(type));
 const problems = (page: Page) => page.evaluate(() => window.__fps!.problems().errors);
 
 for (const params of ['quality=low', 'quality=low&noassets=1']) {
@@ -92,7 +111,7 @@ for (const params of ['quality=low', 'quality=low&noassets=1']) {
     await page.evaluate(() => window.rifle!.aimAt(window.rifle!.findSurface('grass', 4)!.point));
     await hold(page, ['fire'], 1);
     await step(page, 30);
-    let events = (await log(page)).filter(({ type }) => type !== 'casing');
+    let events = main(await log(page));
     expect(events).toMatchObject([{ type: 'shot', ammo: capacity - 1 }]);
     expect((await snapshot(page)).weapon.ammo).toBe(capacity - 1);
     expect(await page.evaluate(() => window.rifle!.counts())).toMatchObject({ marks: 1, casings: 1 });
@@ -120,24 +139,23 @@ for (const params of ['quality=low', 'quality=low&noassets=1']) {
     expect(Math.min(...away.map(([, offset]) => offset))).toBeGreaterThan(0.002);
     for (const [time, offset] of offsets.out) if (time >= magIn) expect(offset).toBeLessThan(0.002);
 
-    events = (await log(page)).filter(({ type }) => type !== 'casing');
+    events = main(await log(page));
     expect(events.map(({ type }) => type)).toEqual(['start', 'mag_out', 'mag_in', 'charge', 'ready']);
     [0, magOut, magIn, charge, ready].forEach((time, i) => {
       const late = events[i]!.time - begin - time;
-      expect(late, events[i]!.type).toBeGreaterThan(-1e-6);
-      expect(late, events[i]!.type).toBeLessThan(STEP + 1e-6);
+      expect(Math.abs(late), events[i]!.type).toBeLessThan(STEP / 2 + 1e-6);
     });
     expect(events[2]!.ammo).toBe(capacity);
 
     // With a full magazine the key does nothing.
     await hold(page, ['reload'], 5);
     await step(page, 10);
-    expect(await log(page)).toEqual([]);
+    expect(main(await log(page))).toEqual([]);
 
     // The whole magazine at the rate of the rifle, one click, and the reload that follows by itself.
     const seconds = ((capacity - 1) * 60) / manifest.roundsPerMinute;
     await hold(page, ['fire'], Math.ceil((seconds + ready + 0.6) / STEP));
-    events = (await log(page)).filter(({ type }) => type !== 'casing');
+    events = main(await log(page));
     const shots = events.slice(0, capacity);
     expect(shots.every(({ type }) => type === 'shot')).toBe(true);
     expect(shots.at(-1)!.ammo).toBe(0);
@@ -227,25 +245,27 @@ test('every surface is reported as what it is, and new shots need no new shaders
       const fps = window.__fps!;
       const rifle = window.rifle!;
       fps.setInput('ads', true);
-      fps.step(20);
-      const place = rifle.findSurface(kind as SurfaceKind)!;
-      const { position, eyeHeight } = fps.snapshot().player;
-      const from = { ...position, y: position.y + eyeHeight };
-      // From 3 m away, as seen from here, so that the spread cannot miss.
-      const flat = Math.hypot(from.x - place.point.x, from.z - place.point.z);
-      const share = Math.min(3 / flat, 1);
-      fps.setPose({
-        x: place.point.x + (from.x - place.point.x) * share,
-        // At a man's height above the ground (or the water), or the simulation would lift the player.
-        y: Math.max(
-          place.point.y + (from.y - place.point.y) * share,
-          place.normal.y > 0.7 ? place.point.y + eyeHeight : -Infinity,
-        ),
-        z: place.point.z + (from.z - place.point.z) * share,
-        yaw: 0,
-        pitch: 0,
+      /** Goes there, lets the simulation put the feet on the ground, aims, and looks what is ahead. */
+      const standBefore = (point: Vec3Like, from: Vec3Like, metres: number): boolean => {
+        const flat = Math.hypot(from.x - point.x, from.z - point.z);
+        const share = Math.min(metres / flat, 1);
+        const x = point.x + (from.x - point.x) * share;
+        const z = point.z + (from.z - point.z) * share;
+        fps.setPose({ x, y: point.y + 1.7, z, yaw: 0, pitch: 0 });
+        fps.step(40);
+        rifle.aimAt(point);
+        const ahead = rifle.probe();
+        return ahead?.surface === kind && Math.abs(ahead.distance - rifle.aimAt(point).distance) < 0.1;
+      };
+      // Whatever the map looks like: the first place from which the surface can be shot at.
+      const found = ['spawn', ...fps.poseNames()].some((pose) => {
+        fps.setPose(pose);
+        fps.step(20);
+        const place = rifle.findSurface(kind as SurfaceKind);
+        const from = fps.snapshot().player.position;
+        return place !== null && [3, 2, 4, 6].some((metres) => standBefore(place.point, from, metres));
       });
-      rifle.aimAt(place.point);
+      if (!found) throw new Error(`no ${kind} to shoot at`);
       const before = rifle.counts().marks;
       rifle.log();
       fps.setInput('fire', true);
@@ -316,10 +336,58 @@ test('the rifle: drawn once, sprint pose, inspecting, fire selector', async ({ p
   await log(page);
   await hold(page, ['fireMode'], 1);
   await hold(page, ['fire'], 60);
-  const events = (await log(page)).filter(({ type }) => type !== 'casing');
+  const events = main(await log(page));
   expect(events.map(({ type }) => type)).toEqual(['firemode', 'shot']);
   expect((await state(page)).automatic).toBe(false);
   expect(await problems(page)).toEqual([]);
+});
+
+test('every named moment of every clip is announced, once, in its step', async ({ page }) => {
+  await openGame(page);
+  const { cues, runs } = await page.evaluate(() => {
+    const fps = window.__fps!;
+    const rifle = (window.rifle = fps.ext.weapon as unknown as WeaponApi);
+    const tap = (key: 'reload' | 'inspect' | 'fire', steps: number) => {
+      rifle.log();
+      const from = fps.snapshot().time.sim;
+      fps.setInput(key, true);
+      fps.step(1);
+      fps.setInput(key, false);
+      fps.step(steps);
+      return { from: from + 1 / 60, log: rifle.log().filter(({ type }) => type === 'cue') };
+    };
+    rifle.log();
+    fps.play();
+    fps.step(120);
+    const draw = { from: 0, log: rifle.log().filter(({ type }) => type === 'cue') };
+    const inspect = tap('inspect', 300);
+    const fire = tap('fire', 60);
+    const reload = tap('reload', 300);
+    return { cues: rifle.state().manifest.cues, runs: { draw, inspect, fire, reload } };
+  });
+  for (const [clip, { from, log: heard }] of Object.entries(runs)) {
+    const listed = cues[clip] ?? [];
+    expect(
+      heard.map(({ clip: of, name }) => `${of} ${name}`),
+      clip,
+    ).toEqual(listed.map(({ name }) => `${clip} ${name}`));
+    if (clip === 'draw') continue; // begins before the first step
+    listed.forEach(({ name, time }, i) => {
+      expect(Math.abs(heard[i]!.time - from - time), `${clip} ${name}`).toBeLessThan(STEP / 2 + 1e-6);
+    });
+  }
+
+  // Breaking a clip off ends its cues; so does starting to shoot while inspecting.
+  await page.evaluate(() => {
+    const fps = window.__fps!;
+    fps.setInput('inspect', true);
+    fps.step(1);
+    fps.setInput('inspect', false);
+    fps.step(10);
+    window.rifle!.log();
+  });
+  await hold(page, ['ads'], 300);
+  expect((await log(page)).filter(({ clip }) => clip === 'inspect')).toEqual([]);
 });
 
 test('the same input gives exactly the same game', async ({ page }) => {

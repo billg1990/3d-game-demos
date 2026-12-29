@@ -6,7 +6,9 @@
   padding: 0.35em 1em;
   border-radius: 1em;
   background: rgb(12 17 11 / 72%);
-  white-space: nowrap;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--edge));
+  text-align: center;
   transform: translateX(-50%);
   font-variant-numeric: tabular-nums;
 }

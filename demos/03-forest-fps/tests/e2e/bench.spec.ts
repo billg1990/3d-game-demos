@@ -16,6 +16,7 @@ const stage = (page: Page) =>
   page.evaluate(() => (window.__fps!.ext.bench as unknown as BenchExtension).stage());
 
 test('measures, shows the result and lets the player play', async ({ page }) => {
+  test.slow(); // real frames, and on this machine perhaps a few per second
   await page.setViewportSize({ width: 320, height: 180 });
   const errors = watchErrors(page);
   const printed = page.waitForEvent('console', {
@@ -63,6 +64,7 @@ test('measures, shows the result and lets the player play', async ({ page }) => 
 });
 
 test('Esc cancels', async ({ page }) => {
+  test.slow(); // real frames, and on this machine perhaps a few per second
   await page.setViewportSize({ width: 320, height: 180 });
   await openGame(page, SHORT.replace('benchSeconds=1', 'benchSeconds=60'));
   await expect.poll(() => stage(page), { timeout: 60_000 }).toBe('measuring');
