@@ -1,6 +1,7 @@
 /**
  * Writes minimal binary glTF 2.0 files (.glb): static meshes with several named nodes, one primitive
- * per material, embedded PNG textures. Only what `make-dev-kit.mjs` needs. No dependencies.
+ * per material, embedded PNG textures. Nodes without primitives and one-channel animation clips exist for
+ * the tests of `asset-audit.mjs`. Only what those two need. No dependencies.
  */
 
 const FLOAT = 5126;
@@ -22,17 +23,18 @@ const ATTRIBUTES = {
  *             index: number[], material: string }} Primitive
  * @typedef {{ name: string, color?: number[], roughness?: number, png?: Uint8Array,
  *             alphaCutoff?: number, doubleSided?: boolean }} MaterialSpec
- * @param {{ nodes: Array<{ name: string, primitives: Primitive[] }>, materials: MaterialSpec[] }} scene
+ * @param {{ nodes: Array<{ name: string, primitives?: Primitive[] }>, materials: MaterialSpec[],
+ *           animations?: Array<{ name: string, duration: number }> }} scene  A clip turns the first node.
  * @returns {Uint8Array}
  */
-export function writeGlb({ nodes, materials }) {
+export function writeGlb({ nodes, materials, animations = [] }) {
   const chunks = [];
   let byteLength = 0;
   const json = {
     asset: { version: '2.0', generator: 'forest-fps glb-writer' },
     scene: 0,
     scenes: [{ nodes: nodes.map((_, i) => i) }],
-    nodes: nodes.map(({ name }, i) => ({ name, mesh: i })),
+    nodes: [],
     meshes: [],
     materials: [],
     accessors: [],
@@ -102,6 +104,11 @@ export function writeGlb({ nodes, materials }) {
   }
 
   for (const { name, primitives } of nodes) {
+    if (!primitives) {
+      json.nodes.push({ name });
+      continue;
+    }
+    json.nodes.push({ name, mesh: json.meshes.length });
     json.meshes.push({
       name,
       primitives: primitives.map((primitive) => {
@@ -122,6 +129,29 @@ export function writeGlb({ nodes, materials }) {
         if (material < 0) throw new Error(`${name}: no material "${primitive.material}"`);
         return { attributes, indices: json.accessors.length - 1, material };
       }),
+    });
+  }
+  for (const { name, duration } of animations) {
+    const input = json.accessors.length;
+    json.accessors.push({
+      bufferView: addView(bytesOf(new Float32Array([0, duration]))),
+      componentType: FLOAT,
+      count: 2,
+      type: 'SCALAR',
+      min: [0],
+      max: [duration],
+    });
+    json.accessors.push({
+      bufferView: addView(bytesOf(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1]))),
+      componentType: FLOAT,
+      count: 2,
+      type: 'VEC4',
+    });
+    json.animations ??= [];
+    json.animations.push({
+      name,
+      samplers: [{ input, output: input + 1 }],
+      channels: [{ sampler: 0, target: { node: 0, path: 'rotation' } }],
     });
   }
   json.buffers.push({ byteLength });

@@ -2,7 +2,7 @@ class_name Player
 extends CharacterBody3D
 ## The warrior's body: reads the controls, walks, jumps, wades and swings. When jumps and attacks may
 ## happen is decided in PlayerRules, how water behaves in Wading, and what it all looks like in
-## CharacterVisual, which also knows the speeds and timings that belong to the animation clips.
+## CharacterVisual, which also knows the attack timings and how fast the character's legs can go.
 
 ## Another logic state (PlayerRules.State) began.
 signal state_changed(state: PlayerRules.State)
@@ -15,18 +15,30 @@ const RADIUS := 0.3
 const LAYER_WORLD := 1
 const LAYER_PLAYER := 2
 const LAYER_HITTABLE := 4
-## Paces (m/s) for a model that gives no sensible speed for a clip.
-const DEFAULT_WALK := 1.3
-const DEFAULT_JOG := 3.3
-const SPRINT_FACTOR := 1.3
-const SANE_SPEED_MIN := 0.3
-const SANE_SPEED_MAX := 12.0
+## The paces stay apart for a character with slow legs: a jog is at most this share of the sprint, a
+## walk this share of the jog.
+const JOG_SHARE := 0.72
+const WALK_SHARE := 0.45
+## A pace is raised to the slowest one the legs can do only while it stays below this share of the next.
+const PACE_GAP := 0.85
 ## A body this far (metres) below the ground has fallen through a hole.
 const LOST_DEPTH := 1.0
 ## Off the floor but not moving for this long (seconds): wedged between two steep things. It counts as
 ## standing, or the player could neither jump nor walk out.
 const WEDGED_TIME := 0.2
+## Pushing at a thin obstacle (a trunk) slips round it: the smallest share of the pace kept for the way
+## round, how far aside (metres) there must be room, and for how far ahead.
+const SLIP_SHARE := 0.6
+const SLIP_WIDTH := 0.85
+const SLIP_DEPTH := 1.2
+## It begins this many seconds before the body would touch.
+const SLIP_FORESIGHT := 0.1
 
+@export_group("Paces")
+## What the player aims for, m/s. fit_paces() lowers them for a character whose legs are slower.
+@export var walk_target: float = 1.4
+@export var jog_target: float = 3.5
+@export var sprint_target: float = 5.9
 @export_group("Running")
 ## Seconds from standing to full pace.
 @export var accelerate_time: float = 0.2
@@ -82,12 +94,13 @@ var rules := PlayerRules.new()
 var scripted_intent: PlayerIntent
 ## Yaw of the body, as opposed to the camera.
 var facing_yaw: float = 0.0
-## Paces in m/s, from the clips of the active character model.
-var walk_speed: float = DEFAULT_WALK
-var jog_speed: float = DEFAULT_JOG
-var sprint_speed: float = DEFAULT_JOG * SPRINT_FACTOR
+## Paces in use, m/s: the targets as far as the active character can follow them.
+var walk_speed: float
+var jog_speed: float
+var sprint_speed: float
 
 var _world: GameWorld
+var _wading: Wading
 var _capsule := CapsuleShape3D.new()
 var _shape := CollisionShape3D.new()
 var _sweep := CylinderShape3D.new()
@@ -99,6 +112,8 @@ var _attack_pressed: bool = false
 var _grounded: bool = true
 var _wedged: float = 0.0
 var _skidding: bool = false
+## Side on which the body goes round a trunk (1 or -1 along the trunk's face), 0 when it does not.
+var _slip_side: float = 0.0
 ## Space was released during this jump.
 var _jump_cut: bool = false
 var _attack_yaw: float = 0.0
@@ -119,7 +134,7 @@ func _ready() -> void:
 	collision_mask = LAYER_WORLD
 	floor_max_angle = deg_to_rad(max_slope)
 	floor_snap_length = step_height
-	# The clips' speeds are speeds along the ground, also on a slope.
+	# Paces are speeds along the ground, also on a slope.
 	floor_constant_speed = true
 	_capsule.radius = RADIUS
 	_shape.shape = _capsule
@@ -129,6 +144,7 @@ func _ready() -> void:
 
 func setup(world: GameWorld) -> void:
 	_world = world
+	_wading = Wading.new(world, self)
 	respawn()
 
 
@@ -167,7 +183,27 @@ func get_horizontal_speed() -> float:
 
 ## Metres of water at the feet.
 func get_water_depth() -> float:
-	return Wading.depth_at_feet(_world, global_position) if _world != null else 0.0
+	return _wading.depth_at_feet(global_position) if _wading != null else 0.0
+
+
+## The share of the usual pace that this character manages, at most 1.
+func get_pace_scale() -> float:
+	return minf(jog_speed / jog_target, 1.0)
+
+
+## The three paces (walk, jog, sprint) that come closest to `targets` for legs that can follow ground
+## speeds from `limits.x` to `limits.y`. They always stay apart and in order: where the range is too
+## narrow for that, the slower ones fall below it and the legs step a little too fast.
+static func fit_paces(targets: Vector3, limits: Vector2) -> Vector3:
+	var top: float = limits.y if limits.y > 0.0 else targets.z
+	var sprint: float = clampf(targets.z, minf(limits.x, top), top)
+	var jog: float = minf(targets.y, sprint * JOG_SHARE)
+	if limits.x <= sprint * PACE_GAP:
+		jog = maxf(jog, limits.x)
+	var walk: float = minf(targets.x, jog * WALK_SHARE)
+	if limits.x <= jog * PACE_GAP:
+		walk = maxf(walk, limits.x)
+	return Vector3(walk, jog, sprint)
 
 
 ## The camera (which comes first with unhandled input) has already taken the click that captures the
@@ -306,22 +342,84 @@ func _push(wish: Vector3, intent: PlayerIntent, delta: float) -> void:
 			rate = brake
 		if not _grounded:
 			rate *= air_control
-		flat = flat.move_toward(target, rate * delta)
-	if _grounded:
-		flat = Wading.keep_out_of_deep(_world, global_position, flat, delta)
+		flat = _slip_round(flat.move_toward(target, rate * delta), target, rate * delta)
+	flat = _wading.steer(global_position, flat, delta, _air_time())
 	velocity.x = flat.x
 	velocity.z = flat.z
 
 
+## Pushing straight at a trunk would hold the player fast. Turns such a push into a way round, on the
+## side the push already leans to if there is room. Walls and boulders are too wide for that, and in
+## front of something to hit one wants to stop. `target` is the velocity the player asks for.
+func _slip_round(flat: Vector3, target: Vector3, change: float) -> Vector3:
+	var hit := KinematicCollision3D.new()
+	var near: float = 0.08 + target.length() * SLIP_FORESIGHT
+	var side := Vector3.ZERO
+	if _grounded and target.length() > 0.1:
+		side = _way_round(target.normalized(), near, hit)
+	if side.is_zero_approx():
+		_slip_side = 0.0
+		return flat
+	# What an ordinary slide along the surface would keep, but never less than SLIP_SHARE.
+	var share: float = maxf(target.normalized().dot(side), SLIP_SHARE)
+	var aside: float = move_toward(maxf(flat.dot(side), 0.0), target.length() * share, change)
+	# The speed straight at the obstacle fades as it comes closer.
+	var onward: Vector3 = flat - side * flat.dot(side)
+	return side * aside + onward * clampf(hit.get_travel().length() / near, 0.0, 1.0)
+
+
+## Unit vector along the face of a thin obstacle right in the way, at most `near` metres ahead, or zero.
+func _way_round(ahead: Vector3, near: float, hit: KinematicCollision3D) -> Vector3:
+	if not test_move(global_transform, ahead * near, hit, safe_margin, false, 4):
+		return Vector3.ZERO
+	var into := Vector3.ZERO
+	for i: int in hit.get_collision_count():
+		var thing := hit.get_collider(i) as CollisionObject3D
+		if thing != null and thing.collision_layer & LAYER_HITTABLE:
+			return Vector3.ZERO
+		if hit.get_angle(i) > floor_max_angle:
+			into = -hit.get_normal(i)
+	into = Vector3(into.x, 0.0, into.z).normalized()
+	# What does not reach above a step's height is climbed, not walked round.
+	var raised: Transform3D = global_transform.translated(Vector3.UP * step_height)
+	if into.is_zero_approx() or not test_move(raised, ahead * (hit.get_travel().length() + 0.15)):
+		return Vector3.ZERO
+	var along := Vector3(-into.z, 0.0, into.x)
+	if _slip_side == 0.0:
+		var leaning: float = -1.0 if ahead.dot(along) < 0.0 else 1.0
+		if _has_room(ahead, along * leaning):
+			_slip_side = leaning
+		elif _has_room(ahead, along * -leaning):
+			_slip_side = -leaning
+	return along * _slip_side
+
+
+## True if the body can step aside by SLIP_WIDTH and then go on. Measured a step height up and along
+## the ground, so that neither roots nor a slope count.
+func _has_room(ahead: Vector3, side: Vector3) -> bool:
+	var up: Vector3 = get_floor_normal() if is_on_floor() else Vector3.UP
+	var from: Transform3D = global_transform.translated(Vector3.UP * step_height - ahead * 0.05)
+	var aside: Vector3 = side.slide(up) * SLIP_WIDTH
+	return (
+		not test_move(from, aside)
+		and not test_move(from.translated(aside), ahead.slide(up) * SLIP_DEPTH)
+	)
+
+
 ## The speed of the lunge in the tick that ends at attack time `time`. It covers exactly
-## lunge_distance between its start and the moment the blade begins to cut.
+## the lunge's length between its start and the moment the blade begins to cut.
 func _lunge(time: float, delta: float) -> Vector3:
 	var hit: float = visual.get_attack_timing(rules.attack_index).get("hit_start", 0.0)
 	var length: float = minf(lunge_time, hit)
 	if length <= 0.0 or time <= 0.0:
 		return Vector3.ZERO
 	var share: float = _ease((time - hit) / length + 1.0) - _ease((time - delta - hit) / length + 1.0)
-	return Vector3(sin(_attack_yaw), 0.0, cos(_attack_yaw)) * (lunge_distance * share / delta)
+	return Vector3(sin(_attack_yaw), 0.0, cos(_attack_yaw)) * (get_lunge_length() * share / delta)
+
+
+## Metres. A character with slow legs lunges less far, or it would seem to be pushed.
+func get_lunge_length() -> float:
+	return lunge_distance * lerpf(0.5, 1.0, get_pace_scale())
 
 
 static func _ease(x: float) -> float:
@@ -335,7 +433,23 @@ func _pace(intent: PlayerIntent) -> float:
 		pace = walk_speed
 	elif intent.sprint and depth <= Wading.FREE_DEPTH:
 		pace = sprint_speed
-	return pace * Wading.pace_factor(depth, _world.get_max_wade_depth())
+	return pace * _wading.pace_factor(depth)
+
+
+## Seconds until a flying body is down at the edge of the deep water, 0 on the ground.
+func _air_time() -> float:
+	if _grounded:
+		return 0.0
+	var edge: float = _world.get_water_level() - _world.get_max_wade_depth()
+	var height: float = maxf(global_position.y - edge, 0.0)
+	var gravity: float = 2.0 * jump_height / (rise_time * rise_time)
+	var up: float = maxf(velocity.y, 0.0)
+	var rising: float = gravity * (cut_gravity_factor if _jump_cut else 1.0)
+	var falling: float = gravity * fall_gravity_factor
+	# First up to the top, then down from there with the speed the body has.
+	var drop: float = height + up * up / (2.0 * rising)
+	var down: float = maxf(-velocity.y, 0.0)
+	return up / rising + (sqrt(down * down + 2.0 * falling * drop) - down) / falling + get_physics_process_delta_time()
 
 
 func _wants_skid(flat: Vector3, target: Vector3) -> bool:
@@ -361,12 +475,15 @@ func _move(jump_held: bool, delta: float) -> void:
 		_step_up(Vector3(velocity.x, 0.0, velocity.z) * delta)
 	move_and_slide()
 	_stay_in_bounds()
+	global_position = _wading.hold_back(before, global_position)
 	_grounded = is_on_floor() or (was_grounded and velocity.y <= 0.0 and _step_down())
 	if _grounded:
 		velocity.y = 0.0
 	else:
 		_fall(delta * 0.5)
 	_notice_wedged(global_position - before, delta)
+	if _grounded:
+		_wading.stand(global_position)
 	_smooth_step(global_position - before, was_grounded, delta)
 	_look_after(delta)
 	_touch_water(before, was_grounded, fall_speed)
@@ -510,10 +627,12 @@ func teleport(feet: Vector3) -> void:
 	_grounded = true
 	_wedged = 0.0
 	_skidding = false
+	_slip_side = 0.0
 	_hit_stop_left = 0
 	_step_offset = Vector3.ZERO
 	_last_safe = feet
 	_seconds_safe = 0.0
+	_wading.stand(feet)
 	_jump_pressed = false
 	_attack_pressed = false
 	reset_physics_interpolation()
@@ -526,14 +645,12 @@ func teleport(feet: Vector3) -> void:
 func _on_character_changed(_display_name: String) -> void:
 	_capsule.height = maxf(visual.get_height(), 2.0 * RADIUS)
 	_shape.position.y = _capsule.height * 0.5
-	walk_speed = _natural_speed(&"walk", DEFAULT_WALK)
-	jog_speed = _natural_speed(&"run", DEFAULT_JOG)
-	sprint_speed = _natural_speed(&"sprint", jog_speed * SPRINT_FACTOR)
-
-
-func _natural_speed(clip: StringName, fallback: float) -> float:
-	var speed: float = visual.get_natural_speed(clip)
-	return speed if speed >= SANE_SPEED_MIN and speed <= SANE_SPEED_MAX else fallback
+	var paces: Vector3 = fit_paces(
+		Vector3(walk_target, jog_target, sprint_target), visual.get_speed_limits()
+	)
+	walk_speed = paces.x
+	jog_speed = paces.y
+	sprint_speed = paces.z
 
 
 # --- The sword ---

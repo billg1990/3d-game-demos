@@ -113,3 +113,17 @@ export function renderAmbience(seconds: number, riverDistance: number): Promise<
     },
   );
 }
+
+/** How many WebAudio nodes one sound at the player needs. */
+export function countNodes(name: SoundName): number {
+  const context = new OfflineAudioContext(2, 128, PREVIEW_RATE);
+  const master = createMasterChain(context, context.destination, createRng(1));
+  const bank = banks.values().next().value ?? createNoiseBank(createRng(1));
+  return playSound(context, master, bank, name, {
+    time: 0,
+    params: { intensity: 1, foot: 0 },
+    at: null,
+    listener: EARS,
+    variation: createVariationSource(createRng(1)).next(name),
+  }).nodes.length;
+}

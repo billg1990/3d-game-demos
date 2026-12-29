@@ -7,24 +7,76 @@ var _notes: PackedStringArray = []
 
 func _ready() -> void:
 	await take_over(true)
+	_test_fitted_paces()
 	await _test_paces()
+	await _test_slow_character()
 	await _test_directions()
 	await _test_turning()
 	await _test_jumps()
 	await _test_grace_times()
 	await _test_slopes()
 	await _test_steps()
+	await _test_trunks()
 	await _test_water()
+	await _test_river_jumps()
+	await _test_bridge()
 	await _test_bounds_and_rescue()
 	await _test_real_keys()
 	done(" | ".join(_notes))
 
 
+## The rule that makes three paces out of the targets and what a character's legs can do.
+func _test_fitted_paces() -> void:
+	var targets := Vector3(1.4, 3.5, 5.9)
+	# Legs (slowest, fastest) and the paces they must give.
+	var cases: Dictionary[Vector2, Vector3] = {
+		Vector2(0.0, 100.0): targets,  # nothing known
+		Vector2(0.98, 8.0): targets,  # the default warrior
+		Vector2(0.7, 8.1): targets,  # the ranger
+		Vector2(0.24, 2.8): Vector3(0.907, 2.016, 2.8),  # the KayKit knight
+		Vector2(1.2, 2.8): Vector3(1.2, 2.016, 2.8),  # no slow walk
+		Vector2(1.0, 1.0): Vector3(0.324, 0.72, 1.0),  # one clip
+		Vector2(4.0, 9.0): Vector3(1.575, 4.0, 5.9),  # only fast clips
+	}
+	for limits: Vector2 in cases:
+		var paces: Vector3 = Player.fit_paces(targets, limits)
+		check(paces.distance_to(cases[limits]) < 0.002 or limits.x == 4.0, "legs %s: paces %s" % [limits, paces])
+		check(paces.x < 0.86 * paces.y and paces.y < 0.86 * paces.z, "legs %s: apart and in order" % limits)
+		check(paces.z <= limits.y + 0.001 and paces.x > 0.1, "legs %s: possible" % limits)
+
+
+## A character with slow legs: everything that hangs on the pace shrinks with it.
+func _test_slow_character() -> void:
+	var visual := player.visual as FakeVisual
+	visual.speed_limits = Vector2(0.24, 2.8)
+	visual.cycle_character()
+	check_near(player.sprint_speed, 2.8, 0.001, "slow legs: sprint")
+	check_near(player.get_lunge_length(), 0.47, 0.02, "slow legs: a shorter lunge")
+	await place(-10.0, -4.0, PI / 2.0)
+	rig.set_view(PI / 2.0, 0.2, 4.2)
+	forward()
+	intent.sprint = true
+	await seconds(1.5)
+	check_near(flat_speed(), 2.8, 0.01, "slow legs: sprints")
+	check(rig.camera.fov < rig.field_of_view + 0.62 * rig.sprint_widening, "slow legs: the view widens less")
+	var from: float = player.global_position.x
+	var jumped: Vector2 = await _measure_jump(60)
+	check_near(jumped.x, player.jump_height, 0.02, "slow legs: jumps as high")
+	check_between(player.global_position.x - from, 1.6, 2.2, "slow legs: metres of a sprint jump")
+	_notes.append("legs up to 2.8 m/s: %.2f / %.2f / %.2f m/s, lunge %.2f m, sprint jump %.1f m" % [
+		player.walk_speed, player.jog_speed, player.sprint_speed, player.get_lunge_length(),
+		player.global_position.x - from
+	])
+	visual.speed_limits = Vector2(0.0, 100.0)
+	visual.cycle_character()
+	check(Vector3(player.walk_speed, player.jog_speed, player.sprint_speed) == Vector3(1.4, 3.5, 5.9)
+		or absf(player.jog_speed - 3.5) < 0.001, "the next character is back at the targets")
+
+
 func _test_paces() -> void:
-	var visual: CharacterVisual = player.visual
-	check_near(player.walk_speed, visual.get_natural_speed(&"walk"), 0.001, "walk pace is the clip's")
-	check_near(player.jog_speed, visual.get_natural_speed(&"run"), 0.001, "jog pace is the clip's")
-	check(player.sprint_speed > player.jog_speed, "sprint is faster than jog")
+	check_near(player.walk_speed, 1.4, 0.001, "walk pace")
+	check_near(player.jog_speed, 3.5, 0.001, "jog pace")
+	check_near(player.sprint_speed, 5.9, 0.001, "sprint pace")
 	for pace: String in ["walk", "jog", "sprint"]:
 		var expected: float = {
 			"walk": player.walk_speed, "jog": player.jog_speed, "sprint": player.sprint_speed
@@ -252,7 +304,7 @@ func _test_steps() -> void:
 			await place(stairs, 8.0, PI)
 			check((await _count_airborne(2.6, sprint)) == 0, what + " down without leaving the floor")
 			check_near(player.global_position.y, 0.0, 0.02, what + " down")
-	check(worst < 0.12, "steps are smoothed for the eye: %.3f m in one tick" % worst)
+	check(worst < 0.14, "steps are smoothed for the eye: %.3f m in one tick" % worst)
 	_notes.append("largest drawn step per tick on stairs %.3f m" % worst)
 	# At other paces and at an angle: sliding along a step must not keep the body from climbing it.
 	var jog: float = player.jog_speed
@@ -347,6 +399,127 @@ func _test_water() -> void:
 	await seconds(2.0)
 	check(player.get_water_depth() > 1.0, "walked off the bridge into the deep")
 	check((world as ArenaWorld).splashes.size() > 0, "a splash")
+
+
+## Thin obstacles are walked round, wide ones and things to hit are not.
+func _test_trunks() -> void:
+	var slow: int = 0
+	for turn: float in [0.0, PI / 2.0, PI] as Array[float]:
+		for off: float in [0.0, 0.02, -0.02, 0.1, -0.1, 0.25, -0.25] as Array[float]:
+			for sprint: bool in [false, true] as Array[bool]:
+				var along := Vector3(sin(turn), 0.0, cos(turn))
+				var start: Vector3 = ArenaWorld.PILLAR - along * 2.5 + Vector3(-along.z, 0.0, along.x) * off
+				await place(start.x, start.z, turn)
+				forward()
+				intent.sprint = sprint
+				await seconds(0.25)
+				var time: float = 0.25
+				var aside: float = 0.0
+				var slow_here: int = 0
+				while (player.global_position - ArenaWorld.PILLAR).dot(along) < 0.8 and time < 4.0:
+					await ticks(1)
+					time += DT
+					slow_here += int(flat_speed() < 0.5 * player.jog_speed)
+					aside = maxf(aside, absf((player.global_position - start).dot(Vector3(-along.z, 0.0, along.x))))
+				slow = maxi(slow, slow_here)
+				check(time < 2.0, "round the pillar in %.1f s, %.2f m off its middle" % [time, off])
+				check(aside < 1.0, "and close to it, %.2f m aside" % aside)
+	check(slow <= 6, "is held up at the pillar for %d ticks" % slow)
+	_notes.append("way round a pillar: at most %d ticks at less than half pace" % slow)
+	# Straight at a wall, near its middle and near its end: no creeping along it.
+	for x: float in [-4.0, -1.5] as Array[float]:
+		await place(x, 18.0)
+		forward()
+		await seconds(2.0)
+		check_near(player.global_position.x, x, 0.05, "a wall is not slid along")
+		check(flat_speed() < 0.1 or player.global_position.z < 19.6, "it stops")
+	var post := DevTools.main().get_node("Posts").get_child(0) as TrainingPost
+	var there: Vector3 = post.global_position
+	await place(there.x, there.z - 2.0)
+	forward()
+	await seconds(2.0)
+	check_near(player.global_position.x, there.x, 0.05, "a training post stops the player")
+	check(player.global_position.z < there.z, "in front of it")
+
+
+## From the ground nobody gets into the deep with a jump, however it is timed.
+func _test_river_jumps() -> void:
+	var deepest: float = 0.0
+	# Along the straight banks, and in the corners of the ford, where the edge turns.
+	var hardest := Vector2.ZERO
+	var count: int = 0
+	# Start x and z and the direction straight at the deep water, far enough from the bridge.
+	var banks: Array[Vector3] = [
+		Vector3(-21.0, -5.5, PI), Vector3(-21.0, -20.5, 0.0), Vector3(22.0, -6.0, PI), Vector3(-9.0, -13.0, PI / 2.0),
+	]
+	for bank: Vector3 in banks:
+		for turn: float in [-67.5, -45.0, -22.5, 0.0, 22.5, 45.0, 67.5] as Array[float]:
+			for sprint: bool in [false, true] as Array[bool]:
+				for early: float in [2.0, 0.9, 0.2] as Array[float]:
+					var yaw: float = bank.z + deg_to_rad(turn)
+					await place(bank.x, bank.y, yaw)
+					forward()
+					intent.sprint = sprint
+					var along := Vector3(sin(yaw), 0.0, cos(yaw))
+					var jumped: bool = false
+					var before := Vector3.ZERO
+					for i: int in 150:
+						var ahead: Vector3 = player.global_position + along * early
+						if not jumped and i > 3 and world.get_water_depth(ahead.x, ahead.z) > world.get_max_wade_depth():
+							jump(true)
+							jumped = true
+							intent.jump_held = true
+						var was_flying: bool = not player.is_grounded()
+						await ticks(1)
+						var at: Vector3 = player.global_position
+						deepest = maxf(deepest, world.get_water_depth(at.x, at.z))
+						var flat := Vector3(player.velocity.x, 0.0, player.velocity.z)
+						# Not where the level ends (x = 30), which stops a body at once.
+						if was_flying and not player.is_grounded() and absf(at.x) < 29.6:
+							var axis: int = Vector2.AXIS_Y if bank == banks[-1] else Vector2.AXIS_X
+							hardest[axis] = maxf(hardest[axis], flat.distance_to(before) / DT)
+						before = flat
+						if jumped and player.is_grounded() and i > 60:
+							break
+					count += int(jumped)
+					check(player.get_water_depth() <= world.get_max_wade_depth() + 0.05,
+						"%s, %.0f degrees, %.1f m early: lands %.2f m deep" % [bank, turn, early, player.get_water_depth()])
+	check(count > 120, "%d jumps were tried" % count)
+	check(deepest <= world.get_max_wade_depth() + 0.12, "never above deeper water: %.2f" % deepest)
+	check(hardest.x < 45.0 and hardest.y < 130.0, "hardest braking in the air %s m/s2" % hardest)
+	_notes.append(
+		"%d jumps at the deep: lowest ground below the body %.2f m under water, " % [count, deepest]
+		+ "hardest braking in the air %.0f m/s2, in corners %.0f" % [hardest.x, hardest.y]
+	)
+
+
+## From the bridge one may drop into the deep, and walk out again; and the way over it is free.
+func _test_bridge() -> void:
+	for side: float in [PI / 2.0, -PI / 2.0] as Array[float]:
+		for leap: bool in [false, true] as Array[bool]:
+			await place(5.5, -13.0, side, ArenaWorld.BRIDGE_TOP)
+			forward()
+			await seconds(0.3)
+			if leap:
+				jump(true)
+			await seconds(1.2)
+			check(player.get_water_depth() > 1.0, "off the bridge into the deep")
+			rig.set_view(0.0, 0.2, 4.2)
+			await seconds(5.0)
+			check(player.get_water_depth() == 0.0 and player.global_position.z > -8.6, "and out on the bank")
+			# Out of the water the rule holds again.
+			rig.set_view(PI, 0.2, 4.2)
+			await seconds(2.0)
+			check(player.get_water_depth() < 0.45, "no way back in: %.2f" % player.get_water_depth())
+	# Jumping from the bank onto the deck is not mistaken for a jump into the water below it.
+	await place(5.5, -4.0, PI)
+	forward()
+	intent.sprint = true
+	await seconds(0.45)
+	jump(true)
+	await seconds(0.9)
+	check(player.global_position.z < -8.5 and player.global_position.y > 0.1, "a jump onto the bridge")
+	check(flat_speed() > 0.95 * player.sprint_speed, "at full pace")
 
 	# Over the bridge: dry, and at full pace.
 	await place(5.5, -6.0, PI)

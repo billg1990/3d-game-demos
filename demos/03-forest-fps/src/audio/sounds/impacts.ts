@@ -22,7 +22,7 @@ function plateModes(base: number, longest: number, hardness: number, damping = 0
 export const IMPACT_SOUNDS = {
   'impact.wood': {
     category: 'impact',
-    db: 2,
+    db: 1,
     echo: 0.2,
     render(p) {
       // A trunk is a heavily damped block: two or three dull tones that last 60 ms.
@@ -77,12 +77,19 @@ export const IMPACT_SOUNDS = {
   /** The bullet flies on, tumbling: a whine that falls and fades. */
   ricochet: {
     category: 'impact',
-    db: -7,
+    db: -15,
     echo: 0.5,
     render(p) {
       const top = 2700 + p.variation.random() * 900;
       p.tone({ frequency: top, to: top * 0.36, attack: 0.02, hold: 0.06, decay: 0.55, level: 0.5 });
-      p.tone({ type: 'triangle', frequency: top * 1.013, to: top * 0.372, attack: 0.03, decay: 0.45, level: 0.3 });
+      p.tone({
+        type: 'triangle',
+        frequency: top * 1.013,
+        to: top * 0.372,
+        attack: 0.03,
+        decay: 0.45,
+        level: 0.3,
+      });
       p.noise({
         colour: 'white',
         attack: 0.015,
@@ -94,7 +101,7 @@ export const IMPACT_SOUNDS = {
   },
   'impact.dirt': {
     category: 'impact',
-    db: 2,
+    db: 1,
     echo: 0.12,
     render(p) {
       p.tone({ frequency: 135, to: 62, glide: 0.06, attack: 0.002, decay: 0.09, level: 0.8 });
@@ -118,7 +125,7 @@ export const IMPACT_SOUNDS = {
   },
   'impact.water': {
     category: 'impact',
-    db: 2,
+    db: 0,
     echo: 0.15,
     render(p) {
       p.tone({ frequency: 300, to: 820, glide: 0.07, attack: 0.004, decay: 0.09, level: 0.65 });
@@ -149,14 +156,20 @@ export const IMPACT_SOUNDS = {
         attack: 0.008,
         decay: 0.22,
         level: 0.55,
-        filters: [{ type: 'bandpass', frequency: 4300, to: 3000, q: 0.6 }],
+        filters: [
+          { type: 'bandpass', frequency: 3300, to: 2300, q: 0.6 },
+          { type: 'lowpass', frequency: 6500 },
+        ],
       });
       p.noise({
         colour: 'crackle',
         attack: 0.01,
         decay: 0.26,
-        level: 0.8,
-        filters: [{ type: 'highpass', frequency: 1500 }],
+        level: 0.6,
+        filters: [
+          { type: 'highpass', frequency: 1500 },
+          { type: 'lowpass', frequency: 5000 },
+        ],
       });
     },
   },
@@ -182,7 +195,7 @@ export const IMPACT_SOUNDS = {
    */
   'target.gong': {
     category: 'target',
-    db: 6,
+    db: 4,
     echo: 0.35,
     render(p, { intensity }) {
       const strike = 0.35 + 0.65 * intensity;
@@ -229,7 +242,7 @@ export const IMPACT_SOUNDS = {
   },
   'target.plate_fall': {
     category: 'target',
-    db: 0,
+    db: -1,
     echo: 0.25,
     render(p) {
       p.tone({ frequency: 120, to: 70, glide: 0.06, attack: 0.002, decay: 0.12, level: 0.8 });
@@ -246,7 +259,7 @@ export const IMPACT_SOUNDS = {
   },
   'target.spinner': {
     category: 'target',
-    db: 0,
+    db: -3,
     echo: 0.3,
     render(p, { intensity }) {
       const strike = 0.45 + 0.55 * intensity;

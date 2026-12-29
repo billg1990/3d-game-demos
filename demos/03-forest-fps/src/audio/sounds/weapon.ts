@@ -6,7 +6,12 @@ import type { SoundDef } from './types';
 function clack(
   p: Patch,
   at: number,
-  { pitch = 2600, level = 1, ring = 0.05, knock = 0 }: Partial<Record<'pitch' | 'level' | 'ring' | 'knock', number>>,
+  {
+    pitch = 2600,
+    level = 1,
+    ring = 0.05,
+    knock = 0,
+  }: Partial<Record<'pitch' | 'level' | 'ring' | 'knock', number>>,
 ): void {
   p.noise({
     colour: 'white',
@@ -58,8 +63,11 @@ function slide(
     attack: length * 0.3,
     hold: length * 0.3,
     decay: length * 0.5,
-    level: level * 0.7,
-    filters: [{ type: 'highpass', frequency: 1800 }],
+    level: level * 0.4,
+    filters: [
+      { type: 'highpass', frequency: 1500 },
+      { type: 'lowpass', frequency: 5000 },
+    ],
   });
 }
 
@@ -81,54 +89,66 @@ function cloth(p: Patch, at: number, length: number, level: number): void {
 export const WEAPON_SOUNDS = {
   shot: {
     category: 'shot',
-    db: -1,
-    echo: 0.5,
+    db: 1,
+    echo: 0.45,
     render(p) {
-      // Everything of the blast goes through one saturating stage, which glues the layers together.
-      const blast = p.drive(1.8);
-      // Crack: 40 ms of bright noise. The low-pass closes quickly so that it does not hiss.
+      // Crack: bright noise, there at once and nearly gone after 30 ms. It bypasses the saturation
+      // below, so it stands out as the peak. Its low-pass closes quickly so that it does not hiss.
       p.noise({
         colour: 'white',
-        attack: 0.0007,
+        attack: 0.0006,
         decay: 0.075,
-        level: 0.85,
+        level: 2.1,
         filters: [
-          { type: 'bandpass', frequency: 3000, to: 1900, q: 0.55 },
-          { type: 'lowpass', frequency: 9000, to: 3500 },
+          { type: 'bandpass', frequency: 2700, to: 1700, q: 0.5 },
+          { type: 'lowpass', frequency: 9500, to: 3200 },
         ],
-        into: blast,
       });
+      // The rest of the blast goes through one saturating stage, which glues the layers together.
+      const blast = p.drive(1.5, p.gain(0.85, p.out));
       // Blast: the wide middle, which loses its top within a tenth of a second.
       p.noise({
         colour: 'pink',
-        attack: 0.001,
-        hold: 0.008,
-        decay: 0.21,
-        level: 1.3,
-        filters: [{ type: 'lowpass', frequency: 3200, to: 260 }],
+        attack: 0.0008,
+        hold: 0.012,
+        decay: 0.36,
+        level: 2.6,
+        filters: [
+          { type: 'highpass', frequency: 160 },
+          { type: 'lowpass', frequency: 5200, to: 420 },
+        ],
         into: blast,
       });
-      // Body: the punch, a tone that drops from 165 to 58 Hz.
-      p.tone({ frequency: 165, to: 58, glide: 0.08, attack: 0.0015, hold: 0.015, decay: 0.17, level: 0.95, into: blast });
+      // Body: the punch, a tone that drops from 170 to 60 Hz.
+      p.tone({
+        frequency: 170,
+        to: 60,
+        glide: 0.08,
+        attack: 0.0015,
+        hold: 0.02,
+        decay: 0.17,
+        level: 0.8,
+        into: blast,
+      });
       // Rumble that outlasts the rest.
       p.noise({
         colour: 'brown',
         attack: 0.006,
-        decay: 0.36,
-        level: 0.6,
+        decay: 0.34,
+        level: 0.4,
         filters: [
-          { type: 'highpass', frequency: 45 },
-          { type: 'lowpass', frequency: 190 },
+          { type: 'highpass', frequency: 50 },
+          { type: 'lowpass', frequency: 200 },
         ],
         into: blast,
       });
       // The bolt, 30 ms after the shot.
-      clack(p, 0.03, { pitch: 3100, level: 0.12, ring: 0.045 });
+      clack(p, 0.03, { pitch: 3100, level: 0.16, ring: 0.045 });
     },
   },
   dryfire: {
     category: 'weapon',
-    db: -10,
+    db: -5,
     echo: 0.03,
     render(p) {
       clack(p, 0, { pitch: 2300, level: 0.6, ring: 0.035, knock: 0.16 });
@@ -137,7 +157,7 @@ export const WEAPON_SOUNDS = {
   },
   'reload.start': {
     category: 'weapon',
-    db: -13,
+    db: -9,
     echo: 0.03,
     render(p) {
       cloth(p, 0, 0.26, 0.75);
@@ -147,7 +167,7 @@ export const WEAPON_SOUNDS = {
   },
   'reload.mag_out': {
     category: 'weapon',
-    db: -9,
+    db: -2,
     echo: 0.05,
     render(p) {
       clack(p, 0, { pitch: 2500, level: 0.5, ring: 0.03, knock: 0.1 });
@@ -157,7 +177,7 @@ export const WEAPON_SOUNDS = {
   },
   'reload.mag_in': {
     category: 'weapon',
-    db: -7,
+    db: -3,
     echo: 0.07,
     render(p) {
       slide(p, 0, 0.045, { from: 1700, to: 1100, level: 0.45 });
@@ -167,7 +187,7 @@ export const WEAPON_SOUNDS = {
   },
   'reload.charge': {
     category: 'weapon',
-    db: -6,
+    db: -4,
     echo: 0.08,
     render(p) {
       // The event is the moment the handle is let go; the bolt is home 50 ms later.
@@ -176,9 +196,64 @@ export const WEAPON_SOUNDS = {
       clack(p, 0.072, { pitch: 3300, level: 0.2, ring: 0.05 });
     },
   },
+  /* The finer moments of a reload, for rifles whose file names them. `intensity` is the force: 1 in a
+   * reload, less when the rifle is only being looked at. */
+  'reload.mag_touch': {
+    category: 'weapon',
+    db: -9,
+    echo: 0.03,
+    render(p, { intensity: f }) {
+      // The new magazine meets the edge of the well and starts to slide in.
+      clack(p, 0, { pitch: 1500, level: 0.35 * f, ring: 0.03, knock: 0.14 * f });
+      slide(p, 0.015, 0.08, { from: 1000, to: 1700, level: 0.4 * f });
+    },
+  },
+  'reload.seat': {
+    category: 'weapon',
+    db: -3,
+    echo: 0.07,
+    render(p, { intensity: f }) {
+      clack(p, 0, { pitch: 1750, level: 0.7 * f, ring: 0.06, knock: 0.55 * f });
+      clack(p, 0.022, { pitch: 2900, level: 0.22 * f, ring: 0.03 });
+    },
+  },
+  'reload.handle_pull': {
+    category: 'weapon',
+    db: -5,
+    echo: 0.04,
+    render(p, { intensity: f }) {
+      clack(p, 0, { pitch: 2700, level: 0.14 * f, ring: 0.02 });
+      slide(p, 0, 0.13, { from: 1000, to: 2300, level: 0.55 * f });
+    },
+  },
+  'reload.handle_back': {
+    category: 'weapon',
+    db: -5,
+    echo: 0.05,
+    render(p, { intensity: f }) {
+      clack(p, 0, { pitch: 1900, level: 0.6 * f, ring: 0.04, knock: 0.25 * f });
+    },
+  },
+  'reload.release': {
+    category: 'weapon',
+    db: -5,
+    echo: 0.03,
+    render(p, { intensity: f }) {
+      slide(p, 0, 0.05, { from: 1500, to: 3200, level: 0.5 * f });
+    },
+  },
+  'reload.bolt_home': {
+    category: 'weapon',
+    db: -4,
+    echo: 0.08,
+    render(p, { intensity: f }) {
+      clack(p, 0, { pitch: 2200, level: 0.85 * f, ring: 0.09, knock: 0.45 * f });
+      clack(p, 0.022, { pitch: 3300, level: 0.2 * f, ring: 0.05 });
+    },
+  },
   'reload.ready': {
     category: 'weapon',
-    db: -17,
+    db: -12,
     echo: 0,
     render(p) {
       cloth(p, 0, 0.14, 0.6);
@@ -186,7 +261,7 @@ export const WEAPON_SOUNDS = {
   },
   draw: {
     category: 'weapon',
-    db: -11,
+    db: -9,
     echo: 0.03,
     render(p) {
       cloth(p, 0, 0.34, 0.8);
@@ -199,9 +274,35 @@ export const WEAPON_SOUNDS = {
       }
     },
   },
+  /** The stock comes to rest against the shoulder. */
+  'draw.shoulder': {
+    category: 'weapon',
+    db: -9,
+    echo: 0,
+    render(p, { intensity: f }) {
+      p.tone({ frequency: 190, to: 110, attack: 0.006, decay: 0.08, level: 0.35 * f });
+      p.noise({
+        colour: 'pink',
+        attack: 0.006,
+        decay: 0.08,
+        level: 0.9 * f,
+        filters: [{ type: 'lowpass', frequency: 1100 }],
+      });
+      clack(p, 0.012, { pitch: 1700, level: 0.08 * f, ring: 0.025 });
+    },
+  },
+  /** One movement of the selector lever by hand, without the trigger group answering. */
+  selector: {
+    category: 'weapon',
+    db: -9,
+    echo: 0,
+    render(p, { intensity: f }) {
+      clack(p, 0, { pitch: 3300, level: 0.75 * f, ring: 0.022, knock: 0.06 * f });
+    },
+  },
   firemode: {
     category: 'weapon',
-    db: -14,
+    db: -9,
     echo: 0.02,
     render(p) {
       clack(p, 0, { pitch: 3600, level: 0.5, ring: 0.02 });
@@ -238,7 +339,7 @@ export const WEAPON_SOUNDS = {
   },
   'casing.soft': {
     category: 'casing',
-    db: -24,
+    db: -16,
     echo: 0,
     render(p) {
       p.noise({
@@ -249,6 +350,43 @@ export const WEAPON_SOUNDS = {
         filters: [{ type: 'bandpass', frequency: 1300, q: 0.8 }],
       });
       p.tone({ frequency: 3900, attack: 0.001, decay: 0.03, level: 0.09 });
+    },
+  },
+  /** An empty magazine falls: a dull box of thin sheet, two bounces. */
+  'magazine.drop': {
+    category: 'casing',
+    db: -9,
+    echo: 0.04,
+    render(p, { intensity: f }) {
+      for (const [at, part] of [
+        [0, 1],
+        [0.13, 0.4],
+      ] as const) {
+        clack(p, at, { pitch: 950, level: 0.45 * f * part, ring: 0.05, knock: 0.35 * part });
+        p.noise({
+          colour: 'pink',
+          at,
+          attack: 0.003,
+          decay: 0.07,
+          level: 0.7 * part,
+          filters: [{ type: 'lowpass', frequency: 700 + 900 * f }],
+        });
+      }
+    },
+  },
+  'magazine.water': {
+    category: 'casing',
+    db: -12,
+    echo: 0,
+    render(p) {
+      p.tone({ frequency: 260, to: 620, attack: 0.008, decay: 0.14, level: 0.5 });
+      p.noise({
+        colour: 'white',
+        attack: 0.006,
+        decay: 0.2,
+        level: 0.5,
+        filters: [{ type: 'bandpass', frequency: 1500, to: 900, q: 0.5 }],
+      });
     },
   },
   'casing.water': {

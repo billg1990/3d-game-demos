@@ -1,6 +1,6 @@
 /** Does the shell work: loading, the test hook, input, pointer lock, settings, resizing. */
 import { expect, test } from '@playwright/test';
-import { canvasColours, openGame, snapshot, watchErrors } from './helpers';
+import { ASSEMBLED, canvasColours, openGame, snapshot, watchErrors } from './helpers';
 
 const WALK_SPEED = 4.3;
 const SMALL = { width: 320, height: 180 };
@@ -15,6 +15,23 @@ test('loads without errors and draws a picture', async ({ page }) => {
   expect(after.render).toMatchObject({ width: 960, height: 540 });
   expect(after.render.calls).toBeGreaterThan(1);
   expect(after.errors).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('all the art is in place', async ({ page }) => {
+  test.skip(!ASSEMBLED, 'only with E2E_ASSEMBLED=1');
+  const errors = watchErrors(page);
+  await openGame(page);
+  await page.evaluate(() => window.__fps!.render());
+  const found = await page.evaluate(() => {
+    const missing = document.querySelector<HTMLElement>('.settings .missing')!;
+    return {
+      problems: window.__fps!.problems(),
+      level: window.__fps!.snapshot().levelSource,
+      missingArt: missing.hidden ? '' : missing.textContent, // names a missing map and a stand-in rifle
+    };
+  });
+  expect(found).toEqual({ problems: { errors: [], warnings: [] }, level: 'kit', missingArt: '' });
   expect(errors).toEqual([]);
 });
 
@@ -143,6 +160,77 @@ test('copes with browsers that refuse the mouse', async ({ page }) => {
   expect((await snapshot(page)).errors).toEqual([]);
 });
 
+test('plays in browsers with the older way of capturing the mouse', async ({ page }) => {
+  await openGame(page);
+  // Older Safari: no raw input, no promise; success and failure are reported by event only.
+  await page.evaluate(() => {
+    const canvas = document.querySelector('canvas')!;
+    const real = canvas.requestPointerLock.bind(canvas);
+    let refuse = true;
+    canvas.requestPointerLock = (() => {
+      if (refuse) setTimeout(() => document.dispatchEvent(new Event('pointerlockerror')), 0);
+      else void real();
+      refuse = false;
+    }) as unknown as typeof canvas.requestPointerLock;
+  });
+  const body = page.locator('body');
+  await page.mouse.click(480, 270);
+  await expect(page.locator('#overlay')).toContainText(/click again/i);
+  await expect(body).toHaveAttribute('data-state', 'ready');
+  await page.mouse.click(480, 270);
+  await expect(body).toHaveAttribute('data-state', 'playing');
+  await page.evaluate(() => document.exitPointerLock());
+  await expect(body).toHaveAttribute('data-state', 'paused');
+  expect((await snapshot(page)).errors).toEqual([]);
+});
+
+test('leaving full screen pauses the game', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openGame(page);
+  const body = page.locator('body');
+  const isFull = () => page.evaluate(() => document.fullscreenElement !== null);
+  await page.getByRole('button', { name: 'Fullscreen' }).click();
+  await expect.poll(isFull).toBe(true);
+  await expect(page.getByRole('button', { name: 'Leave fullscreen' })).toBeVisible();
+  await expect(body).toHaveAttribute('data-state', 'ready'); // the button beside does not start the game
+  await page.locator('.start').click();
+  await expect(body).toHaveAttribute('data-state', 'playing');
+  await page.evaluate(() => document.exitFullscreen());
+  await expect(body).toHaveAttribute('data-state', 'paused');
+  expect(await page.evaluate(() => document.pointerLockElement)).toBeNull();
+  await expect(page.getByRole('button', { name: 'Fullscreen', exact: true })).toBeVisible();
+  await page.locator('.start').click();
+  await expect(body).toHaveAttribute('data-state', 'playing');
+  expect(errors).toEqual([]);
+});
+
+test('the test hook refuses names it does not know', async ({ page }) => {
+  await openGame(page);
+  const messages = await page.evaluate(() => {
+    const fps = window.__fps!;
+    const attempt = (run: () => void) => {
+      try {
+        run();
+        return 'accepted';
+      } catch (error) {
+        return (error as Error).message;
+      }
+    };
+    return [
+      attempt(() => fps.setInput('shoot' as 'fire', true)),
+      attempt(() => fps.setPose('toString')),
+      attempt(() => fps.setSettings({ sensitivty: 1 } as object)),
+      attempt(() => fps.setQuality('ultra' as 'high')),
+      attempt(() => fps.setInput('fire', false)),
+    ];
+  });
+  expect(messages[0]).toMatch(/unknown action "shoot"; known: forward, .*fire/);
+  expect(messages[1]).toMatch(/unknown pose "toString"; known: .*spawn/);
+  expect(messages[2]).toMatch(/unknown setting "sensitivty"; known: .*sensitivity/);
+  expect(messages[3]).toMatch(/unknown quality "ultra"; known: low, medium, high/);
+  expect(messages[4]).toBe('accepted');
+});
+
 test('survives losing the graphics context', async ({ page }) => {
   await openGame(page);
   const body = page.locator('body');
@@ -171,7 +259,8 @@ test('quality key, debug key and window size', async ({ page }) => {
   expect((await snapshot(page)).settings).toMatchObject({ quality: 'low', showDebug: false });
   await page.keyboard.press('KeyG');
   await page.keyboard.press('Backquote');
-  expect((await snapshot(page)).settings).toMatchObject({ quality: 'medium', showDebug: true });
+  // Downwards, and from the lowest level back to the highest.
+  expect((await snapshot(page)).settings).toMatchObject({ quality: 'high', showDebug: true });
   await page.keyboard.press('F3');
   expect((await snapshot(page)).settings.showDebug).toBe(false);
 
@@ -202,15 +291,19 @@ test('works without any asset files', async ({ page }) => {
 test('the normal page runs its own loop', async ({ page }) => {
   await page.setViewportSize(SMALL);
   const errors = watchErrors(page);
-  // Not the default quality: this machine may have to draw without a GPU.
-  await page.addInitScript(() =>
-    localStorage.setItem('forest-fps.settings.v1', JSON.stringify({ quality: 'low' })),
-  );
   await page.goto('');
   const body = page.locator('body');
   await expect(body).toHaveAttribute('data-state', 'ready', { timeout: 60_000 });
   await expect(page.locator('#boot')).toBeHidden();
   await expect(page.locator('#overlay')).toContainText(/click to play/i);
+  // On a first visit the level fits the graphics chip.
+  const software = await page.evaluate(() => {
+    const gl = document.createElement('canvas').getContext('webgl2')!;
+    const info = gl.getExtension('WEBGL_debug_renderer_info')!;
+    return /swiftshader|llvmpipe/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL) as string);
+  });
+  const level = page.getByRole('button', { name: software ? 'Low' : 'Medium' });
+  await expect(level).toHaveAttribute('aria-pressed', 'true');
   const frame = async () => Number(await body.getAttribute('data-frame'));
   const first = await frame();
   await expect.poll(frame, { timeout: 60_000 }).toBeGreaterThan(first + 1);

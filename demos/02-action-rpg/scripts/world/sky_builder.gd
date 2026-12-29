@@ -28,8 +28,6 @@ static func make_sun(map: ForestMap) -> DirectionalLight3D:
 	sun.shadow_enabled = true
 	sun.directional_shadow_blend_splits = true
 	sun.directional_shadow_fade_start = 0.85
-	sun.shadow_bias = 0.04
-	sun.shadow_normal_bias = 1.2
 	sun.shadow_blur = 1.3
 	sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	return sun

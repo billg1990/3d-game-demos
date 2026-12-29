@@ -93,7 +93,13 @@ function biquad(sampleRate: number, frequency: number, q: number, gainDb: number
   if (gainDb === null) return [1, -2, 1, a1, a2];
   const vh = 10 ** (gainDb / 20);
   const vb = vh ** 0.4996667741545416;
-  return [(vh + (vb * k) / q + k * k) / a0, (2 * (k * k - vh)) / a0, (vh - (vb * k) / q + k * k) / a0, a1, a2];
+  return [
+    (vh + (vb * k) / q + k * k) / a0,
+    (2 * (k * k - vh)) / a0,
+    (vh - (vb * k) / q + k * k) / a0,
+    a1,
+    a2,
+  ];
 }
 
 function filter(data: Float32Array, [b0, b1, b2, a1, a2]: Coefficients): Float32Array {

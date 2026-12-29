@@ -8,6 +8,7 @@ allows for COLOR_0 / TEXCOORD_n, i.e. this is NOT KHR_mesh_quantization.
 """
 
 import json
+import os
 import struct
 
 import numpy as np
@@ -88,10 +89,12 @@ def write_glb(path, nodes, materials, images):
     text = json.dumps(doc, separators=(",", ":")).encode()
     text += b" " * (-len(text) % 4)
     total = 12 + 8 + len(text) + 8 + len(blob)
-    with open(path, "wb") as fh:
+    part = f"{path}.part"                          # rename at the end: another agent's import never sees half a file
+    with open(part, "wb") as fh:
         fh.write(struct.pack("<III", 0x46546C67, 2, total))
         fh.write(struct.pack("<II", len(text), 0x4E4F534A) + text)
         fh.write(struct.pack("<II", len(blob), 0x004E4942) + bytes(blob))
+    os.replace(part, path)
     return total
 
 

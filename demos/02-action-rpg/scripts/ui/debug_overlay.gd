@@ -38,6 +38,7 @@ func refresh() -> void:
 	var screen_scale: float = DisplayServer.screen_get_scale(window.current_screen)
 	var at: Vector3 = _player.global_position
 	var visual: CharacterVisual = _player.visual
+	var legs: Vector2 = visual.get_speed_limits()
 	var lines: PackedStringArray = [
 		_frame_line,
 		"Renderer %s / %s" % [
@@ -50,12 +51,18 @@ func refresh() -> void:
 		"",
 		"State %s, animation %s" % [_player.get_state_name(), visual.get_anim_state()],
 		"Speed %.2f m/s, vertical %.2f m/s" % [_player.get_horizontal_speed(), _player.velocity.y],
+		"Paces %.2f / %.2f / %.2f m/s, legs %.2f to %.2f" % [
+			_player.walk_speed, _player.jog_speed, _player.sprint_speed, legs.x, legs.y,
+		],
 		"Position %.1f, %.2f, %.1f" % [at.x, at.y, at.z],
 		"On floor %s, water depth %.2f m" % [
 			"yes" if _player.is_grounded() else "no", _player.get_water_depth(),
 		],
 		"Camera %.2f m, pitch %.0f deg, sensitivity %.2f" % [
 			_camera_rig.get_distance(), rad_to_deg(_camera_rig.pitch), _camera_rig.sensitivity,
+		],
+		"View %s, shifted %.2f m" % [
+			"over the shoulder" if _camera_rig.over_shoulder else "centred", _camera_rig.get_shift(),
 		],
 		"Character %s" % visual.get_character_name(),
 		"Attack style %s" % CharacterVisual.AttackStyle.find_key(visual.attack_style).capitalize(),

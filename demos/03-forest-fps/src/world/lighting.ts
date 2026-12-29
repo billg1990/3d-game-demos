@@ -41,6 +41,16 @@ export const ENVIRONMENT_FILL = /* glsl */ `
 	reflectedLight.indirectDiffuse += uFill * ( 0.6 + 0.4 * dot( normal, viewMatrix[ 1 ].xyz ) ) * diffuseColor.rgb;
 `;
 
+/**
+ * Factor on the map's fog density. 1 = exactly the haze the map describes (see fog.ts for the formula).
+ */
+export const FOG_DENSITY_SCALE = 1;
+
+/** The density every shader reads, the effects' own ones too: `scene.fog.density`. */
+export function sceneFogDensity(level: LevelData): number {
+  return level.fog.density * FOG_DENSITY_SCALE;
+}
+
 export interface Lighting {
   sun: DirectionalLight;
   setEnvironment(environment: Texture): void;
@@ -83,7 +93,8 @@ export function createLighting(ctx: GameContext, environment: Texture): Lighting
   scene.environmentIntensity = WORLD_ENVIRONMENT;
   viewScene.environmentIntensity = VIEW_ENVIRONMENT;
 
-  scene.fog = level.fog.density > 0 ? new FogExp2(toColor(level.fog.color), level.fog.density) : null;
+  const density = sceneFogDensity(level);
+  scene.fog = density > 0 ? new FogExp2(toColor(level.fog.color), density) : null;
   renderer.toneMappingExposure = level.exposure;
 
   const clear = (target: Scene, ...objects: Array<DirectionalLight | HemisphereLight>) => {

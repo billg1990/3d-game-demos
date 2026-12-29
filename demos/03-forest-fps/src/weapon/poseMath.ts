@@ -4,8 +4,7 @@ import type { Vec3Like } from '../core/contracts';
 
 const DEG = Math.PI / 180;
 
-export const clamp = (value: number, min: number, max: number): number =>
-  Math.min(Math.max(value, min), max);
+export const clamp = (value: number, min: number, max: number): number => Math.min(Math.max(value, min), max);
 
 export const smooth = (t: number): number => {
   const x = clamp(t, 0, 1);

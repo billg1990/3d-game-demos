@@ -52,6 +52,8 @@ export interface SettingsOptions {
   /** Where to load from and save to; null keeps the settings in memory only. */
   storage: SettingsStorage | null;
   quality?: QualityName | null;
+  /** The level to start with when neither the URL nor a saved setting names one. Asked only then. */
+  firstRunQuality?: () => QualityName;
   showDebug?: boolean | null;
   /** The player asked the system for less motion: head bob starts switched off. */
   reducedMotion?: boolean;
@@ -65,11 +67,21 @@ function readStored(storage: SettingsStorage | null): unknown {
   }
 }
 
-export function createSettingsStore(options: SettingsOptions): SettingsStore {
+/** The shell's own view of the store. */
+export interface ShellSettings extends SettingsStore {
+  /** Like `set`, but for this visit only: nothing is saved (the benchmark uses it). */
+  preview(patch: Partial<Settings>): void;
+}
+
+export function createSettingsStore(options: SettingsOptions): ShellSettings {
   const { storage } = options;
+  const stored = readStored(storage);
+  const known = (stored as Partial<Settings> | null)?.quality;
+  const firstRun = options.quality || isQualityName(known) ? undefined : options.firstRunQuality?.();
   /** What gets saved: the player's own choices, without the URL overrides. */
-  let saved = sanitizeSettings(readStored(storage), {
+  let saved = sanitizeSettings(stored, {
     ...DEFAULT_SETTINGS,
+    quality: firstRun ?? DEFAULT_SETTINGS.quality,
     headBob: !options.reducedMotion,
   });
   let current: Settings = {
@@ -79,24 +91,29 @@ export function createSettingsStore(options: SettingsOptions): SettingsStore {
   };
   const listeners = new Set<(settings: Readonly<Settings>, changed: Partial<Settings>) => void>();
 
-  return {
-    get: () => current,
-    set(patch) {
-      const next = sanitizeSettings({ ...current, ...patch }, current);
-      const changed: Partial<Settings> = {};
-      for (const key of Object.keys(next) as Array<keyof Settings>) {
-        if (next[key] !== current[key]) Object.assign(changed, { [key]: next[key] });
-      }
-      if (Object.keys(changed).length === 0) return;
-      current = next;
+  function apply(patch: Partial<Settings>, save: boolean): void {
+    const next = sanitizeSettings({ ...current, ...patch }, current);
+    const changed: Partial<Settings> = {};
+    for (const key of Object.keys(next) as Array<keyof Settings>) {
+      if (next[key] !== current[key]) Object.assign(changed, { [key]: next[key] });
+    }
+    if (Object.keys(changed).length === 0) return;
+    current = next;
+    if (save) {
       saved = { ...saved, ...changed };
       try {
         storage?.setItem(SETTINGS_KEY, JSON.stringify(saved));
       } catch {
         // Private windows may refuse storage; the setting still works for this visit.
       }
-      for (const listener of [...listeners]) listener(current, changed);
-    },
+    }
+    for (const listener of [...listeners]) listener(current, changed);
+  }
+
+  return {
+    get: () => current,
+    set: (patch) => apply(patch, true),
+    preview: (patch) => apply(patch, false),
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

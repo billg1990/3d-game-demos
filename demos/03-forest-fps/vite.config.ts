@@ -1,4 +1,4 @@
-import { createReadStream, statSync } from 'node:fs';
+import { createReadStream, readFileSync, statSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import { mimeType, resolveInside } from './scripts/lib/safe-path.mjs';
 
@@ -34,6 +34,10 @@ function assetFolderOverrides(): Plugin {
   };
 }
 
+const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
+  version: string;
+};
+
 // `base: './'` keeps every URL in the build relative, so `dist/` works from any static server
 // and from any sub-path. `appType: 'mpa'` makes the dev server answer 404 for missing files
 // instead of serving index.html, which the asset fallbacks rely on.
@@ -41,6 +45,11 @@ export default defineConfig({
   base: './',
   appType: 'mpa',
   plugins: [assetFolderOverrides()],
+  // Read in src/app/buildInfo.ts; the benchmark reports them.
+  define: {
+    __APP_VERSION__: JSON.stringify(version),
+    __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+  },
   build: {
     target: 'es2022',
     sourcemap: true,

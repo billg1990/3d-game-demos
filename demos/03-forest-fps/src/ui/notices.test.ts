@@ -28,6 +28,16 @@ describe('NoticeQueue', () => {
     expect(queue.current(30)).toBeNull();
   });
 
+  it('shows an important message for longer', () => {
+    const queue = new NoticeQueue();
+    queue.push('slow', 'read me', 0, 8);
+    queue.push('next', 'later', 0);
+    expect(queue.current(0)).toBe('read me');
+    expect(queue.current(7.9)).toBe('read me');
+    expect(queue.current(8)).toBe('later');
+    expect(queue.current(8 + NOTICE_SECONDS)).toBeNull();
+  });
+
   it('can take a message back', () => {
     const queue = new NoticeQueue();
     queue.push('a', 'shown', 0);

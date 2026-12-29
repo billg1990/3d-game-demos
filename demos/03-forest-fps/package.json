@@ -17,7 +17,8 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "e2e": "playwright test",
-    "check": "node scripts/check.mjs"
+    "check": "node scripts/check.mjs",
+    "bench": "node scripts/bench.mjs"
   },
   "dependencies": {
     "fast-png": "8.0.0",

@@ -8,6 +8,7 @@ extends Node3D
 ## Any model works that has a Skeleton3D and an AnimationPlayer with the agreed clip names. What the
 ## game needs to know about it (feet, upper body, ground speeds, when the blade cuts) is found by
 ## structure or measured; see scripts/player/visual/. What cannot be found switches itself off.
+## The other characters are prepared in the background, so that switching to them takes no time.
 
 ## COMMIT: the whole body plays the attack. UPPER_BODY: the legs keep walking under it.
 enum AttackStyle { COMMIT, UPPER_BODY }
@@ -21,31 +22,20 @@ signal attack_finished(index: int)
 ## Another character model became active (key C). `display_name` is what the HUD shows.
 signal character_changed(display_name: String)
 
-const SWORD: String = "res://assets/character/sword.glb"
-const LOOPED: Array[StringName] = [&"idle", &"walk", &"run", &"sprint", &"fall", &"sword_idle"]
-const ATTACKS: Array[StringName] = [&"attack_1", &"attack_2"]
-## What to play for a required clip that a model lacks, best first. (Without walk or run the graph
-## just has one gait less.)
-const SUBSTITUTES: Dictionary[StringName, Array] = {
-	&"idle": [&"sword_idle", &"walk"],
-	&"jump_start": [&"fall", &"idle"],
-	&"fall": [&"jump_start", &"idle"],
-	&"land": [&"idle"],
-}
-## Timing of an attack that has no clip or no measurable blade, in seconds.
-const DEFAULT_ATTACK: Dictionary[String, float] = {"duration": 0.7, "hit_start": 0.22, "hit_end": 0.4, "recover": 0.55}
-## Without a sidecar the player may act again after this share of the attack clip.
-const RECOVER_SHARE: float = 0.8
 ## How fast the gait mix follows the real speed (per second), so that a key tap does not pop.
 const SPEED_SMOOTHING: float = 12.0
 ## The combat stance stays this long after an attack (seconds), then eases back in STANCE_OUT_S.
 const STANCE_HOLD_S: float = 2.0
 const STANCE_IN_S: float = 0.1
 const STANCE_OUT_S: float = 0.7
-## The swing trail shows this long before and after the cut, in seconds.
+## The sweep of light shows this long before and after the cut, in seconds.
 const TRAIL_LEAD_S: float = 0.05
 const TRAIL_TAIL_S: float = 0.06
-const CAPSULE_HEIGHT_M: float = 1.8
+## It is faint while the tip of the blade is slower than x and at full strength from y on, in m/s.
+const TRAIL_SPEEDS := Vector2(5.0, 24.0)
+const TRAIL_FAINT: float = 0.35
+## The other characters are prepared from this long after the start on, in seconds.
+const PREPARE_AFTER_S: float = 1.0
 
 var attack_style: AttackStyle = AttackStyle.COMMIT
 ## How many different attacks there are (1, or 2 when the model has attack_2).
@@ -53,18 +43,20 @@ var attack_count: int = 1
 ## True when the real warrior model is missing and a stand-in is shown.
 var is_stand_in: bool = true
 
-# For the lab and the tests; the game uses the functions below. Null while the capsule is shown.
+# The character on show, for the lab and the tests; the game uses the functions below. What a model
+# cannot have (the capsule has no skeleton, no clips) is null or empty.
+var character: CharacterModel
 var model: Node3D
 var skeleton: Skeleton3D
-var animation_player: AnimationPlayer
 var graph: AnimationGraph
 var rig: RigShape
 var metrics: ClipMetrics
 var gait_map: GaitMap
-## Contract clip name -> Animation, for the clips the model really has.
 var clips: Dictionary[StringName, Animation] = {}
 var entry: CharacterList.Entry
 
+var _store := CharacterStore.new()
+var _preparing: bool = true
 var _entries: Array[CharacterList.Entry] = []
 var _active: int = 0
 var _air := AirStates.new()
@@ -72,17 +64,16 @@ var _shown_state: StringName = AirStates.LOCOMOTION
 var _speed: float = 0.0
 var _blend_speed: float = 0.0
 var _grounded: bool = true
-var _timings: Array[Dictionary] = []
 var _attack: int = -1
 var _attack_time: float = 0.0
 var _attack_ticks: int = 0
 var _stance: float = 0.0
 var _stance_left: float = 0.0
-var _height: float = CAPSULE_HEIGHT_M
 # The same two nodes for every model, so whoever keeps a reference never holds a freed one.
 var _weapon_base := Node3D.new()
 var _weapon_tip := Node3D.new()
 var _trail := SwordTrail.new()
+var _last_tip := Vector3.INF
 var _clock: float = 0.0
 
 
@@ -100,11 +91,15 @@ func _ready() -> void:
 	_show_active()
 
 
+func _exit_tree() -> void:
+	_store.finish()
+
+
 ## The attack clock runs on physics ticks, so its signals come at exact, repeatable moments.
 func _physics_process(delta: float) -> void:
 	if _attack < 0:
 		return
-	var timing: Dictionary = _timings[_attack]
+	var timing: Dictionary = character.timings[_attack]
 	var index: int = _attack
 	var before: float = _attack_time
 	# Counted and not summed up, with a hair on top, so that a moment that falls on a tick is not
@@ -130,6 +125,8 @@ func _physics_process(delta: float) -> void:
 ## legs at 60 steps per second on a body that glides at 120.
 func _process(delta: float) -> void:
 	_clock += delta
+	if _preparing and _clock > PREPARE_AFTER_S:
+		_preparing = _store.prepare(_entries.slice(_active) + _entries.slice(0, _active))
 	if graph == null:
 		return
 	if _shown_state != _air.state:
@@ -144,7 +141,7 @@ func _process(delta: float) -> void:
 	_stance = move_toward(_stance, 1.0 if in_stance else 0.0, delta / (STANCE_IN_S if in_stance else STANCE_OUT_S))
 	graph.set_stance(smoothstep(0.0, 1.0, _stance))
 	graph.advance(delta)
-	_update_trail()
+	_update_trail(delta)
 
 
 ## Call once per physics tick: horizontal speed over the ground in m/s, vertical velocity in m/s
@@ -170,9 +167,9 @@ func play_attack(index: int = 0) -> bool:
 	_attack = index
 	_attack_time = 0.0
 	_attack_ticks = 0  # the tick in which it was started is time zero
-	if graph != null and clips.has(ATTACKS[index]):
+	if graph != null and clips.has(CharacterModel.ATTACKS[index]):
 		# In the air there is nothing to step on: the legs stay in the jump.
-		graph.fire(ATTACKS[index], attack_style == AttackStyle.UPPER_BODY or not _grounded)
+		graph.fire(CharacterModel.ATTACKS[index], attack_style == AttackStyle.UPPER_BODY or not _grounded)
 	return true
 
 
@@ -190,9 +187,10 @@ func is_attacking() -> bool:
 
 
 ## Seconds from the start of attack `index`: "duration" of the whole clip, "hit_start" and "hit_end"
-## of the cutting part, and "recover", after which the player may move or attack again.
+## of the cutting part, "chain", from which a next attack asked for in time may start, and
+## "recover", after which the player may move or attack again. hit_end <= chain <= recover.
 func get_attack_timing(index: int) -> Dictionary:
-	return _timings[clampi(index, 0, _timings.size() - 1)].duplicate()
+	return character.timings[clampi(index, 0, character.timings.size() - 1)].duplicate()
 
 
 ## Ground speed in m/s at which the feet of clip "walk", "run" or "sprint" do not slide.
@@ -203,6 +201,23 @@ func get_natural_speed(clip: StringName) -> float:
 	return GaitMap.DEFAULT_SPEEDS[clip] if clip == &"walk" or clip == &"run" else 0.0
 
 
+## The ground speeds in m/s between which the legs keep up without sliding: x the slowest, y the
+## fastest. The player clamps the paces it aims for into this range.
+func get_speed_limits() -> Vector2:
+	if gait_map == null or gait_map.gaits.is_empty():
+		return Vector2(0.0, 100.0)
+	return Vector2(gait_map.speeds[gait_map.gaits[0]] * AnimationGraph.RATE_MIN, gait_map.top_speed() * AnimationGraph.RATE_MAX)
+
+
+## Facts about the active model for the HUD: "name", "file" (res:// path, empty for the capsule),
+## "route" and "made_by" (from characters.json, empty when it does not say) and "stand_in".
+func get_character_info() -> Dictionary:
+	return {
+		"name": get_character_name(), "file": entry.path, "route": entry.route, "made_by": entry.made_by,
+		"stand_in": is_stand_in,
+	}
+
+
 ## What the animation graph is showing: "locomotion", "jump_start", "fall" or "land".
 func get_anim_state() -> StringName:
 	return _air.state
@@ -210,7 +225,7 @@ func get_anim_state() -> StringName:
 
 ## Height of the character in metres, for the camera.
 func get_height() -> float:
-	return _height
+	return character.height
 
 
 ## Switches to the next (step 1) or previous (step -1) character model: warrior.glb, whatever is
@@ -233,6 +248,11 @@ func get_character_count() -> int:
 	return maxi(_entries.size(), 1)
 
 
+## True once every character has been prepared, so that cycle_character() takes no time.
+func is_everything_ready() -> bool:
+	return _entries.all(func(one: CharacterList.Entry) -> bool: return _store.is_ready(one))
+
+
 ## A node at the sword's guard and one at its tip; both follow the hand. They stay the same nodes
 ## when the character changes.
 func get_weapon_base() -> Node3D:
@@ -250,10 +270,11 @@ func _end_attack() -> void:
 	attack_finished.emit(index)
 
 
-## Puts the model with this path first in line; adds it when it is not one of the known ones.
+## Starts with the model of this path or file name ("warrior_kaykit" is enough); a path that is not
+## one of the known ones is added to the list.
 func _choose(path: String) -> void:
 	for i: int in _entries.size():
-		if _entries[i].path == path:
+		if _entries[i].path == path or _entries[i].path.get_file().get_basename() == path.get_file().get_basename():
 			_active = i
 			return
 	if ResourceLoader.exists(path):
@@ -262,238 +283,83 @@ func _choose(path: String) -> void:
 		print("CharacterVisual: no model at %s, starting with the first one" % path)
 
 
-## Loads the active model; one that does not load is dropped from the list.
+## Puts the active character into the scene; one that does not load is dropped from the list.
 func _show_active() -> void:
 	_remove_model()
-	while not _entries.is_empty():
+	character = null
+	while character == null and not _entries.is_empty():
 		_active = _active % _entries.size()
-		var scene: PackedScene = load(_entries[_active].path) as PackedScene
-		if scene != null:
-			entry = _entries[_active]
-			model = scene.instantiate() as Node3D
-			break
-		print("CharacterVisual: cannot load %s" % _entries[_active].path)
-		_entries.remove_at(_active)
-	if model == null:
-		_build_capsule()
-	else:
-		add_child(model)
-		_set_up_model()
+		character = _store.take(_entries[_active])
+		if character == null:
+			print("CharacterVisual: cannot load %s" % _entries[_active].path)
+			_entries.remove_at(_active)
+	if character == null:
+		character = CharacterModel.create_capsule()
+	entry = character.entry
+	model = character.root
+	skeleton = character.skeleton
+	graph = character.graph
+	rig = character.rig
+	metrics = character.metrics
+	gait_map = character.gait_map
+	clips = character.clips
+	attack_count = character.timings.size()
 	is_stand_in = entry.is_stand_in()
+	add_child(model)
+	_place_weapon()
+	if graph != null:
+		_air.jump_start_s = clips[character.played[&"jump_start"]].length
+		_air.land_s = clips[character.played[&"land"]].length
+		_shown_state = _air.state
+		# Posed before anything is drawn, or the model would flash up in its rest pose.
+		graph.restart(_shown_state, _blend_speed, _speed, smoothstep(0.0, 1.0, _stance))
+	model.reset_physics_interpolation()
 
 
 func _remove_model() -> void:
 	if _weapon_base.get_parent() != null:
 		_weapon_base.get_parent().remove_child(_weapon_base)
 	if model != null:
-		model.queue_free()
 		remove_child(model)
-	model = null
-	skeleton = null
-	animation_player = null
-	graph = null
-	rig = null
-	metrics = null
-	gait_map = null
-	clips.clear()
+	_last_tip = Vector3.INF
 	_trail.clear()
 
 
-func _build_capsule() -> void:
-	entry = CharacterList.Entry.new()
-	entry.display_name = "Capsule"
-	_height = CAPSULE_HEIGHT_M
-	var capsule := CapsuleMesh.new()
-	capsule.radius = 0.3
-	capsule.height = _height
-	var body := MeshInstance3D.new()
-	body.mesh = capsule
-	body.position.y = _height * 0.5
-	model = body
-	add_child(model)
-	attack_count = 1
-	_timings = [DEFAULT_ATTACK.duplicate()]
-	_place_weapon_at_chest()
-
-
-func _set_up_model() -> void:
-	ModelLook.finish(model)
-	_height = entry.height if entry.height > 0.0 else _measure_height()
-	skeleton = _first_child("Skeleton3D") as Skeleton3D
-	animation_player = _first_child("AnimationPlayer") as AnimationPlayer
-	if skeleton != null:
-		rig = RigShape.new(skeleton, model)
-		metrics = ClipMetrics.new(rig)
-	_attach_weapon()
-	if skeleton != null and animation_player != null and not animation_player.get_animation_list().is_empty():
-		_build_graph()
+func _place_weapon() -> void:
+	if character.hand != null:
+		character.hand.add_child(_weapon_base)
+		_weapon_base.position = Vector3(0.0, character.blade.x, 0.0)
+		_weapon_tip.position = Vector3(0.0, character.blade.y - character.blade.x, 0.0)
 	else:
-		_note("has no skeleton or no clips and will not move")
-	_read_attacks()
+		add_child(_weapon_base)
+		_weapon_base.position = Vector3(0.0, character.height * 0.65, 0.35)
+		_weapon_tip.position = Vector3(0.0, 0.0, 0.8)
 
 
-func _first_child(type: String) -> Node:
-	var found: Array[Node] = model.find_children("*", type, true, false)
-	return found[0] if not found.is_empty() else null
-
-
-func _build_graph() -> void:
-	for clip: StringName in animation_player.get_animation_list():
-		clips[clip] = animation_player.get_animation(clip)
-		if clip in LOOPED:
-			# Godot imports every clip as played once unless its name ends in "loop".
-			clips[clip].loop_mode = Animation.LOOP_LINEAR
-	var played: Dictionary[StringName, StringName] = {}
-	for clip: StringName in clips:
-		played[clip] = clip
-	for clip: StringName in SUBSTITUTES:
-		if not played.has(clip):
-			played[clip] = clips.keys()[0]
-			for other: StringName in SUBSTITUTES[clip]:
-				if played.has(other):
-					played[clip] = other
-					break
-			_note("has no clip '%s', playing '%s'" % [clip, played[clip]])
-	for gait: StringName in [&"walk", &"run"]:
-		if not clips.has(gait):
-			_note("has no clip '%s'" % gait)
-	if not rig.has_feet():
-		_note("has no foot bones that can be told by their place: ground speeds are defaults")
-	if not rig.has_upper_body():
-		_note("has no upper body that can be told from the legs: attacks always take the whole body")
-	gait_map = GaitMap.new(metrics, clips, entry.speeds)
-	graph = AnimationGraph.new(model, animation_player, gait_map, played, _upper_body_tracks())
-	_air.jump_start_s = clips[played[&"jump_start"]].length
-	_air.land_s = clips[played[&"land"]].length
-	_shown_state = _air.state
-	graph.jump_to(_shown_state)
-	graph.set_speed(_blend_speed, _speed)
-	graph.advance(0.0)
-
-
-## The tracks that move the upper body, for the one-shot's filter.
-func _upper_body_tracks() -> Array[NodePath]:
-	var paths: Array[NodePath] = []
-	for clip: StringName in clips:
-		for track: int in clips[clip].get_track_count():
-			var path: NodePath = clips[clip].track_get_path(track)
-			if path not in paths and skeleton.find_bone(path.get_concatenated_subnames()) in rig.upper_body:
-				paths.append(path)
-	return paths
-
-
-func _read_attacks() -> void:
-	_timings.clear()
-	for attack: StringName in ATTACKS:
-		if clips.has(attack):
-			_timings.append(_attack_timing(attack))
-	if _timings.is_empty():
-		_note("has no attack clip")
-		_timings.append(DEFAULT_ATTACK.duplicate())
-	attack_count = _timings.size()
-
-
-## From the sidecar where it says so, else measured on the clip, else shares of its length.
-func _attack_timing(attack: StringName) -> Dictionary:
-	var length: float = clips[attack].length
-	var scale_to_clip: float = length / DEFAULT_ATTACK["duration"]
-	var timing: Dictionary = {
-		"duration": length,
-		"hit_start": DEFAULT_ATTACK["hit_start"] * scale_to_clip,
-		"hit_end": DEFAULT_ATTACK["hit_end"] * scale_to_clip,
-		"recover": length * RECOVER_SHARE,
-	}
-	timing.merge(metrics.hit_window(clips[attack], _weapon_base.position + _weapon_tip.position), true)
-	timing.erase("top_speed")
-	var known: Dictionary = entry.attacks.get(attack, {})
-	if float(known.get("hit_end", 0.0)) <= length and float(known.get("recover", 0.0)) <= length:
-		timing.merge(known, true)
-	timing.recover = clampf(timing.recover, timing.hit_end, length)
-	return timing
-
-
-func _measure_height() -> float:
-	var top: float = 0.0
-	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
-		top = maxf(top, (node as MeshInstance3D).mesh.get_aabb().end.y)
-	return top if top > 0.5 and top < 4.0 else CAPSULE_HEIGHT_M
-
-
-func _attach_weapon() -> void:
-	if rig == null or rig.weapon < 0:
-		_note("has no bone '%s': the sword is hidden" % RigShape.WEAPON_BONE)
-		_place_weapon_at_chest()
+func _update_trail(delta: float) -> void:
+	if rig.weapon < 0:
 		return
-	var attachment := BoneAttachment3D.new()
-	attachment.name = "WeaponHand"
-	skeleton.add_child(attachment)
-	attachment.bone_name = RigShape.WEAPON_BONE
-	var sword: Node3D = _load_sword()
-	ModelLook.finish(sword)
-	attachment.add_child(sword)
-	attachment.add_child(_weapon_base)
-	var blade: Vector2 = _blade_span(sword)
-	_weapon_base.position = Vector3(0.0, blade.x, 0.0)
-	_weapon_tip.position = Vector3(0.0, blade.y - blade.x, 0.0)
-
-
-func _place_weapon_at_chest() -> void:
-	add_child(_weapon_base)
-	_weapon_base.position = Vector3(0.0, _height * 0.65, 0.35)
-	_weapon_tip.position = Vector3(0.0, 0.0, 0.8)
-
-
-func _load_sword() -> Node3D:
-	var scene: PackedScene = load(SWORD) as PackedScene if ResourceLoader.exists(SWORD) else null
-	if scene != null:
-		return scene.instantiate() as Node3D
-	print("CharacterVisual: no %s, using a plain blade" % SWORD)
-	var box := BoxMesh.new()
-	box.size = Vector3(0.05, 0.9, 0.012)
-	var blade := MeshInstance3D.new()
-	blade.mesh = box
-	blade.position.y = 0.35
-	var root := Node3D.new()
-	root.add_child(blade)
-	return root
-
-
-## Heights along the weapon's +Y at which the blade begins (just above the widest part, the
-## crossguard) and ends, from the vertices of its meshes.
-func _blade_span(sword: Node3D) -> Vector2:
-	var widest: float = 0.0
-	var points: PackedVector3Array = []
-	for node: Node in [sword] + sword.find_children("*", "MeshInstance3D", true, false):
-		if not node is MeshInstance3D:
-			continue
-		var instance := node as MeshInstance3D
-		var place: Transform3D = instance.transform if instance != sword else Transform3D.IDENTITY
-		for surface: int in instance.mesh.get_surface_count():
-			for point: Vector3 in instance.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
-				points.append(place * point)
-				widest = maxf(widest, absf(points[-1].x))
-	var guard: float = 0.0
-	var tip: float = 0.0
-	for point: Vector3 in points:
-		tip = maxf(tip, point.y)
-		if absf(point.x) > widest * 0.9:
-			guard = maxf(guard, point.y)
-	# A weapon without a crossguard (the plain box) is as wide at the tip as anywhere.
-	return Vector2(guard if guard < tip * 0.5 else 0.0, tip)
-
-
-func _update_trail() -> void:
+	# The bone attachment moves later in the frame, so ask the skeleton for this frame's pose.
+	var hand: Transform3D = skeleton.get_bone_global_pose(rig.weapon)
+	var guard: Vector3 = hand * _weapon_base.position
+	var tip: Vector3 = hand * (_weapon_base.position + _weapon_tip.position)
+	var speed: float = tip.distance_to(_last_tip) / delta if _last_tip.is_finite() and delta > 0.0 else 0.0
+	_last_tip = tip
 	var strength: float = 0.0
-	if _attack >= 0 and rig.weapon >= 0:
-		var timing: Dictionary = _timings[_attack]
-		strength = smoothstep(timing.hit_start - TRAIL_LEAD_S, timing.hit_start + TRAIL_LEAD_S, _attack_time) \
-				* (1.0 - smoothstep(timing.hit_end - TRAIL_TAIL_S, timing.hit_end + TRAIL_TAIL_S, _attack_time))
-	# The bone attachment moves later in the frame, so ask the skeleton for this frame's pose, and
-	# take the body where it is drawn (between two physics ticks), not where it is simulated.
-	if rig.weapon >= 0:
-		var hand: Transform3D = skeleton.get_global_transform_interpolated() * skeleton.get_bone_global_pose(rig.weapon)
-		_trail.add_sample(hand * _weapon_base.position, hand * (_weapon_base.position + _weapon_tip.position), _clock, strength)
+	if _attack >= 0:
+		var timing: Dictionary = character.timings[_attack]
+		strength = trail_window(timing, _attack_time) * trail_glow(speed)
+	# The body is taken where it is drawn (between two physics ticks), not where it is simulated.
+	var body: Transform3D = skeleton.get_global_transform_interpolated()
+	_trail.add_sample(body * guard, body * tip, _clock, strength)
 
 
-func _note(what: String) -> void:
-	print("CharacterVisual: %s %s" % [entry.display_name, what])
+## 1 while the blade cuts, 0 outside of it, with soft ends.
+static func trail_window(timing: Dictionary, time: float) -> float:
+	return smoothstep(timing.hit_start - TRAIL_LEAD_S, timing.hit_start + TRAIL_LEAD_S * 0.5, time) \
+			* (1.0 - smoothstep(timing.hit_end - TRAIL_TAIL_S * 0.5, timing.hit_end + TRAIL_TAIL_S, time))
+
+
+## How bright the sweep is for a blade whose tip moves at `speed` m/s.
+static func trail_glow(speed: float) -> float:
+	return lerpf(TRAIL_FAINT, 1.0, smoothstep(TRAIL_SPEEDS.x, TRAIL_SPEEDS.y, speed))

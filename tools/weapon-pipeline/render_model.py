@@ -14,7 +14,7 @@ from pathlib import Path
 
 import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).parent))
 import rifle_spec as S
@@ -126,12 +126,49 @@ def three_view(glb, path, harness, extra=""):
     subprocess.run(["node", f"{harness}/shot.js", str(glb), str(path.with_suffix("")), query], check=True, stdout=subprocess.DEVNULL)
 
 
+def game_shot(glb, prefix, harness, clip=None, time_=None, extra=""):
+    """One frame of a clip through the game's camera; returns the picture."""
+    place, turn = (",".join(str(v) for v in values) for values in (S.VIEW_POSITION_GLTF, S.VIEW_ROTATION_DEG_GLTF))
+    query = f"pos={place}&rot={turn}&fov={S.VIEW_FOV_DEG}&w=1600&h=900{extra}"
+    subprocess.run(["node", f"{harness}/shot.js", str(glb), str(prefix), query, *([clip, str(time_)] if clip else [])], check=True, stdout=subprocess.DEVNULL)
+    path = Path(f"{prefix}_{clip}_{time_:.3f}.png" if clip else f"{prefix}.png")
+    image = Image.open(path).convert("RGB")
+    path.unlink()
+    return image
+
+
+DIM = "&env=0.3&sun=0.8&bg=1b2a1b"
+MOMENTS = (("idle", None, None, ""), ("idle, dim light", None, None, DIM), ("reload", "reload", 1.2, ""), ("inspect", "inspect", 3.0, ""))
+
+
+def clip_views(animated, before, out, prefix, harness):
+    """Full-size reload and inspect frames; with `before`, also a table of an older build against this one."""
+    game_shot(animated, out / "shot", harness, "reload", 1.2).save(out / f"{prefix}reload_view.jpg", quality=88)
+    game_shot(animated, out / "shot", harness, "inspect", 3.0).save(out / f"{prefix}inspect_view.jpg", quality=88)
+    if before is None:
+        return
+    width, height, bar = 800, 450, 26
+    table = Image.new("RGB", (2 * width + 6, len(MOMENTS) * (height + bar)), (24, 26, 28))
+    draw = ImageDraw.Draw(table)
+    for row, (label, clip, moment, extra) in enumerate(MOMENTS):
+        for column, (glb, word) in enumerate(((before, "round 1"), (animated, "now"))):
+            shot = game_shot(glb, out / "shot", harness, clip, moment, extra)
+            if clip is None:                         # the idle view fills only the lower right quarter: show that part
+                shot = shot.crop((780, 442, 1594, 900))
+            x, y = column * (width + 6), row * (height + bar)
+            table.paste(shot.resize((width, height), Image.Resampling.LANCZOS), (x, y + bar))
+            draw.text((x + 8, y + 4), f"{word}: {label}", fill=(235, 235, 235), font=ImageFont.load_default(16))
+    table.save(out / f"{prefix}before_after.jpg", quality=86)
+
+
 def save_small(image, path, limit=500_000):
-    """PNG with as many palette colours as fit into `limit` bytes."""
-    for colors in (None, 256, 128, 64):
-        (image if colors is None else image.quantize(colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG)).save(path, optimize=True)
-        if path.stat().st_size <= limit:
-            return
+    """Save as PNG below `limit` bytes: a palette first, then fewer pixels (few colours look worse than a smaller picture)."""
+    image.save(path, optimize=True)
+    size = image.size
+    while path.stat().st_size > limit:
+        small = image.resize(size, Image.Resampling.LANCZOS) if size != image.size else image
+        small.quantize(256, method=Image.Quantize.MAXCOVERAGE, kmeans=100_000, dither=Image.Dither.NONE).save(path, optimize=True)
+        size = (round(size[0] * 0.9), round(size[1] * 0.9))
 
 
 def compose(out, textures, prefix):
@@ -162,6 +199,8 @@ if __name__ == "__main__":
     parser.add_argument("--prefix", default="model_")
     parser.add_argument("--three", metavar="HARNESS", help="directory of shot.js: also render the first-person view in Three.js")
     parser.add_argument("--textures", type=Path, help="work directory with rifle_*.jpg: also write the atlas strip and the contact sheet")
+    parser.add_argument("--animated", type=Path, help="build with clips: also write the reload and inspect frames (needs --three)")
+    parser.add_argument("--before", type=Path, help="older build with clips: also write the before/after table (needs --animated)")
     args = parser.parse_args()
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -169,5 +208,7 @@ if __name__ == "__main__":
         render(args.glb.resolve(), name, out / f"{args.prefix}{name}.png", args.samples, args.width)
     if args.three:
         three_view(args.glb.resolve(), out / f"{args.prefix}fp_three.png", args.three)
+    if args.animated:
+        clip_views(args.animated.resolve(), args.before and args.before.resolve(), out, args.prefix, args.three)
     if args.textures:
         compose(out, args.textures, args.prefix)

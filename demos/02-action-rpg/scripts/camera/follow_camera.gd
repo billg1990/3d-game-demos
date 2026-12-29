@@ -1,7 +1,8 @@
 class_name FollowCamera
 extends Node3D
-## The camera behind the player's shoulders: orbits with the mouse, trackpad or arrow keys, keeps out
-## of walls and ground (CameraCollider), and drifts behind a running player who leaves it alone.
+## The camera behind the player: orbits with the mouse, trackpad or arrow keys, keeps out of walls and
+## ground (CameraCollider), and drifts behind a running player who leaves it alone. It looks at the
+## character's middle or, with key V, past the right shoulder, from where the sword shows better.
 ##
 ## Angles in radians. `yaw` is the direction the camera looks along (see GameWorld); a positive `pitch`
 ## looks down.
@@ -9,7 +10,11 @@ extends Node3D
 signal pointer_capture_changed(captured: bool)
 ## The player pressed [ or ].
 signal sensitivity_changed(degrees_per_point: float)
+## The player pressed V.
+signal shoulder_view_changed(over_shoulder: bool)
 
+## Render layer of the character's and the sword's meshes ("character" in the project settings).
+const CHARACTER_LAYER := 2
 const NEAR := 0.05
 const FAR := 600.0
 ## Longest mouse movement one event can make (points); capturing the pointer may produce a bogus jump.
@@ -22,8 +27,13 @@ const GESTURE_DELIVERIES := 2.0
 const SENSITIVITY_STEP := 1.15
 const MIN_SENSITIVITY := 0.02
 const MAX_SENSITIVITY := 1.0
-## Closer to the pivot than this (metres) the camera would look through the character's head.
-const HIDE_DISTANCE := 0.45
+## Closer to the character's head than this (metres) the camera would look through it.
+const HIDE_DISTANCE := 0.4
+## Seconds the change between the two views takes.
+const SHOULDER_TIME := 0.25
+## Largest ball (metres) that keeps a distance to what is beside the character: the shift begins to
+## shrink before the camera's own ball would touch.
+const SHOULDER_BALL := 0.35
 
 @export_group("Framing")
 ## Height of the point the camera turns about, as a share of the character's height.
@@ -39,10 +49,28 @@ const HIDE_DISTANCE := 0.45
 ## Vertical field of view, degrees, and how much a sprint adds.
 @export var field_of_view: float = 60.0
 @export var sprint_widening: float = 6.0
-## With its back to a wall the camera rises by up to this much (metres), to look over the character's
-## shoulder and not at the back of the head. It begins when it is closer than `lift_distance`.
-@export var close_lift: float = 0.45
-@export var lift_distance: float = 1.6
+## How far (metres) the view over the shoulder moves the pivot to the right, and which share of that is
+## left at the nearest zoom.
+@export var shoulder_shift: float = 0.35
+@export var shoulder_near_share: float = 0.7
+## With its back to a wall the camera rises by up to this much (metres) and looks down by up to
+## `close_tilt` more (degrees), to look over the character's head and not at the back of it. It begins
+## when the camera is closer than `lift_distance`.
+@export var close_lift: float = 0.65
+@export var close_tilt: float = 16.0
+@export var lift_distance: float = 1.7
+## Nearer to the head than x (metres) the character is as see-through as `close_fade` (0 to 1), farther
+## than y not at all.
+@export var fade_distance: Vector2 = Vector2(0.55, 1.0)
+@export var close_fade: float = 0.65
+@export_group("Fill light")
+## A weak light from behind the camera that falls on the character only, so that a back in shadow does
+## not turn into a dark shape in front of a bright meadow. Energy (the forest's sun has 1.9), colour,
+## how far above the line of sight it stands (degrees) and how strongly it glints on steel.
+@export var fill_energy: float = 0.4
+@export var fill_color: Color = Color("ffeedd")
+@export var fill_height: float = 25.0
+@export var fill_glint: float = 0.4
 @export_group("Looking")
 ## Degrees per point of mouse or finger movement.
 @export var sensitivity: float = 0.15
@@ -82,6 +110,9 @@ var pitch: float = 0.0
 ## True while the mouse turns the view. Under --headless there is no real capture, but this still says
 ## what the game believes.
 var pointer_captured: bool = false
+## The view past the right shoulder (key V) instead of the centred one.
+var over_shoulder: bool = false
+var fill_light: DirectionalLight3D
 
 var _target: Player
 var _world: GameWorld
@@ -95,6 +126,13 @@ var _lean: float = 0.0
 ## Speed of the drift behind the player, radians per second.
 var _drift: float = 0.0
 var _since_look: float = 0.0
+## 0 is the centred view, 1 the one over the shoulder; and the shift in metres that fits here.
+var _shoulder: float = 0.0
+var _shift: float = 0.0
+## The room there is beside the character, followed smoothly.
+var _room: float = 0.0
+## How see-through the character is now, and the meshes that were told so.
+var _fade: float = 0.0
 var _shake: float = 0.0
 var _shake_time: float = 0.0
 ## Goal (yaw, pitch) of a set_view() that is not instant; the player's hand overrules it.
@@ -111,6 +149,15 @@ func _ready() -> void:
 	camera.far = FAR
 	add_child(camera)
 	camera.make_current()
+	fill_light = DirectionalLight3D.new()
+	fill_light.light_cull_mask = CHARACTER_LAYER
+	fill_light.light_energy = fill_energy
+	fill_light.light_color = fill_color
+	fill_light.light_specular = fill_glint
+	# No sun disc in the sky and no glow in the fog.
+	fill_light.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	fill_light.light_volumetric_fog_energy = 0.0
+	add_child(fill_light)
 
 
 func setup(target: Player, world: GameWorld) -> void:
@@ -118,6 +165,7 @@ func setup(target: Player, world: GameWorld) -> void:
 	_world = world
 	_collider = CameraCollider.new(world, get_world_3d().direct_space_state)
 	sensitivity = Settings.get_value(&"look_sensitivity", sensitivity)
+	over_shoulder = Settings.get_value(&"shoulder_view", over_shoulder)
 	target.teleported.connect(reset_view)
 	target.hit_landed.connect(func(_hit: Node3D, _at: Vector3) -> void: add_shake(0.6))
 	reset_view()
@@ -146,7 +194,10 @@ func set_view(new_yaw: float, new_pitch: float, new_distance: float, instant := 
 	# The interpolated position is still the old one right after the player was put somewhere else.
 	var feet: Vector3 = _target.visual.global_position
 	_pivot_y = feet.y
-	_collider.snap(feet + Vector3.UP * pivot_height * _target.visual.get_height(), _back(), exp(_zoom))
+	_shoulder = float(over_shoulder)
+	var centre: Vector3 = feet + Vector3.UP * pivot_height * _target.visual.get_height()
+	_find_shift(centre, 0.0)
+	_collider.snap(centre + _right() * _shift, _back(), exp(_zoom))
 	_target.view_yaw = yaw
 	_place(0.0)
 
@@ -157,10 +208,22 @@ func add_shake(amount: float) -> void:
 	_shake_time = 0.0
 
 
-## The point the camera turns about, world space.
+## Switches between the centred view and the one over the shoulder.
+func set_over_shoulder(over: bool) -> void:
+	over_shoulder = over
+	Settings.set_value(&"shoulder_view", over)
+	shoulder_view_changed.emit(over)
+
+
+## The point the camera turns about, world space: beside the character's neck when it looks over the
+## shoulder.
 func get_pivot() -> Vector3:
-	var feet: Vector3 = _target_feet()
-	return Vector3(feet.x, _pivot_y + pivot_height * _target.visual.get_height(), feet.z)
+	return _centre() + _right() * _shift
+
+
+## How far the pivot is to the right of the character's middle now, metres.
+func get_shift() -> float:
+	return _shift
 
 
 ## Metres between pivot and camera.
@@ -190,6 +253,8 @@ func _process(delta: float) -> void:
 		_follow_travel(delta)
 	_zoom = lerpf(_zoom, _zoom_target, _damp(10.0, delta))
 	_follow_height(delta)
+	_shoulder = move_toward(_shoulder, float(over_shoulder), delta / SHOULDER_TIME)
+	_find_shift(_centre(), delta)
 	_collider.update(get_pivot(), _back(), exp(_zoom), delta)
 	_place(delta)
 
@@ -212,6 +277,34 @@ func _target_feet() -> Vector3:
 func _back() -> Vector3:
 	var down: float = _clamp_pitch(pitch + _lean)
 	return Vector3(-sin(yaw) * cos(down), sin(down), -cos(yaw) * cos(down))
+
+
+## Unit vector to the right in the picture.
+func _right() -> Vector3:
+	return Vector3(-cos(yaw), 0.0, sin(yaw))
+
+
+## The character's neck, the pivot of the centred view.
+func _centre() -> Vector3:
+	var feet: Vector3 = _target_feet()
+	return Vector3(feet.x, _pivot_y + pivot_height * _target.visual.get_height(), feet.z)
+
+
+## Moves the pivot aside for the view over the shoulder, as far as there is room beside the character.
+func _find_shift(centre: Vector3, delta: float) -> void:
+	var near: float = inverse_lerp(min_distance, 3.0, exp(_zoom))
+	var wanted: float = (
+		shoulder_shift * smoothstep(0.0, 1.0, _shoulder) * lerpf(shoulder_near_share, 1.0, clampf(near, 0.0, 1.0))
+	)
+	if wanted <= 0.0:
+		_shift = 0.0
+		_room = shoulder_shift
+		return
+	# A wide ball gives early notice, so that the shift can glide; the camera's own ball must fit always.
+	var room: float = _collider.room_beside(centre, _right(), shoulder_shift, SHOULDER_BALL)
+	_room = lerpf(_room, room, _damp(12.0 if room < _room else 3.5, delta) if delta > 0.0 else 1.0)
+	_shift = minf(wanted, _room)
+	_shift = minf(_shift, _collider.room_beside(centre, _right(), shoulder_shift, CameraCollider.BALL_RADIUS))
 
 
 func _follow_height(delta: float) -> void:
@@ -252,8 +345,14 @@ func _place(delta: float) -> void:
 	var at: Vector3 = pivot + _back() * _collider.distance
 	at.y = maxf(at.y, _collider.lowest(at))
 	var near: float = 1.0 - smoothstep(HIDE_DISTANCE, lift_distance, _collider.distance)
-	at.y += _collider.headroom(at, close_lift * near)
-	var turn := Basis.from_euler(Vector3(-_clamp_pitch(pitch + _lean), yaw + PI, 0.0))
+	var lift: float = _collider.headroom(at, close_lift * near)
+	at.y += lift
+	# Looking down more only as far as it really rose.
+	var tilt: float = deg_to_rad(close_tilt) * lift / close_lift
+	var turn := Basis.from_euler(Vector3(-_clamp_pitch(pitch + _lean + tilt), yaw + PI, 0.0))
+	fill_light.global_basis = Basis.from_euler(
+		Vector3(-_clamp_pitch(pitch + _lean) - deg_to_rad(fill_height), yaw + PI, 0.0)
+	)
 	_shake = maxf(_shake - shake_decay * _shake * delta - 0.1 * delta, 0.0)
 	_shake_time += delta
 	if _shake > 0.0:
@@ -268,10 +367,30 @@ func _place(delta: float) -> void:
 		)
 	camera.global_transform = Transform3D(turn, at)
 	var sprint: float = inverse_lerp(_target.jog_speed, _target.sprint_speed, _target.get_horizontal_speed())
-	var wide: float = field_of_view + sprint_widening * clampf(sprint, 0.0, 1.0)
+	# A character whose sprint is slow does not get the rush of a fast one.
+	var wide: float = field_of_view + sprint_widening * _target.get_pace_scale() * clampf(sprint, 0.0, 1.0)
 	camera.fov = lerpf(camera.fov, wide, _damp(4.0, delta))
-	_target.visual.visible = _collider.distance > HIDE_DISTANCE
+	_show_character(at.distance_to(_head()), delta)
 	_target.view_yaw = yaw
+
+
+## Where the back of the character's head is about.
+func _head() -> Vector3:
+	return _target_feet() + Vector3.UP * 0.92 * _target.visual.get_height()
+
+
+## Fades the character out when the camera, with its back to a wall, comes close to the head, and hides
+## him only if it ends up inside. `distance` is from the camera to the head.
+func _show_character(distance: float, delta: float) -> void:
+	var goal: float = close_fade * (1.0 - smoothstep(fade_distance.x, fade_distance.y, distance))
+	var before: float = _fade
+	_fade = lerpf(_fade, goal, _damp(10.0, delta)) if delta > 0.0 else goal
+	if _fade < 0.01:
+		_fade = 0.0
+	if _fade != before or _fade > 0.0:
+		for mesh: Node in _target.visual.find_children("*", "GeometryInstance3D", true, false):
+			(mesh as GeometryInstance3D).transparency = _fade
+	_target.visual.visible = distance > HIDE_DISTANCE
 
 
 # --- Looking ---
@@ -354,6 +473,9 @@ func _on_key(key: InputEventKey) -> bool:
 		return false
 	if key.physical_keycode == KEY_ESCAPE and pointer_captured and not key.echo:
 		set_pointer_captured(false)
+		return true
+	if key.physical_keycode == KEY_V and not key.echo:
+		set_over_shoulder(not over_shoulder)
 		return true
 	# By what is printed on the key, or by position where another layout has no brackets.
 	for code: Key in [key.keycode, key.physical_keycode] as Array[Key]:

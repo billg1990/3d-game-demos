@@ -20,7 +20,7 @@ import { steadyStart } from './space';
 const AMBIENCE_INTERVAL = 0.12;
 
 export function createAudioSystem(ctx: GameContext): GameSystem {
-  const { camera, events, input, player, settings } = ctx;
+  const { camera, events, player, settings } = ctx;
   const rng = ctx.rng.fork('audio');
   const handlers = createSoundHandlers();
   const birds = new BirdClock(rng.fork('birds'));
@@ -115,10 +115,6 @@ export function createAudioSystem(ctx: GameContext): GameSystem {
       });
     },
 
-    fixedUpdate() {
-      if (input.wasPressed('toggleMute')) settings.set({ muted: !settings.get().muted });
-    },
-
     frameUpdate(dt) {
       if (!engine?.running || ctx.state !== 'playing') return;
       placeListener();
@@ -131,7 +127,7 @@ export function createAudioSystem(ctx: GameContext): GameSystem {
       if (call) engine.play({ ...call, intensity: 1, foot: 0, delay: 0 }, camera.position);
     },
 
-    debugInfo() {
+    debugInfo(): Record<string, string | number> {
       if (problem) return { status: `off (${problem})` };
       const stats = engine?.stats();
       if (!stats) return { status: 'not started' };

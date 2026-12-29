@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { InputAction } from '../core/contracts';
+import { mouseAction } from './bindings';
 import { InputCore, isLookOutlier } from './inputCore';
 
 function playing(): InputCore {
@@ -76,7 +77,9 @@ describe('InputCore actions', () => {
     input.press('toggleDebug', 'F3');
     input.setActive(true);
     input.setVirtual('cycleQuality', true);
-    expect(seen).toEqual(['toggleDebug', 'cycleQuality']);
+    input.press('toggleMute', 'KeyM');
+    expect(seen).toEqual(['toggleDebug', 'cycleQuality', 'toggleMute']);
+    expect(input.wasPressed('toggleMute')).toBe(false); // or the sound system would switch it back
     expect(input.isDown('cycleQuality')).toBe(false);
   });
 });
@@ -106,6 +109,20 @@ describe('InputCore look', () => {
     input.addMouseMove(Number.NaN, 0);
     input.addMouseMove(3, 3);
     expect(look(input)).toEqual({ dx: 3, dy: 3 });
+  });
+});
+
+describe('mouseAction', () => {
+  it('aims with Ctrl+click on a Mac and fires with it elsewhere', () => {
+    expect(mouseAction(0, false, true)).toBe('fire');
+    expect(mouseAction(0, true, true)).toBe('ads');
+    expect(mouseAction(0, true, false)).toBe('fire');
+    expect(mouseAction(2, false, true)).toBe('ads');
+    expect(mouseAction(2, true, true)).toBe('ads');
+  });
+
+  it('needs no middle button', () => {
+    expect(mouseAction(1, false, false)).toBeUndefined();
   });
 });
 

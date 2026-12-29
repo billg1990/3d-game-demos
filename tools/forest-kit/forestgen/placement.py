@@ -145,8 +145,17 @@ class Placer:
         """For each designed target: pick the trail point with a natural distance and a terrain-clear line, and reserve the line."""
         ring = [np.array(D.SPAWN) + r * np.array([np.sin(a), np.cos(a)]) for r in (0, 3, 6, 8) for a in np.arange(12) * np.pi / 6]
         stands = np.concatenate([np.array(ring)] + [t.xy[t.on][::8] for t in self.T.trails])
-        self.target_list, self.fire_lines = [], []
+        self.target_list, self.fire_lines, self.spawn_lines, self.sun_gaps = [], [], [], []
         for (tx, tz, w) in D.TARGETS:
+            if w == "spawn":
+                px, pz = D.SPAWN
+                if not self.terrain_clear((px, pz), (tx, tz), eye=1.7, aim=1.0):
+                    raise RuntimeError(f"range target {tx, tz}: the ground hides it from the spawn point")
+                self.target_list.append((tx, tz, float(np.arctan2(px - tx, pz - tz)), True))
+                self.fire_lines.append((float(px), float(pz), tx, tz, 2.3))
+                self.spawn_lines.append(self.fire_lines[-1])
+                self.sun_gaps.append((tx, tz, tx + D.SUN_XZ[0] * D.SUN_GAP[0], tz + D.SUN_XZ[1] * D.SUN_GAP[0], D.SUN_GAP[1]))
+                continue
             d = np.hypot(stands[:, 0] - tx, stands[:, 1] - tz)
             for k in np.argsort(np.abs(d - w)):
                 if d[k] > 12 and self.terrain_clear(stands[k], (tx, tz)):
@@ -154,18 +163,22 @@ class Placer:
             else:
                 raise RuntimeError(f"target {tx, tz}: no clear firing point")
             px, pz = stands[k]
-            self.target_list.append((tx, tz, float(np.arctan2(px - tx, pz - tz))))
+            self.target_list.append((tx, tz, float(np.arctan2(px - tx, pz - tz)), False))
             self.fire_lines.append((float(px), float(pz), tx, tz, 1.5))
-        self.lanes = self.fire_lines + [tuple(s) for s in D.SIGHT_LINES] + self.view_lanes
+        self.lanes = self.fire_lines + [tuple(s) for s in D.SIGHT_LINES] + self.view_lanes + self.sun_gaps
 
     def fire_clear(self, x, z, r):
-        return all(segment_distance(x, z, a, b, c, d) > 0.7 + r for (a, b, c, d, w) in self.fire_lines)
+        return all(segment_distance(x, z, a, b, c, d) > w - 0.8 + r for (a, b, c, d, w) in self.fire_lines)
+
+    def range_clear(self, x, z, r):
+        """Away from the lines spawn point -> range target (things without colliders must respect these too)."""
+        return all(segment_distance(x, z, a, b, c, d) > r for (a, b, c, d, w) in self.spawn_lines)
 
     def view_clear(self, x, z, r):
         return all(segment_distance(x, z, a, b, c, d) > 0.8 + r for (a, b, c, d, w) in self.view_lanes)
 
     def target_clear(self, x, z, r):
-        return all(np.hypot(x - tx, z - tz) > r for (tx, tz, _) in self.target_list)
+        return all(np.hypot(x - tx, z - tz) > r for (tx, tz, *_) in self.target_list)
 
     # -- rocks -------------------------------------------------------------------------------------------------------------
     def big_rock(self, rng, model, x, z, lo=0.0, hi=1.0, gap=0.4, force=False):
@@ -263,7 +276,7 @@ class Placer:
             on_out = float(self.at(T.outcrop_k, x, z)) > 0.05
             if not (on_out or 1.2 < td < 3.2) or td < 1.1 or self.at(T.edge_d, x, z) < 1 or not self.solid.free(x, z, 0.3):
                 continue
-            if np.hypot(x - D.SPAWN[0], z - D.SPAWN[1]) < 9 or not self.target_clear(x, z, 0.8):
+            if np.hypot(x - D.SPAWN[0], z - D.SPAWN[1]) < 9 or not self.target_clear(x, z, 1.8) or not self.range_clear(x, z, 0.9):
                 continue
             s = self.scale(rng, "rock_d")
             self.add("rock_d", x, z, rng.random() * 6.283, s)
@@ -279,7 +292,7 @@ class Placer:
         ok = (self.at(T.slope, x, z) <= 29.4) & (T.ground(x, z) >= D.WATER + 0.36) & (self.at(T.edge_d, x, z) >= 1.3)
         ok &= (self.at(T.trail_d, x, z) >= 2.35) & (np.hypot(x - D.SPAWN[0], z - D.SPAWN[1]) >= D.SPAWN_RADIUS - 0.5)
         ok &= np.hypot(x - self.bridge_xz[0], z - self.bridge_xz[1]) >= 9.5
-        for (tx, tz, _) in self.target_list:
+        for (tx, tz, *_) in self.target_list:
             ok &= np.hypot(x - tx, z - tz) >= 2.0
         for p in self.stands:
             ok &= np.hypot(x - p[0], z - p[1]) >= 3.2
@@ -307,6 +320,8 @@ class Placer:
                 m = "tree_birch_a"
             else:
                 m = "tree_oak_a" if roll[k, 4] < 0.55 else "tree_oak_b"
+            if "pine" in m and not self.range_clear(x, z, 3.7):               # boughs hang to 1.2 m: keep them off the range lanes
+                continue
             crown = self.cat[m]["nominal"]["crown_radius_m"]
             near = 1.18 + 0.20 * crown                                     # half the wanted spacing in dense forest
             gap = near * (1.0 + 1.5 * (1 - q) ** 1.3)
@@ -397,7 +412,7 @@ class Placer:
         n = 0
         for (x, z) in p[ok]:
             m = "bush_a" if perlin(x, z, 19, s + 222) + 0.35 * (rng.random() - 0.5) > -0.05 else "bush_b"
-            if self.solid.free(x, z, 0.62) and self.fire_clear(x, z, 0.9) and self.target_clear(x, z, 2.0) and self.stand_clear(x, z, 2.5) and self.view_clear(x, z, 0.9):
+            if self.solid.free(x, z, 0.62) and self.fire_clear(x, z, 0.9) and self.target_clear(x, z, 2.6) and self.stand_clear(x, z, 2.5) and self.view_clear(x, z, 0.9):
                 self.add(m, x, z, rng.random() * 6.283, self.scale(rng, m))
                 self.solid.add(x, z, 0.55)
                 n += 1
@@ -411,13 +426,13 @@ class Placer:
         ok = common(p, 1.3, 1.0) & (rng.random(len(p)) < w * near)
         n = 0
         for (x, z) in p[ok]:
-            if self.solid.free(x, z, 0.33) and self.target_clear(x, z, 1.0):
+            if self.solid.free(x, z, 0.33) and self.target_clear(x, z, 1.3) and self.range_clear(x, z, 0.9):
                 self.add("fern_a", x, z, rng.random() * 6.283, self.scale(rng, "fern_a"))
                 self.solid.add(x, z, 0.28)
                 n += 1
                 if n >= 590:
                     break
-        # reeds: clumps in still, shallow water
+        # reeds: clumps in still, shallow water; the outer ones stand on the wet margin, otherwise a steep bank gives a single row
         rv = T.river
         n = 0
         clumps = []
@@ -427,19 +442,20 @@ class Placer:
             if side * rv.bend[i] < -0.25 or max(abs(rv.xy[i, 0]), abs(rv.xy[i, 1])) > 88:
                 continue
             c = rv.xy[i] + np.array([-rv.t[i, 1], rv.t[i, 0]]) * side * (rv.hw[i] - 0.45)
-            if np.hypot(*(c - rv.bridge)) < 6 or self.at(T.trail_d, *c) < 4.5 or any(np.hypot(*(c - q)) < 7 for q in clumps):
+            if np.hypot(*(c - rv.bridge)) < 6 or self.at(T.trail_d, *c) < 4.5 or any(np.hypot(*(c - q)) < 4.5 for q in clumps):
                 continue
             clumps.append(c)
             along = rv.t[i]
-            for _ in range(70):
-                q = c + along * rng.normal() * 1.5 + np.array([-along[1], along[0]]) * rng.normal() * 0.35
+            size = 0.7 + 0.9 * rng.random()
+            for _ in range(int(34 * size)):
+                q = c + along * rng.normal() * size + np.array([-along[1], along[0]]) * side * (rng.normal() * 0.42 + 0.12)
                 g = T.ground(*q)
-                if not (D.WATER - 0.19 < g < D.WATER - 0.01) or not self.solid.free(q[0], q[1], 0.05) or n >= 290:
+                if not (D.WATER - 0.20 < g < D.WATER + 0.12) or not self.solid.free(q[0], q[1], 0.02) or n >= 290 or not self.range_clear(q[0], q[1], 1.8):
                     continue
                 self.add("reed_a", q[0], q[1], rng.random() * 6.283, self.scale(rng, "reed_a"))
                 self.solid.add(q[0], q[1], 0.16)
                 n += 1
-            if len(clumps) >= 20:
+            if len(clumps) >= 26:
                 break
         # grass tufts and flowers: same grass weight as the splat map, times "how close does the player get"
         p = X(120000, 170)
@@ -467,6 +483,8 @@ class Placer:
             if not tufts.free(x, z, 0.17, reach=1) or not self.solid.free(x, z, 0.0, reach=1):
                 continue
             m = "grass_tuft_b" if t + 0.25 * (rng.random() - 0.5) > 0.26 and np.hypot(x - D.SPAWN[0], z - D.SPAWN[1]) > 5 else "grass_tuft_a"
+            if m == "grass_tuft_b" and not (self.range_clear(x, z, 1.4) and self.target_clear(x, z, 1.2)):
+                m = "grass_tuft_a"                                             # no tall grass in front of a range target
             self.add(m, x, z, rng.random() * 6.283, self.scale(rng, m))
             tufts.add(x, z, 0.17)
             n += 1

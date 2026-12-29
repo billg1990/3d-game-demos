@@ -119,6 +119,7 @@ export async function createVegetation(
   assets: AssetStore,
   alphaToCoverage: boolean,
   warn: (text: string) => void,
+  mark: (name: string) => void,
 ): Promise<Vegetation> {
   const wind: WindUniforms = createWindUniforms(level.wind satisfies WindDef);
   const group = new Group();
@@ -151,6 +152,7 @@ export async function createVegetation(
       }
     }),
   );
+  mark('plant files');
 
   function partsOf(def: ModelDef, lod: number): ModelPart[] {
     const root = def.url === null ? undefined : files.get(def.url);
@@ -246,6 +248,8 @@ export async function createVegetation(
       mesh.visible = count > 0;
     }
   }
+
+  mark('plant batches');
 
   let profile: QualityProfile | null = null;
   let shadowVersion = -1;

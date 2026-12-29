@@ -92,6 +92,31 @@ const RELOAD: Readonly<Record<ReloadStage, SoundName>> = {
   ready: 'reload.ready',
 };
 
+/** Moments of the clips that have no event of their own. A clip or a name that is not here is silent. */
+const RELOAD_CUES: Readonly<Record<string, SoundName>> = {
+  mag_touch: 'reload.mag_touch',
+  handle_pull: 'reload.handle_pull',
+  handle_back: 'reload.handle_back',
+  bolt_home: 'reload.bolt_home',
+};
+const CUES: Readonly<Record<string, Readonly<Record<string, SoundName>>>> = {
+  reload: RELOAD_CUES,
+  draw: { shoulder: 'draw.shoulder' },
+  inspect: { ...RELOAD_CUES, charge: 'reload.bolt_home', selector: 'selector', selector_back: 'selector' },
+};
+/** Looking at the rifle is unhurried: everything is done gently. */
+const INSPECT_FORCE = 0.5;
+
+/** With finer cues around it, a stage sounds only of its own moment; without them, of all of it. */
+function reloadSound(stage: ReloadStage, cues: readonly string[]): SoundName | undefined {
+  if (stage === 'charge' && cues.includes('bolt_home')) return 'reload.release';
+  if (stage === 'mag_in' && cues.includes('mag_touch')) return 'reload.seat';
+  return RELOAD[stage];
+}
+
+/** Ground that answers a landing with a sound of its own; soil is in the landing sound already. */
+const HARD_GROUND: ReadonlySet<string> = new Set<SurfaceKind>(['wood', 'rock', 'metal']);
+
 /** Footsteps: 0.45 when creeping, 0.7 at walking speed, 1 at a sprint. */
 export function stepIntensity(speed: number): number {
   if (speed <= WALK_SPEED) return 0.45 + 0.25 * clamp01(speed / WALK_SPEED);
@@ -104,7 +129,9 @@ export type SoundEventName =
   | 'weapon:reload'
   | 'weapon:draw'
   | 'weapon:firemode'
+  | 'weapon:cue'
   | 'weapon:casing'
+  | 'weapon:magazine'
   | 'target:hit'
   | 'player:footstep'
   | 'player:jump'
@@ -131,12 +158,24 @@ export function createSoundHandlers(): SoundHandlers {
       return sounds;
     },
     'weapon:dryfire': () => [request('dryfire')],
-    'weapon:reload': ({ stage }) => {
-      const sound = RELOAD[stage];
+    'weapon:reload': ({ stage, cues = [] }) => {
+      const sound = reloadSound(stage, cues);
       return sound ? [request(sound)] : [];
     },
     'weapon:draw': () => [request('draw')],
     'weapon:firemode': () => [request('firemode')],
+    'weapon:cue': ({ clip, name, cues = [] }) => {
+      const sound = CUES[clip]?.[name];
+      // In 'inspect' the older 'charge' means "bolt closed", the same as the newer 'bolt_home'.
+      if (!sound || (clip === 'inspect' && name === 'charge' && cues.includes('bolt_home'))) return [];
+      return [request(sound, { intensity: clip === 'inspect' ? INSPECT_FORCE : 1 })];
+    },
+    'weapon:magazine': ({ point, surface }) => [
+      request(surface === 'water' ? 'magazine.water' : 'magazine.drop', {
+        at: place(point),
+        intensity: HARD_GROUND.has(surface) ? 1 : 0.5,
+      }),
+    ],
     'weapon:casing': ({ point, surface }) => [request(casingSound(surface), { at: place(point) })],
     'target:hit': ({ id, kind, point, energy }, { time }) => {
       const at = place(point);
@@ -155,10 +194,13 @@ export function createSoundHandlers(): SoundHandlers {
       request(stepSound(surface, wading), { foot, intensity: stepIntensity(playerSpeed) }),
     ],
     'player:jump': () => [request('jump')],
-    'player:land': ({ speed }, { waterDepth }) => {
+    'player:land': ({ speed, surface }, { waterDepth }) => {
       const intensity = clamp01(speed / HARD_LANDING);
       const sounds = [request('land', { intensity })];
       if (waterDepth > 0.05) sounds.push(request('splash', { intensity }));
+      else if (surface && HARD_GROUND.has(surface)) {
+        sounds.push(request(stepSound(surface, false), { intensity: 0.5 + 0.5 * intensity }));
+      }
       return sounds;
     },
     state: ({ from, to }) => (from === 'ready' && to === 'playing' ? [request('ui.start')] : []),

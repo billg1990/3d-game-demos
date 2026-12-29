@@ -40,7 +40,7 @@ import { patchMaterial, replaceOnce, setAnisotropy, type Uniforms } from './glsl
 import { ENVIRONMENT_FILL, environmentFill } from './lighting';
 import { createGroundTextures } from './pixels';
 
-/** After the plants: what they cover, about half of the ground, is then never shaded. */
+/** After the plants: the depth test then skips the ground they cover. (three.js would sort by material.) */
 const GROUND_ORDER = 500;
 
 export interface Terrain {
@@ -244,6 +244,7 @@ export async function createTerrain(
   level: LevelData,
   assets: AssetStore,
   warn: (text: string) => void,
+  mark: (name: string) => void,
 ): Promise<Terrain> {
   const owned: Texture[] = [];
   const layers: readonly GroundLayer[] = [...level.terrain.channelLayers, level.terrain.baseLayer];
@@ -262,6 +263,7 @@ export async function createTerrain(
     }),
   );
   const tint = await tintLoad;
+  mark('ground files');
   const splat = splatTexture(level.terrain.splat);
   owned.push(splat);
 
@@ -332,6 +334,7 @@ export async function createTerrain(
       group.add(mesh);
     }
   }
+  mark('ground mesh');
   return {
     group,
     chunks: meshes.length,

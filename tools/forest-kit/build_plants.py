@@ -4,7 +4,7 @@
 
 Everything is drawn and modelled by plantgen/ from fixed seeds; two runs give identical bytes.
 Previews (Cycles, 2 threads) go to tools/forest-kit/previews/plant_*. Names: the seven model ids,
-grass_compare, meadow_eye, meadow_third, forest_floor, reeds_water, sheet, atlas.
+grass_compare, meadow_eye, meadow_third, meadow_flat, forest_floor, reeds_water, sheet, atlas.
 """
 
 import os
@@ -27,7 +27,9 @@ STYLES = ("quads", "cards", "blades", "hybrid")
 
 
 def write(path, plants, png):
-    write_glb(path, [(name, {"plant_atlas": arrays}) for name, arrays in plants.items()], MATERIAL, {"plant_atlas": ("image/png", png)})
+    part = path.with_suffix(".part")                               # then moved into place: an engine never sees half a file
+    write_glb(part, [(name, {"plant_atlas": arrays}) for name, arrays in plants.items()], MATERIAL, {"plant_atlas": ("image/png", png)})
+    os.replace(part, path)
 
 
 def main():
@@ -37,7 +39,7 @@ def main():
     ap.add_argument("--previews", nargs="*", metavar="NAME")
     ap.add_argument("--preview-dir", type=Path, default=HERE / "previews")
     ap.add_argument("--scale", type=float, default=1.0, help="preview size factor")
-    ap.add_argument("--samples", type=int, default=64)
+    ap.add_argument("--samples", type=int, default=12, help="plants are emission-shaded, 12 with the denoiser are enough")
     args = ap.parse_args()
 
     sheet = atlas.draw()

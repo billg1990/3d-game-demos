@@ -9,6 +9,7 @@ const ROWS: Dictionary[String, String] = {
 	"Click or F": "Swing the sword",
 	"Mouse, arrows": "Look around",
 	"Scroll, pinch": "Zoom",
+	"V": "View: centred / over the shoulder",
 	"[  ]": "Look sensitivity",
 	"Esc": "Free the pointer",
 	"C / T": "Next character / attack style",

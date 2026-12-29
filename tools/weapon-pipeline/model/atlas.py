@@ -1,10 +1,11 @@
-"""One texture atlas for the whole rifle: join, cull, unwrap, pack, bake geometry masks with Cycles.
+"""One texture atlas for the whole rifle: join, cull, unwrap (layout.py), bake geometry masks with Cycles.
 
-Only facts about the geometry are baked (normal, occlusion, cavities, convex edges, position,
-surface id); `paint.py` turns them into textures.  All bakes happen on one mesh whose moving parts
+Only facts about the geometry are baked (normal, occlusion, cavities, distance to convex edges,
+position, surface id); `paint.py` turns them into textures.  All bakes happen on one mesh whose moving parts
 are pulled apart, so the seated magazine does not get a black top and the well keeps its shadow.
 """
 import hashlib
+import json
 import math
 import time
 from pathlib import Path
@@ -12,17 +13,21 @@ from pathlib import Path
 import bpy                                           # first: it provides bmesh and mathutils
 import bmesh
 import numpy as np
+from scipy.spatial import cKDTree
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 import rifle_spec as S
+from . import layout
 
 NODES = S.ANIMATED_NODES                             # index = value of the face attribute
-NODE_ATTRIBUTE, SURFACE_ATTRIBUTE, DETAIL_ATTRIBUTE, PART_ATTRIBUTE = "node_index", "surface_index", "detail", "part_index"
-FACE_ATTRIBUTES = (NODE_ATTRIBUTE, SURFACE_ATTRIBUTE, DETAIL_ATTRIBUTE, PART_ATTRIBUTE)
+NODE_ATTRIBUTE, SURFACE_ATTRIBUTE, PART_ATTRIBUTE = "node_index", "surface_index", "part_index"
+BOOST_ATTRIBUTE, OPEN_ATTRIBUTE = "boost", "openness"
+FACE_ATTRIBUTES = (NODE_ATTRIBUTE, SURFACE_ATTRIBUTE, PART_ATTRIBUTE, BOOST_ATTRIBUTE, OPEN_ATTRIBUTE)
 NORMAL_ATTRIBUTE = "true_normal"                     # corner normals as plain vectors, see keep_normals()
 APART = 1.5                                          # metres between the nodes while baking
-BAKE_VERSION = 2                                     # raise when the bake recipe changes, to drop caches
+EDGE_REACH = 0.0040                                  # metres
+BAKE_VERSION = 4                                     # raise when the bake recipe changes, to drop caches
 
 
 def select_only(obj, *others):
@@ -35,12 +40,13 @@ def select_only(obj, *others):
 
 
 def join(parts, surface_index):
-    """All parts as one mesh; face attributes remember node, surface, texel density and part."""
+    """All parts as one mesh; face attributes remember node, surface, part and how sharp it should be."""
     for index, part in enumerate(parts):
         mesh = part.obj.data
         count = len(mesh.polygons)
         for name, kind, value in ((NODE_ATTRIBUTE, "INT", NODES.index(part.node)), (SURFACE_ATTRIBUTE, "INT", surface_index[part.surface]),
-                                  (DETAIL_ATTRIBUTE, "FLOAT", part.detail), (PART_ATTRIBUTE, "INT", index)):
+                                  (PART_ATTRIBUTE, "INT", index), (BOOST_ATTRIBUTE, "FLOAT", part.boost),
+                                  (OPEN_ATTRIBUTE, "FLOAT", 1.0)):
             mesh.attributes.new(name, kind, "FACE").data.foreach_set("value", [value] * count)
     select_only(*[part.obj for part in parts])
     bpy.ops.object.join()
@@ -77,14 +83,14 @@ def _directions(count):
     return out
 
 
-def cull_and_measure(whole):
+def cull(whole):
     """Delete faces that are buried inside other solids of the same node and triangulate the rest
-    (bake, export and engine then agree on the triangles). Stores in the "detail" attribute how much texture each remaining
-    face deserves; returns the number of triangles saved."""
+    (bake, export and engine then agree on the triangles). Stores how open the surroundings of each
+    remaining face are; returns the number of triangles saved."""
     keep_normals(whole.data)
     bm = bmesh.new()
     bm.from_mesh(whole.data)
-    node, detail = bm.faces.layers.int[NODE_ATTRIBUTE], bm.faces.layers.float[DETAIL_ATTRIBUTE]
+    node, open_to_air = bm.faces.layers.int[NODE_ATTRIBUTE], bm.faces.layers.float[OPEN_ATTRIBUTE]
     bm.faces.ensure_lookup_table()
     trees = []
     for index in range(len(NODES)):
@@ -107,8 +113,7 @@ def cull_and_measure(whole):
             buried.append(face)
             saved += len(face.verts) - 2
             continue
-        facing_away = face[node] == 0 and (normal.x > 0.6 or normal.z < -0.6)         # right side and underside of the body
-        face[detail] *= (0.35 + 0.65 * min(openness / 0.25, 1.0)) * (0.65 if facing_away else 1.0)
+        face[open_to_air] = openness
     bmesh.ops.delete(bm, geom=buried, context="FACES")
     bmesh.ops.triangulate(bm, faces=bm.faces[:], quad_method="BEAUTY", ngon_method="BEAUTY")
     bm.to_mesh(whole.data)
@@ -120,77 +125,37 @@ def cull_and_measure(whole):
 # -------------------------------------------------------------------- UV layout
 
 
-def unwrap(whole, texture_size):
-    """Smart projection, islands scaled by importance, packed with a pixel margin."""
+def unwrap(whole, work_dir):
+    """Lay out all triangles in one atlas (see layout.py); returns statistics at 2048 texels. Packing
+    takes minutes, so the result is cached in `work_dir` by the geometry."""
     mesh = whole.data
-    select_only(whole)
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.0, area_weight=0.0, correct_aspect=False, scale_to_bounds=False)
-    bpy.ops.object.mode_set(mode="OBJECT")
-    _scale_islands(mesh)
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.select_all(action="SELECT")
-    bpy.ops.uv.pack_islands(udim_source="CLOSEST_UDIM", rotate=True, rotate_method="CARDINAL", scale=True, margin_method="FRACTION",
-                            margin=4.0 / 2048, shape_method="CONCAVE")
-    bpy.ops.object.mode_set(mode="OBJECT")
-    return layout_stats(mesh, texture_size)
+    count = len(mesh.polygons)
+    co = _read(mesh.vertices, "co", 3, np.float32).astype(np.float64)
+    tris = _read(mesh.loops, "vertex_index", 1, np.int32).reshape(count, 3)            # triangulated: three corners per face, in order
+    corners = co[tris]
+    normals = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+    normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-20)
+    node, openness, boost = (_read(mesh.attributes[name].data, "value", 1, kind)[:, 0]
+                             for name, kind in ((NODE_ATTRIBUTE, np.int32), (OPEN_ATTRIBUTE, np.float32), (BOOST_ATTRIBUTE, np.float32)))
+    digest = hashlib.sha256(Path(layout.__file__).read_bytes())
+    for values in (co, tris, node, openness, boost):
+        digest.update(values.tobytes())
+    cache = Path(work_dir) / "bake" / f"layout_{digest.hexdigest()[:16]}.npz"
+    if cache.exists():
+        with np.load(cache) as stored:
+            uv, stats = stored["uv"], json.loads(str(stored["stats"]))
+    else:
+        uv, stats = layout.unwrap(co, tris, normals, node, openness, boost)
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        np.savez(cache, uv=uv, stats=json.dumps(stats))
+    mesh.uv_layers.new(name="UVMap").data.foreach_set("uv", uv.astype(np.float32).ravel())
+    return stats
 
 
-def _scale_islands(mesh):
-    """Multiply every UV island by the area-weighted mean of its faces' "detail"."""
-    bm = bmesh.new()
-    bm.from_mesh(mesh)
-    uv, detail = bm.loops.layers.uv.active, bm.faces.layers.float[DETAIL_ATTRIBUTE]
-    bm.faces.ensure_lookup_table()
-    seen = [False] * len(bm.faces)
-    for seed in bm.faces:
-        if seen[seed.index]:
-            continue
-        seen[seed.index], stack, island = True, [seed], []
-        while stack:
-            face = stack.pop()
-            island.append(face)
-            for loop in face.loops:
-                for other in loop.edge.link_loops:
-                    if other.face is face or seen[other.face.index]:
-                        continue
-                    ends = (loop[uv].uv, loop.link_loop_next[uv].uv), (other.link_loop_next[uv].uv, other[uv].uv)
-                    if (ends[0][0] - ends[1][0]).length < 1e-6 and (ends[0][1] - ends[1][1]).length < 1e-6:
-                        seen[other.face.index] = True
-                        stack.append(other.face)
-        area = sum(f.calc_area() for f in island) or 1e-12
-        scale = sum(f[detail] * f.calc_area() for f in island) / area
-        for face in island:
-            for loop in face.loops:
-                loop[uv].uv *= scale
-    bm.to_mesh(mesh)
-    bm.free()
-
-
-def layout_stats(mesh, texture_size):
-    """Atlas fill and texel density in pixels per millimetre (area-weighted median and per surface)."""
-    mesh.calc_loop_triangles()
-    count = len(mesh.loop_triangles)
-    loops = np.empty(count * 3, np.int64)
-    mesh.loop_triangles.foreach_get("loops", loops)
-    verts = np.empty(count * 3, np.int64)
-    mesh.loop_triangles.foreach_get("vertices", verts)
-    uv = np.empty(len(mesh.loops) * 2, np.float32)
-    mesh.uv_layers.active.data.foreach_get("uv", uv)
-    co = np.empty(len(mesh.vertices) * 3, np.float32)
-    mesh.vertices.foreach_get("co", co)
-    t = uv.reshape(-1, 2)[loops].reshape(-1, 3, 2).astype(float)
-    p = co.reshape(-1, 3)[verts].reshape(-1, 3, 3).astype(float)
-    e, f = t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]
-    area_uv = np.abs(e[:, 0] * f[:, 1] - e[:, 1] * f[:, 0]) / 2
-    area = np.linalg.norm(np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]), axis=1) / 2
-    density = np.sqrt(area_uv / np.maximum(area, 1e-14)) * texture_size / 1000
-    order = np.argsort(density)
-    share = np.cumsum(area[order]) / area.sum()
-    pick = lambda q: round(float(density[order][np.searchsorted(share, q)]), 2)
-    return {"fill": round(float(area_uv.sum()), 3), "px_per_mm_p10": pick(0.1), "px_per_mm_median": pick(0.5), "px_per_mm_p90": pick(0.9)}
+def _read(data, key, width, kind):
+    values = np.empty(len(data) * width, kind)
+    data.foreach_get(key, values)
+    return values.reshape(-1, width)
 
 
 # ----------------------------------------------------------------------- baking
@@ -217,7 +182,8 @@ def bake(whole, work_dir, texture_size, quality):
     """Return {name: float32 array (H, W, 3), row 0 = top}; cached in `work_dir` by mesh hash.
 
     normal     tangent-space normal with rounded edges (Bevel node), 0..1
-    masks      R occlusion within 5 cm, G occlusion within 4 mm (cavities), B convexity (edges)
+    masks      R occlusion within 5 cm, G occlusion within 4 mm (cavities)
+    edge       distance to the nearest convex edge of the same part, metres, at most EDGE_REACH (H, W, 1)
     position   object space, metres, at rest pose            facing   object-space geometric normal
     ids        R surface index, G node index, B part index   (-1 where the atlas is empty)
     """
@@ -250,8 +216,37 @@ def bake(whole, work_dir, texture_size, quality):
     maps["ids"] = np.rint(maps["ids"]) - 1
     shift = np.array([tuple(node_offset(i)) for i in range(len(NODES))], np.float32)
     maps["position"] = maps["position"] - shift[np.maximum(maps["ids"][..., 1], 0).astype(int)]
+    maps["edge"] = _edge_distance(whole.data, maps["position"], maps["ids"][..., 2])
     np.savez(cache, **maps)
     return maps
+
+
+def _edge_distance(mesh, position, part):
+    """Distance from every texel to the nearest convex edge of its part, computed from the mesh.
+
+    A baked "inside" occlusion was tried first: it takes thin walls and overlapping solids for edges
+    and paints wear on the floors of pockets."""
+    co = _read(mesh.vertices, "co", 3, np.float32).astype(np.float64)
+    tris = _read(mesh.loops, "vertex_index", 1, np.int32).reshape(-1, 3)
+    owner = _read(mesh.attributes[PART_ATTRIBUTE].data, "value", 1, np.int32)[:, 0]
+    corners = co[tris]
+    normals = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+    normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-20)
+    a, b, v, w = layout.neighbours(tris).T
+    bend = (normals[a] * normals[b]).sum(axis=1)
+    convex = ((corners[b].mean(axis=1) - corners[a].mean(axis=1)) * normals[a]).sum(axis=1) < -1e-7
+    sharp = np.flatnonzero(convex & (bend < math.cos(math.radians(28))))
+    points = []
+    for start, end, index in zip(co[v[sharp]], co[w[sharp]], owner[a[sharp]]):
+        steps = max(1, math.ceil(np.linalg.norm(end - start) / 0.0003))
+        t = (np.arange(steps + 1) / steps)[:, None]
+        points.append(np.column_stack([start + (end - start) * t, np.full(steps + 1, float(index))]))      # the part number keeps parts apart
+    valid = part >= 0
+    query = np.column_stack([position[valid], part[valid]])
+    distance, _ = cKDTree(np.concatenate(points)).query(query, distance_upper_bound=EDGE_REACH, workers=2)
+    out = np.full((*part.shape, 1), EDGE_REACH, np.float32)
+    out[valid, 0] = np.minimum(distance, EDGE_REACH)
+    return out
 
 
 def _spread_copy(whole):
@@ -315,7 +310,7 @@ def _mask_source(name, nodes, links):
         links.new(nodes.new("ShaderNodeNewGeometry").outputs["Position" if name == "position" else "True Normal"], shift.inputs[0])
         return shift.outputs[0]
     combine = nodes.new("ShaderNodeCombineColor")
-    for i, channel in enumerate(("Red", "Green", "Blue")):
+    for i, channel in enumerate(("Red", "Green", "Blue") if name == "ids" else ("Red", "Green")):
         if name == "ids":                            # +1, so that 0 means "no surface here"
             source = nodes.new("ShaderNodeAttribute")
             source.attribute_name = (SURFACE_ATTRIBUTE, NODE_ATTRIBUTE, PART_ATTRIBUTE)[i]
@@ -325,7 +320,7 @@ def _mask_source(name, nodes, links):
             links.new(add.outputs[0], combine.inputs[channel])
         else:
             source = nodes.new("ShaderNodeAmbientOcclusion")
-            source.samples, source.inside = 1, i == 2
-            source.inputs["Distance"].default_value = (0.05, 0.004, 0.0014)[i]       # the last one is shorter than any wall is thick
+            source.samples = 1
+            source.inputs["Distance"].default_value = (0.05, 0.004)[i]
             links.new(source.outputs["AO"], combine.inputs[channel])
     return combine.outputs["Color"]

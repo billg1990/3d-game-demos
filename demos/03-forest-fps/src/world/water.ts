@@ -163,9 +163,9 @@ const FRAGMENT_COLOR = /* glsl */ `
 	float facing = max( dot( waterNormal, toEye ), 0.0 );
 	// A flat look crosses more water than a steep one.
 	float path = max( waterDepth, 0.0 ) * mix( 1.0, 1.0 / max( toEye.y, 0.35 ), 0.35 );
-	float deep = 1.0 - exp( - 1.15 * path / uDepthFade );
+	float deep = 1.0 - exp( - 1.3 * path / uDepthFade );
 	// The shallows stay clear enough to show the bed.
-	float cover = mix( uOpacity.x * 0.45, uOpacity.y, deep ) * smoothstep( 0.0, 0.12, waterDepth );
+	float cover = mix( uOpacity.x * 0.2, uOpacity.y, deep ) * smoothstep( 0.0, 0.12, waterDepth );
 	vec3 tint = mix( uShallow, uDeep, deep );
 
 	// Metres to the bank: the depth divided by the slope of the bed.
@@ -181,8 +181,8 @@ const FRAGMENT_COLOR = /* glsl */ `
 	#ifdef WATER_FULL
 		lace = lace * 0.55 + worldNoise( p * 14.0 + slope * 2.0 ) * 0.45;
 	#endif
-	float shore = 1.0 - smoothstep( 0.25, 1.0, toShore / uFoamWidth + lace * 0.9 - 0.45 );
-	float foam = shore * smoothstep( 0.2, 0.55, lace + shore * 0.25 ) * 0.7;
+	float shore = 1.0 - smoothstep( 0.1, 0.8, toShore / uFoamWidth + lace * 1.2 - 0.5 );
+	float foam = shore * smoothstep( 0.3, 0.6, lace + shore * 0.15 ) * 0.6;
 
 	// White here: the lights then give the brightness of the place, and FRAGMENT_OUTPUT the colour.
 	diffuseColor.rgb = vec3( 1.0 );
@@ -191,7 +191,7 @@ const FRAGMENT_COLOR = /* glsl */ `
 const FRAGMENT_OUTPUT = /* glsl */ `
 	vec3 light = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
 	// Light spreads inside water, so its body is darkened by a shadow only half as much as the ground.
-	vec3 body = tint * mix( vec3( 0.62 ), light, 0.4 );
+	vec3 body = tint * mix( vec3( 0.5 ), light, 0.45 );
 	body = mix( body, uFoam * min( light, 1.0 ) * 0.85, foam );
 	cover = max( cover, foam * smoothstep( - 0.03, 0.02, waterDepth ) );
 	float fresnel = 0.03 + 0.97 * pow( 1.0 - facing, 5.0 );

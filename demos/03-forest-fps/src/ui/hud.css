@@ -1,0 +1,304 @@
+/* What lies over the picture while playing. Shapes are warm white with a soft dark outline, so they
+   read over bright sky and over dark forest; amber is the one accent colour. */
+#overlay {
+  --ink: #fbf6ea;
+  --dim: rgb(251 246 234 / 78%);
+  --accent: #ffb648;
+  --outline: 0 0 1px rgb(0 0 0 / 90%), 0 0 3px rgb(0 0 0 / 80%), 0 1px 5px rgb(0 0 0 / 60%);
+  --edge: clamp(12px, 2.6vmin, 40px);
+  color: var(--ink);
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  /* 11 px in a 640x360 window, 15 at 1280x720, 19 on a full 16 inch laptop screen. */
+  --unit: clamp(11px, 6px + 0.9vh + 0.2vw, 26px);
+  font-size: var(--unit);
+  line-height: 1.4;
+}
+
+#overlay [hidden] {
+  display: none;
+}
+
+.hud {
+  position: absolute;
+  inset: 0;
+  text-shadow: var(--outline);
+}
+
+/* ---- Crosshair ---- */
+
+.crosshair,
+.hit-marker {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+}
+
+.crosshair i,
+.hit-marker i {
+  position: absolute;
+  width: 2px;
+  background: var(--ink);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 65%),
+    0 0 4px 1px rgb(0 0 0 / 35%);
+}
+
+.crosshair .dot {
+  height: 2px;
+  margin: -1px;
+}
+
+.crosshair .tick {
+  top: 0;
+  left: -1px;
+  height: max(7px, 0.65em);
+  transform-origin: 50% 0;
+}
+
+.crosshair .up {
+  transform: rotate(180deg) translateY(var(--gap));
+}
+
+.crosshair .right {
+  transform: rotate(-90deg) translateY(var(--gap));
+}
+
+.crosshair .down {
+  transform: translateY(var(--gap));
+}
+
+.crosshair .left {
+  transform: rotate(90deg) translateY(var(--gap));
+}
+
+.hit-marker {
+  opacity: 0;
+}
+
+.hit-marker i {
+  /* Amber, thicker and further out than the ticks: with the same shape both together read as a star. */
+  top: 0;
+  left: -1.5px;
+  width: 3px;
+  height: max(9px, 0.8em);
+  background: var(--accent);
+  transform-origin: 50% 0;
+}
+
+.hit-marker i:nth-child(1) {
+  transform: rotate(45deg) translateY(max(9px, 0.75em));
+}
+
+.hit-marker i:nth-child(2) {
+  transform: rotate(135deg) translateY(max(9px, 0.75em));
+}
+
+.hit-marker i:nth-child(3) {
+  transform: rotate(225deg) translateY(max(9px, 0.75em));
+}
+
+.hit-marker i:nth-child(4) {
+  transform: rotate(315deg) translateY(max(9px, 0.75em));
+}
+
+/* A soft shade behind the two text blocks: sunlit grass is nearly as bright as the letters. */
+.ammo::before,
+.hints::before {
+  content: '';
+  position: absolute;
+  inset: -4em -5em;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgb(8 12 7 / 48%), transparent);
+}
+
+/* ---- Ammunition ---- */
+
+.ammo {
+  position: absolute;
+  z-index: 0;
+  right: calc(var(--edge) + env(safe-area-inset-right));
+  bottom: calc(var(--edge) + env(safe-area-inset-bottom));
+  display: grid;
+  justify-items: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.ammo-count {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4em;
+}
+
+.ammo .count {
+  font-size: 3em;
+  font-weight: 650;
+  line-height: 1;
+}
+
+.ammo .size {
+  font-size: 1.25em;
+  color: var(--dim);
+}
+
+.ammo .reserve {
+  margin-left: 0.25em;
+  font-size: 1.4em;
+  color: var(--dim);
+}
+
+.ammo.low .count,
+.ammo-prompt {
+  color: var(--accent);
+}
+
+.ammo-rifle {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  margin-top: 0.35em;
+}
+
+.ammo .rifle {
+  font-size: 0.8em;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.ammo .mode {
+  padding: 0.05em 0.5em;
+  border: 1px solid var(--dim);
+  border-radius: 3px;
+  background: rgb(0 0 0 / 30%);
+  font-size: 0.75em;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+/* The prompt and the bar share one line above the counter, which keeps its height. */
+.ammo-prompt,
+.reload-bar {
+  grid-area: 1 / 1;
+  margin-bottom: 0.4em;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.ammo-prompt {
+  font-weight: 600;
+}
+
+.ammo-prompt.visible,
+.reload-bar.visible {
+  opacity: 1;
+}
+
+.reload-bar {
+  align-self: end;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+  width: 9.5em;
+}
+
+.reload-bar span {
+  height: max(4px, 0.3em);
+  overflow: hidden;
+  border-radius: 1px;
+  background: rgb(0 0 0 / 45%);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 40%);
+}
+
+.reload-bar i {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+
+/* ---- Hints and notices ---- */
+
+.hints {
+  position: absolute;
+  z-index: 0;
+  left: calc(var(--edge) + env(safe-area-inset-left));
+  bottom: calc(var(--edge) + env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 0.35em 0.7em;
+  opacity: 0;
+  transition: opacity 0.8s;
+}
+
+.hints.visible {
+  opacity: 1;
+}
+
+.hints kbd {
+  justify-self: start;
+  padding: 0 0.5em;
+  border: 1px solid rgb(251 246 234 / 45%);
+  border-radius: 4px;
+  background: rgb(0 0 0 / 35%);
+  font: inherit;
+  font-size: 0.85em;
+  font-weight: 600;
+}
+
+.notice {
+  position: absolute;
+  top: calc(var(--edge) + env(safe-area-inset-top));
+  left: 50%;
+  padding: 0.25em 0.9em;
+  border-radius: 1em;
+  background: rgb(12 17 11 / 60%);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity 0.25s;
+}
+
+.notice.visible {
+  opacity: 1;
+}
+
+/* ---- Debug overlay ---- */
+
+.debug {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  /* Leaves the middle of the top edge to the notices. */
+  max-width: min(60ch, 50vw - 10.5 * var(--unit));
+  max-height: 100%;
+  margin: 0;
+  padding: 0.5em 0.8em;
+  overflow: hidden;
+  background: rgb(0 0 0 / 62%);
+  color: #d5f0c0;
+  font:
+    11px/1.4 ui-monospace,
+    Menlo,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.debug.short {
+  max-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #overlay * {
+    transition: none;
+  }
+}

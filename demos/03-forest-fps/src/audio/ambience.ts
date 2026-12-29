@@ -9,9 +9,9 @@ import { setPosition } from './play';
 import { BIRD_NAMES, type SoundName } from './sounds';
 import { gust, nearestRiverPoint, riverGain, type RiverPoint, riverSurround } from './space';
 
-const WIND_DB = -34;
-const LEAVES_DB = -42;
-const RIVER_DB = -27;
+const WIND_DB = -39;
+const LEAVES_DB = -44;
+const RIVER_DB = -39;
 /** Seconds that steered values take to settle. */
 const GLIDE = 0.4;
 

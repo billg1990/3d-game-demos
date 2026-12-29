@@ -311,9 +311,9 @@ def make(glb, sheet, out, variants=None, only=None, scale=1.0, samples=64):
         r = max(h, 0.55)
         ground = "soil" if name == "fern_a" else "flat"
         lift = 0.0
-        near = st.shoot(tmp, (r * 1.5, h * 0.9 + r * 0.55, r * 1.9), (0, h * 0.42, 0), 38, px(800, 720), [(name, 0, lift, 0, 0.3, 1)], ground=ground)
+        near = st.shoot(tmp, (r * 1.5, h * 0.9 + r * 0.55, r * 1.9), (0, h * 0.42, 0), 38, px(640, 576), [(name, 0, lift, 0, 0.3, 1)], ground=ground)
         dist = 3.0 if h > 1 else 2.2 if h > 0.6 else 1.5
-        eye = st.shoot(tmp, (0, 1.7, dist), (0, h * 0.5, 0), 34, px(800, 720), [(name, 0, lift, 0, 1.4, 1)], ground=ground)
+        eye = st.shoot(tmp, (0, 1.7, dist), (0, h * 0.5, 0), 34, px(640, 576), [(name, 0, lift, 0, 1.4, 1)], ground=ground)
         save(beside([label(near, f"{name}: {tris[name]} triangles"), label(eye, f"eye 1.7 m, {dist} m away")]), name)
 
     if todo("grass_compare") and variants:
@@ -328,7 +328,7 @@ def make(glb, sheet, out, variants=None, only=None, scale=1.0, samples=64):
                     plants = [(m, x * 1.0, y, z - 15, a, s) for m, x, y, z, a, s in field]
                 else:
                     plants = [(m, x, y, z - dist, a, s) for m, x, y, z, a, s in scatter(6, 140 if dist == 1 else 420, 0.0, 0, 2.0 if dist == 1 else 3.4, prefix)]
-                img = st.shoot(tmp, (0, 1.7, 0), (0, 0.1, -dist), {1: 50, 4: 36, 15: 24}[dist], px(620, 420), plants, ground="noisy")
+                img = st.shoot(tmp, (0, 1.7, 0), (0, 0.1, -dist), {1: 50, 4: 36, 15: 24}[dist], px(540, 366), plants, ground="noisy")
                 row.append(label(img, f"{title} ({count['grass_tuft_a']} triangles), {dist} m", 18))
             rows.append(beside(row))
         save(stacked(rows), "grass_compare")

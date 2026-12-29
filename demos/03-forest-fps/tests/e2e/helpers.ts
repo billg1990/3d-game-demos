@@ -9,18 +9,28 @@ declare global {
   }
 }
 
+/** `E2E_ASSEMBLED=1`: the game is tested as it will be delivered, with all its art. */
+export const ASSEMBLED = process.env.E2E_ASSEMBLED === '1';
+
 /**
- * Collects console errors and uncaught exceptions. Exactly one kind of message is let through:
- * the browser's own "404" line for a file below assets/, because art files are optional (the
- * game replaces them and lists them in `snapshot().warnings`).
+ * Collects console errors and uncaught exceptions. The browser prints a "404" line for every missing
+ * file, which page code cannot suppress; it is let through only for files below assets/ whose path
+ * starts with one of `mayBeMissing`. By default that is the forest kit, which the game replaces when
+ * it has not been copied into the project. The rifle's files exist: a 404 there is a bug.
+ * With `E2E_ASSEMBLED=1` nothing may be missing.
  */
-export function watchErrors(page: Page): string[] {
+export function watchErrors(
+  page: Page,
+  mayBeMissing: readonly string[] = ASSEMBLED ? [] : ['forest/'],
+): string[] {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(`page error: ${error.message}`));
   page.on('console', (message) => {
     if (message.type() !== 'error') return;
     const { url } = message.location();
-    if (/status of 404/.test(message.text()) && url.includes('/assets/')) return;
+    const asset = url.split('/assets/')[1];
+    const missing = /status of 404/.test(message.text()) && asset !== undefined;
+    if (missing && mayBeMissing.some((path) => asset.startsWith(path))) return;
     errors.push(`${message.text()} (${url})`);
   });
   return errors;

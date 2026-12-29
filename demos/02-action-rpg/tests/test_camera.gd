@@ -22,7 +22,10 @@ func _ready() -> void:
 	await _test_pointer()
 	await _test_zoom_and_pitch()
 	await _test_jump_framing()
-	await _test_clearance()
+	await _test_shoulder()
+	await _test_close_wall()
+	await _test_clearance(false)
+	await _test_clearance(true)
 	await _test_trunk_pass()
 	await _test_wall_pass()
 	await _test_auto_follow()
@@ -171,8 +174,81 @@ func _clearance() -> float:
 	return clear
 
 
+## The view over the right shoulder (key V).
+func _test_shoulder() -> void:
+	await place(0.0, -4.0, 0.7)
+	check(not rig.over_shoulder and rig.get_shift() == 0.0, "starts centred")
+	var turn: Basis = rig.camera.global_basis
+	var centred: Vector3 = rig.camera.global_position
+	var told: Array[bool] = []
+	rig.shoulder_view_changed.connect(func(over: bool) -> void: told.append(over))
+	await _key(KEY_V, true)
+	await _key(KEY_V, false)
+	var last: float = rig.get_shift()
+	var largest: float = 0.0
+	var frames: int = 0
+	while absf(rig.get_shift() - rig.shoulder_shift) > 0.02 and frames < 60:
+		await _frames(1)
+		frames += 1
+		largest = maxf(largest, rig.get_shift() - last)
+		last = rig.get_shift()
+	check(told == ([true] as Array[bool]), "V switches once")
+	check(largest < 0.06, "eased: at most %.3f m in a frame" % largest)
+	check(frames < 20, "there after %.2f s" % (frames * DT))
+	await _frames(60)
+	var moved: Vector3 = rig.camera.global_position - centred
+	check(rig.camera.global_basis.is_equal_approx(turn), "the look direction stays")
+	check_near(moved.dot(turn.x), rig.shoulder_shift, 0.01, "moved to the right")
+	check(moved.length() < rig.shoulder_shift + 0.01, "and nowhere else")
+	rig.set_view(0.7, 0.2, rig.min_distance)
+	check_between(rig.get_shift(), 0.5 * rig.shoulder_shift, 0.8 * rig.shoulder_shift, "less when close")
+	# A wall on the right side: the wall's face is at x = -8, the player runs along it.
+	await place(-8.5, 20.0, 0.0)
+	rig.set_view(PI, 0.1, 4.2)  # looking along -z: right is +x
+	check(rig.get_shift() < 0.2 and _clearance() > 0.0, "a wall beside leaves %.2f m" % rig.get_shift())
+	# Running past the pillar on the right hand side.
+	await place(6.45, 18.0, 0.0)
+	rig.set_view(0.0, 0.1, 4.2)
+	forward()
+	last = rig.get_shift()
+	largest = 0.0
+	var least: float = last
+	for i: int in 120:
+		await _frames(1)
+		largest = maxf(largest, absf(rig.get_shift() - last))
+		last = rig.get_shift()
+		least = minf(least, last)
+	check(least < 0.2, "gives way to a trunk: %.2f m left" % least)
+	check(largest < 0.07, "without a jerk: %.3f m in a frame" % largest)
+	_notes.append("shoulder view past a trunk: shift down to %.2f m, at most %.3f m in a frame" % [least, largest])
+	release_all()
+	await _key(KEY_V, true)
+	await _key(KEY_V, false)
+	await _frames(30)
+	check(rig.get_shift() == 0.0 and not rig.over_shoulder, "V again: centred")
+
+
+## With a wall close behind, the camera looks over the character, who fades but does not vanish.
+func _test_close_wall() -> void:
+	for gap: float in [0.45, 0.6, 0.9, 1.3] as Array[float]:
+		await place(-4.0, 19.8 - gap, PI)
+		rig.set_view(PI, 0.1, 4.2)
+		await _frames(30)
+		var at: Vector3 = rig.camera.global_position
+		check(player.visual.visible, "%.2f m before a wall: visible" % gap)
+		check(_clearance() > 0.0, "%.2f m before a wall: camera not in it" % gap)
+		if gap < 1.0:
+			check(at.y > player.global_position.y + 0.95 * player.visual.get_height(), "looks from above, %.2f m" % at.y)
+	# Under a low roof with a wall-like limit there is no way up; nothing may be entered.
+	await place(-24.0, 18.0, 0.0)
+	rig.set_view(0.0, deg_to_rad(60.0), 4.2)
+	await _frames(30)
+	check(_clearance() > 0.0, "under the low roof")
+
+
 ## The camera orbits once at every place, high, level and looking up from below.
-func _test_clearance() -> void:
+func _test_clearance(over_shoulder: bool) -> void:
+	rig.over_shoulder = over_shoulder
 	var places: Array[Vector3] = [
 		Vector3(0.0, 0.0, 0.0), Vector3(-4.0, 0.0, 19.3), Vector3(-4.0, 0.0, 20.8), Vector3(0.6, 0.0, 20.0),
 		Vector3(6.0, 0.0, 21.2), Vector3(7.5, 0.0, 22.0), Vector3(3.0, 0.0, 22.0), Vector3(-24.0, 0.0, 18.0),
@@ -197,9 +273,12 @@ func _test_clearance() -> void:
 				if clear < worst:
 					worst = clear
 					worst_at = "%s, pitch %.0f, yaw %.0f" % [spot, tilt, rad_to_deg(rig.yaw)]
+	rig.over_shoulder = false
 	check(inside == 0, "camera inside something in %d of %d frames, for example at %s" % [inside, looked, worst_at])
 	check(worst > 0.1, "clearance %.2f at %s" % [worst, worst_at])
-	_notes.append("worst clearance %.2f m in %d frames (%s)" % [worst, looked, worst_at])
+	_notes.append("worst clearance %s %.2f m in %d frames (%s)" % [
+		"over the shoulder" if over_shoulder else "centred", worst, looked, worst_at
+	])
 
 
 ## Orbits past the pillar, which stands between camera and player for part of the way or close to

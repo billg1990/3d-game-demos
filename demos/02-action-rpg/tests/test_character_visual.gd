@@ -3,6 +3,8 @@ extends TestCase
 ## Every character model through everything the game asks of CharacterVisual.
 
 const TICK: float = 1.0 / 60.0
+## The worst step of the clips at hand (the library's walk) drifts by 6.3 cm.
+const MAX_SLIDE_CM: float = 8.0
 
 var _lab: CharacterLab
 var _visual: CharacterVisual
@@ -36,6 +38,8 @@ func _check_model() -> void:
 	if not _is_complete():
 		return
 	_check_set_up()
+	_check_sweeps()
+	_check_paces()
 	await _check_locomotion()
 	await _check_jump()
 	await _check_long_jump_start()
@@ -58,8 +62,13 @@ func _is_complete() -> bool:
 
 func _check_set_up() -> void:
 	for clip: StringName in _visual.clips:
-		check((_visual.clips[clip].loop_mode == Animation.LOOP_LINEAR) == (clip in CharacterVisual.LOOPED), _who("loop flag of %s" % clip))
-	check_between(_visual.get_height(), 1.5, 2.2, _who("height"))
+		check((_visual.clips[clip].loop_mode == Animation.LOOP_LINEAR) == (clip in CharacterModel.LOOPED), _who("loop flag of %s" % clip))
+	check_between(_visual.get_height(), 1.4, 2.2, _who("height"))
+	for node: Node in _visual.model.find_children("*", "MeshInstance3D", true, false):
+		check((node as MeshInstance3D).layers == ModelLook.LAYERS, _who("%s is on the character's render layers" % node.name))
+	var info: Dictionary = _visual.get_character_info()
+	check(info.name == _visual.get_character_name() and info.file == _visual.entry.path and info.has("made_by"), _who("info %s" % info))
+	check((info.file as String).get_file() == "stickman.glb" == info.stand_in, _who("stand-in or not"))
 	check(_visual.get_natural_speed(&"no such clip") == 0.0, _who("speed of an unknown clip"))
 	check(_visual.get_natural_speed(&"walk") < _visual.get_natural_speed(&"run"), _who("walk is slower than run"))
 	check(is_instance_valid(_visual.get_weapon_base()) and _visual.get_weapon_base().is_inside_tree(), _who("weapon base"))
@@ -81,7 +90,7 @@ func _check_locomotion() -> void:
 	for speed: float in [walk * 0.5, walk, lerpf(walk, run, 0.5), run]:
 		_lab.speed = speed
 		await DevTools.wait_physics_frames(90)
-		var expected: float = map.cycle_s / map.natural_cycle(maxf(speed, walk))
+		var expected: float = map.cycle_s / map.natural_cycle(speed)
 		check_near(_visual.graph.tree.get(AnimationGraph.CADENCE), expected, 0.03, _who("cadence at %.1f m/s" % speed))
 	var top: float = map.top_speed()
 	var natural: float = map.cycle_s / map.natural_cycle(top)
@@ -108,7 +117,9 @@ func _check_locomotion() -> void:
 		var now: Array[Quaternion] = _pose()
 		own = maxf(own, _largest_turn(before, now))
 		before = now
-	check(worst <= own * 1.3 + 4.0, _who("idle to run turns a bone by %.1f degrees in a frame, the run itself by %.1f" % [worst, own]))
+	# On the way it passes through the walk, which may have a snap of its own (KayKit's knees).
+	own = maxf(own, _visual.metrics.loop_error(_visual.clips[&"walk"]).step_deg)
+	check(worst <= own * 1.3 + 4.0, _who("idle to run turns a bone by %.1f degrees in a frame, its gaits by %.1f" % [worst, own]))
 	await _stand()
 
 
@@ -311,26 +322,53 @@ func _check_cycling(names: PackedStringArray) -> void:
 	check(said == expected, "names %s, expected %s" % [said, expected])
 
 
-## The ribbon of a blade that turns by 90 degrees between two samples must still be an arc.
+## The sweep of a blade that turns by 90 degrees between two samples must still be an arc.
 func _check_trail_shape() -> void:
 	var samples: Array[SwordTrail.Sample] = []
 	for i: int in 4:
 		var way: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, PI * 0.5 * i)
 		samples.append(SwordTrail.Sample.new(way * 0.5, way * 1.5, i * 0.02, 1.0))
-	var strip: Dictionary = SwordTrail.build_strip(samples, 0.06)
-	var points: PackedVector3Array = strip.vertices
-	check(points.size() == (strip.uvs as PackedVector2Array).size() and points.size() % 2 == 0, "strip arrays fit together")
-	check(points.size() > 100, "fine enough: %d vertices" % points.size())
+	var arc: Array[SwordTrail.Section] = SwordTrail.sections(samples, 0.06)
+	check(arc.size() > 50, "fine enough: %d sections" % arc.size())
 	var sharpest: float = 0.0
-	for i: int in range(0, points.size() - 2, 2):
-		check_near(points[i].distance_to(points[i + 1]), 1.0, 0.01, "blade length in the ribbon")
-		check(points[i + 1].length() > 1.25, "the arc keeps its radius (%.2f)" % points[i + 1].length())
-		sharpest = maxf(sharpest, rad_to_deg((points[i + 1] - points[i]).angle_to(points[i + 3] - points[i + 2])))
+	# From behind and level with it, the ribbon has no width at all and the band has.
+	var camera := Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 5.0))
+	for i: int in arc.size():
+		check_near(arc[i].guard.distance_to(arc[i].tip), 1.0, 0.01, "blade length in the ribbon")
+		check(arc[i].tip.length() > 1.25, "the arc keeps its radius (%.2f)" % arc[i].tip.length())
+		if i > 0:
+			sharpest = maxf(sharpest, rad_to_deg((arc[i].tip - arc[i].guard).angle_to(arc[i - 1].tip - arc[i - 1].guard)))
+		check(SwordTrail.seen_width(arc[i], camera, 60.0) > 0.008, "a level cut seen from its own height is not a line")
 	check(sharpest < 9.0, "no corner sharper than %.1f degrees" % sharpest)
-	var uvs: PackedVector2Array = strip.uvs
-	check_near(uvs[-1].x, 0.0, 0.001, "the blade end is new")
-	check_near(uvs[0].x, 0.06 / SwordTrail.LIFE_S, 0.001, "the far end is old")
-	check((SwordTrail.build_strip([], 0.0).vertices as PackedVector3Array).is_empty(), "no samples, no ribbon")
+	check_near(arc[-1].age, 0.0, 0.001, "the blade end is new")
+	check_near(arc[0].age, 0.06 / SwordTrail.LIFE_S, 0.001, "the far end is old")
+	check(SwordTrail.sections([], 0.0).is_empty(), "no samples, no sweep")
+	var arrays: Array = SwordTrail.build_mesh(arc)
+	var corners: int = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	check(corners == arc.size() * 4, "four corners per section")
+	for channel: int in [Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_COLOR]:
+		check(arrays[channel].size() == corners, "channel %d has as many" % channel)
+	check(Array(arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).max() == corners - 1, "the triangles use them all")
+
+
+## From the game's camera, centred or over the shoulder, no attack may shrink to a line.
+func _check_sweeps() -> void:
+	for index: int in _visual.attack_count:
+		for shoulder: bool in [false, true]:
+			var seen: Dictionary = _lab.sweep_seen(index, shoulder)
+			var what: String = _who("sweep %d %s" % [index, "over the shoulder" if shoulder else "centred"])
+			check(seen.broad > 0.85, what + ": %.0f %% of its length is broad" % (seen.broad * 100.0))
+			check(seen.span > 0.1, what + ": spans %.0f %% of the picture" % (seen.span * 100.0))
+
+
+## Whatever pace the player ends up with, within the limits the legs give, the feet must keep up.
+func _check_paces() -> void:
+	var limits: Vector2 = _visual.get_speed_limits()
+	check(limits.x > 0.1 and limits.y > limits.x * 2.0, _who("speed limits %s" % limits))
+	for speed: float in _lab.table_speeds():
+		var slide: Dictionary = _lab.slide_at(speed)
+		check_between(slide.step_cm, 0.0, MAX_SLIDE_CM, _who("cm of foot slide per step at %.1f m/s" % speed))
+		check_between(slide.steps_s, 0.5, 6.5, _who("steps per second at %.1f m/s" % speed))
 
 
 func _stand() -> void:

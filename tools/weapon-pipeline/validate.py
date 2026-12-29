@@ -16,10 +16,12 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
+if str(HERE) not in sys.path:             # build.py may have put another copy of the model code in front of it
+    sys.path.insert(0, str(HERE))
 import rifle_spec as S  # noqa: E402
 
 MAX_BYTES = 5 * 1024 * 1024
+MAX_FOLDER_BYTES = 6 * 1024 * 1024      # everything the game downloads for the weapon
 TRIANGLES = (15_000, 40_000)            # of the detailed model
 COMPONENT = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
@@ -61,7 +63,8 @@ def triangle_count(doc):
     return sum(doc["accessors"][p["indices"]]["count"] // 3 for m in doc["meshes"] for p in m["primitives"])
 
 
-def check_structure(path, doc, detailed, expect):
+def check_container(doc, expect):
+    """Rules for every .glb of the kit: self-contained, nothing the loaders of the game would need a decoder for."""
     expect(doc["asset"]["version"] == "2.0", f"glTF version {doc['asset']['version']}")
     uris = [x["uri"][:40] for key in ("buffers", "images") for x in doc.get(key, []) if "uri" in x]
     expect(not uris, f"external or data URIs {uris}")
@@ -70,6 +73,10 @@ def check_structure(path, doc, detailed, expect):
     banned = [e for e in doc.get("extensionsUsed", [])
               if any(word in e.lower() for word in ("draco", "meshopt", "quantization", "lights"))]
     expect(not banned, f"uses {banned}")
+
+
+def check_structure(path, doc, detailed, expect):
+    check_container(doc, expect)
     expect(path.stat().st_size <= MAX_BYTES, f"{path.stat().st_size} bytes exceeds {MAX_BYTES}")
     triangles = triangle_count(doc)
     expect(not detailed or TRIANGLES[0] <= triangles <= TRIANGLES[1], f"{triangles} triangles outside {TRIANGLES}")
@@ -165,6 +172,35 @@ def check(glb, meta_path, detailed=False):
     check_animations(doc, blob, meta, expect)
     check_khronos(glb, expect)
     check_reimport(glb, doc, expect)
+    return problems
+
+
+def check_extras(folder, entries):
+    """The separate files named in meta["extras"]: present, readable, and valid if they are models. Returns problems."""
+    problems = []
+    for key, entry in entries.items():
+        if entry is None:
+            continue
+        path = Path(folder) / entry["file"]
+
+        def expect(condition, message):
+            if not condition:
+                problems.append(f"extras.{key} ({path.name}): {message}")
+
+        expect(path.is_file(), "the file is missing")
+        if not path.is_file():
+            continue
+        size = f"{path.stat().st_size / 1024:.1f} KB"
+        if path.suffix == ".glb":
+            doc, _ = read_glb(path)
+            print(f"{path.name}: {size}, {triangle_count(doc)} triangles")
+            check_container(doc, expect)
+            check_khronos(path, expect)
+            if "node" in entry:
+                expect(entry["node"] in [n.get("name") for n in doc["nodes"]], f"has no node '{entry['node']}'")
+        else:
+            print(f"{path.name}: {size}")
+            expect(path.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n", "is not a PNG file")
     return problems
 
 

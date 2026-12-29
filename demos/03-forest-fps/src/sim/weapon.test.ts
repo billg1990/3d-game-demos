@@ -181,7 +181,7 @@ describe('reload', () => {
       w.run(NONE, 9);
       w.run(RELOAD, 1); // step 10
       w.run(NONE, 300);
-      const at = (seconds: number): number => 10 + Math.ceil(seconds * 60 - 1e-6);
+      const at = (seconds: number): number => 10 + Math.ceil(seconds * 60 - 0.5 - 1e-6);
       expect(w.stages()).toEqual([
         ['start', 10],
         ['mag_out', at(timings.reloadMagOut)],
@@ -190,6 +190,17 @@ describe('reload', () => {
         ['ready', at(timings.reloadDuration)],
       ]);
       expect(w.state).toMatchObject({ phase: 'ready', reloadStage: null, ammo: timings.magazineSize });
+    }
+  });
+
+  it('takes the nearest step, so a time rounded in the file does not cost one', () => {
+    for (const reloadMagIn of [1.4166, 1.41667, 1.4167, 1.42]) {
+      const w = rig({ ...TIMINGS, reloadMagIn });
+      w.run(FIRE, 1);
+      w.run(NONE, 9);
+      w.run(RELOAD, 1);
+      w.run(NONE, 300);
+      expect(w.stages()[2]).toEqual(['mag_in', 10 + 85]);
     }
   });
 

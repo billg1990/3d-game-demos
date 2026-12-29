@@ -69,6 +69,40 @@ describe('createSettingsStore', () => {
     expect(createSettingsStore({ storage: chosen, reducedMotion: true }).get().headBob).toBe(true);
   });
 
+  it('asks for a first-run quality only when nothing else decides', () => {
+    let asked = 0;
+    const firstRunQuality = () => {
+      asked++;
+      return 'low' as const;
+    };
+    expect(createSettingsStore({ storage: fakeStorage(), firstRunQuality }).get().quality).toBe('low');
+    const broken = fakeStorage('{"quality":"ultra","volume":0.25}');
+    expect(createSettingsStore({ storage: broken, firstRunQuality }).get()).toMatchObject({
+      quality: 'low',
+      volume: 0.25,
+    });
+    expect(asked).toBe(2);
+    const chosen = fakeStorage('{"quality":"high"}');
+    expect(createSettingsStore({ storage: chosen, firstRunQuality }).get().quality).toBe('high');
+    const fromUrl = createSettingsStore({ storage: null, quality: 'medium', firstRunQuality });
+    expect(fromUrl.get().quality).toBe('medium');
+    expect(asked).toBe(2);
+  });
+
+  it('can change settings for this visit only', () => {
+    const storage = fakeStorage('{"quality":"high"}');
+    const store = createSettingsStore({ storage });
+    const seen: unknown[] = [];
+    store.subscribe((_, changed) => seen.push(changed));
+    store.preview({ quality: 'low', muted: true });
+    expect(store.get()).toMatchObject({ quality: 'low', muted: true });
+    expect(store.profile()).toBe(QUALITY_PROFILES.low);
+    expect(storage.read()).toEqual({ quality: 'high' }); // untouched
+    store.set({ volume: 0.5 }); // what the player really chooses is saved without the previews
+    expect(storage.read()).toEqual({ ...DEFAULT_SETTINGS, quality: 'high', volume: 0.5 });
+    expect(seen).toEqual([{ quality: 'low', muted: true }, { volume: 0.5 }]);
+  });
+
   it('rejects invalid patches', () => {
     const store = createSettingsStore({ storage: null });
     store.set({ fovDeg: Number.NaN });
@@ -77,14 +111,15 @@ describe('createSettingsStore', () => {
 });
 
 describe('quality', () => {
-  it('cycles low, medium, high, low', () => {
-    expect(QUALITY_ORDER.map(nextQuality)).toEqual(['medium', 'high', 'low']);
+  it('cycles downwards: high, medium, low, high', () => {
+    expect(QUALITY_ORDER.map(nextQuality)).toEqual(['high', 'low', 'medium']);
   });
 
   it('never gets cheaper from one level to the next', () => {
     const [low, medium, high] = QUALITY_ORDER.map((name) => QUALITY_PROFILES[name]);
     for (const key of [
       'maxPixelRatio',
+      'maxPixels',
       'shadowMapSize',
       'shadowDistance',
       'grassDensity',
@@ -108,6 +143,7 @@ describe('parsePageParams', () => {
       noAssets: false,
       quality: null,
       debug: null,
+      bench: null,
     });
   });
 
@@ -119,6 +155,7 @@ describe('parsePageParams', () => {
       noAssets: true,
       quality: 'low',
       debug: true,
+      bench: null,
     });
     expect(parsePageParams('?test=1&loop=1&seed=abc&quality=ultra&debug=0')).toMatchObject({
       loop: true,
@@ -126,5 +163,18 @@ describe('parsePageParams', () => {
       quality: null,
       debug: false,
     });
+  });
+
+  it('reads the benchmark parameters and ignores nonsense in them', () => {
+    expect(parsePageParams('?bench=1').bench).toEqual({ seconds: 15, qualities: ['low', 'medium', 'high'] });
+    expect(parsePageParams('?bench=1&benchSeconds=2.5&benchQuality=high,low,ultra').bench).toEqual({
+      seconds: 2.5,
+      qualities: ['low', 'high'],
+    });
+    const odd = parsePageParams('?bench=1&benchSeconds=-3&benchQuality=ultra').bench;
+    expect(odd).toEqual({ seconds: 15, qualities: ['low', 'medium', 'high'] });
+    expect(parsePageParams('?bench=1&benchSeconds=9999').bench!.seconds).toBe(120);
+    expect(parsePageParams('?bench=0').bench).toBeNull();
+    expect(parsePageParams('?benchSeconds=3').bench).toBeNull();
   });
 });

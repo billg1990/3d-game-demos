@@ -1,5 +1,7 @@
 # Code-keyed animation clips next to the library clips
 
+**Round 1 pictures.** They show the first version of the code-keyed clips. The current ones are in `../clip_sets/`.
+
 Grey mannequin with the character's **right side orange, left side blue** and a stand-in sword, so limbs are easy to tell
 apart. The mannequin and the library clips are Quaternius Universal Animation Library (CC0); every motion labelled
 "ours" was written as code (`../../anim_codegen/`).
@@ -14,4 +16,4 @@ apart. The mannequin and the library clips are Quaternius Universal Animation Li
 The library clips are shown untrimmed and without the grip correction of `../../clips_ual/`, so the sword in them is only
 an indication: those clips were not made for a sword (except the attack).
 
-Regenerate with `preview.py` and `video.py` in `../../anim_codegen/`.
+The scripts that drew them were replaced; `preview.py` and `video.py` in `../../anim_codegen/` now draw any character without Blender.

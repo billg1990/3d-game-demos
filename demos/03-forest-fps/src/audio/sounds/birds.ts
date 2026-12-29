@@ -1,7 +1,7 @@
 /** Three invented songbirds. A chirp is a pure, fast-gliding tone; the pattern makes the species. */
 import type { SoundDef } from './types';
 
-const bird = (render: SoundDef['render']): SoundDef => ({ category: 'bird', db: -17, echo: 0.6, render });
+const bird = (render: SoundDef['render']): SoundDef => ({ category: 'bird', db: -24, echo: 0.6, render });
 
 export const BIRD_SOUNDS = {
   /** Two clear falling notes, a little like a tit. */
@@ -10,7 +10,15 @@ export const BIRD_SOUNDS = {
     for (let i = 0; i < pairs; i++) {
       const at = i * 0.34;
       p.tone({ frequency: 4350, to: 4200, at, attack: 0.012, hold: 0.05, decay: 0.09, level: 0.5 });
-      p.tone({ frequency: 3480, to: 3380, at: at + 0.15, attack: 0.012, hold: 0.06, decay: 0.1, level: 0.45 });
+      p.tone({
+        frequency: 3480,
+        to: 3380,
+        at: at + 0.15,
+        attack: 0.012,
+        hold: 0.06,
+        decay: 0.1,
+        level: 0.45,
+      });
     }
   }),
   /** A quick run of dropping chirps. */

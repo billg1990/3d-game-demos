@@ -6,6 +6,9 @@ extends RefCounted
 ## stand still. Between two of them the animation graph mixes their poses in step; how far such a
 ## mixed step carries the body is measured, because it is not simply the average of the two.
 
+## The slowest gait is played slower, down to this share of its own speed, before the graph mixes in the
+## idle: a slow step keeps the feet planted, a step mixed with standing drags them.
+const SLOWEST_RATE: float = 0.7
 ## Used when neither a sidecar nor the clip says how fast a gait is, in m/s.
 const DEFAULT_SPEEDS: Dictionary[StringName, float] = {&"walk": 1.3, &"run": 3.3, &"sprint": 5.5}
 ## Measured mixes between two neighbouring gaits, ends included.
@@ -31,7 +34,9 @@ var _strides: PackedFloat32Array = []
 func _init(metrics: ClipMetrics, clips: Dictionary[StringName, Animation], known: Dictionary[StringName, float]) -> void:
 	for gait: StringName in [&"walk", &"run", &"sprint"]:
 		if clips.has(gait):
-			var measured: float = metrics.ground_speed(ClipMetrics.single(clips[gait]), clips[gait].length)
+			var measured: float = 0.0
+			if not known.has(gait):
+				measured = metrics.ground_speed(ClipMetrics.single(clips[gait]), clips[gait].length)
 			sources[gait] = "sidecar" if known.has(gait) else ("measured" if measured > 0.3 else "default")
 			match sources[gait]:
 				"sidecar":
@@ -46,8 +51,9 @@ func _init(metrics: ClipMetrics, clips: Dictionary[StringName, Animation], known
 	if gaits.is_empty():
 		return
 	cycle_s = clips[gaits[0]].length
+	var first_phase: float = metrics.stride_phase(clips[gaits[0]])
 	for gait: StringName in gaits:
-		offsets[gait] = fposmod(metrics.stride_phase(clips[gait]) - metrics.stride_phase(clips[gaits[0]]), 1.0)
+		offsets[gait] = fposmod(metrics.stride_phase(clips[gait]) - first_phase, 1.0)
 	_knots.append(speeds[gaits[0]])
 	_strides.append(speeds[gaits[0]] * cycle_s)
 	for i: int in gaits.size() - 1:
@@ -57,6 +63,12 @@ func _init(metrics: ClipMetrics, clips: Dictionary[StringName, Animation], known
 ## The layers a blend position shows, for ClipMetrics.
 func mix_at(speed: float, clips: Dictionary[StringName, Animation]) -> Array[Dictionary]:
 	var last: int = gaits.size() - 1
+	var share: float = blend_position(speed) / speeds[gaits[0]]
+	if share < 1.0 and clips.has(&"idle"):
+		var mix: Array[Dictionary] = ClipMetrics.single(clips[gaits[0]])
+		mix[0].weight = share
+		mix.append({"clip": clips[&"idle"], "weight": 1.0 - share, "offset": 0.0})
+		return mix
 	if speed <= speeds[gaits[0]] or last == 0:
 		return ClipMetrics.single(clips[gaits[0]])
 	for i: int in last:
@@ -65,10 +77,18 @@ func mix_at(speed: float, clips: Dictionary[StringName, Animation]) -> Array[Dic
 	return ClipMetrics.single(clips[gaits[last]])
 
 
-## Seconds one cycle takes when the feet of the mix at `speed` do not slide. Below the slowest gait
-## the graph mixes in idle, which shortens the steps and keeps their rhythm.
+## Where on the speed axis of the blend space (idle at 0, each gait at its own speed) to look for the
+## legs that suit a ground speed.
+func blend_position(speed: float) -> float:
+	var slowest: float = speeds[gaits[0]]
+	return speed if speed >= slowest else minf(speed / SLOWEST_RATE, slowest)
+
+
+## Seconds one cycle takes when the feet of the mix at `speed` do not slide.
 func natural_cycle(speed: float) -> float:
-	var at: float = clampf(speed, _knots[0], _knots[-1])
+	if speed < _knots[0]:
+		return _strides[0] / maxf(speed, _knots[0] * SLOWEST_RATE)
+	var at: float = minf(speed, _knots[-1])
 	for i: int in _knots.size() - 1:
 		if at <= _knots[i + 1]:
 			var share: float = inverse_lerp(_knots[i], _knots[i + 1], at)

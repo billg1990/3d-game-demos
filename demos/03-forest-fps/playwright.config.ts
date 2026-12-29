@@ -8,6 +8,7 @@ const PORT = Number(process.env.E2E_PORT ?? 8031);
 const PREFIX = '/demo/03/';
 const DIST = process.env.E2E_DIST ?? 'dist';
 // Optional stand-ins for the asset folders: E2E_KIT replaces assets/forest/, E2E_WEAPONS assets/weapons/.
+// E2E_ASSEMBLED=1 (read in tests/e2e/helpers.ts): the finished art must be there; no stand-in passes.
 const OVERLAYS = [
   process.env.E2E_KIT ? `--kit ${process.env.E2E_KIT}` : '',
   process.env.E2E_WEAPONS ? `--weapons ${process.env.E2E_WEAPONS}` : '',

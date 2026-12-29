@@ -267,7 +267,7 @@ def birch_a():
 # ----------------------------------------------------------------------- conifers
 
 
-def conifer(seed, height, radius, first, trunk, bow, whorl_gap, per_whorl, far_whorls):
+def conifer(seed, height, radius, first, trunk, bow, whorl_gap, per_whorl, far_whorls, droop=0.34):
     rng = np.random.default_rng(seed)
     heights = trunk_heights(height - 0.25, 13)
     axis = curve_axis([(0, -0.3, 0), (0, 0.6, 0), (bow, height * 0.35, -bow * 0.5), (-bow * 0.4, height * 0.7, bow), (0, height, 0)], heights)
@@ -288,7 +288,7 @@ def conifer(seed, height, radius, first, trunk, bow, whorl_gap, per_whorl, far_w
         p = tree.on_axis(y)
         out = np.array([np.cos(a), 0, np.sin(a)])
         start = out + [0, lerp(-0.12, 0.75, t ** 1.5), 0]
-        drop = lerp(0.34, -0.25, t ** 1.2) * length * rng.uniform(0.8, 1.2)
+        drop = lerp(droop, -0.25, t ** 1.2) * length * rng.uniform(0.8, 1.2)
         end = p + out * length * 0.97 - [0, drop, 0]
         return hermite(p, start, end, out + [0, lerp(-0.05, 0.6, t), 0], n), out
 
@@ -370,7 +370,8 @@ def pine_a():
 
 
 def pine_b():
-    return conifer(2002, 11.0, 2.3, 1.9, 0.20, 0.14, 0.58, 6, 18)
+    # lowest boughs end about eye height (1.7 m): seen from inside the crown, cards look like cards
+    return conifer(2002, 11.0, 2.3, 2.6, 0.20, 0.14, 0.54, 6, 18, droop=0.16)
 
 
 FILES = {

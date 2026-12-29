@@ -8,22 +8,21 @@ import { spreadRadius } from '../sim';
 import { add, onChange } from './dom';
 import { fadeOut, spreadToPixels } from './format';
 
-/** The ticks never come closer to the dot than this, CSS pixels. */
-const MIN_GAP = 4;
+/** Room for the centre dot, CSS pixels. Added to the spread, so that every change shows. */
+const DOT_ROOM = 3;
 /** How quickly the gap follows the spread, 1/s. */
 const GAP_EASE = 22;
 const HIT_SECONDS = 0.25;
 
 export interface Crosshair {
-  /** `dt` is HUD time since the last update. */
-  update(dt: number): void;
+  update(): void;
   hit(): void;
   gapPx(): number;
   hitVisible(): boolean;
 }
 
 export function createCrosshair(ctx: GameContext, parent: HTMLElement): Crosshair {
-  const { camera, canvas, player, view, weapon } = ctx;
+  const { camera, canvas, player, time, view, weapon } = ctx;
   const root = add(parent, 'div', 'crosshair');
   add(root, 'i', 'dot');
   for (const side of ['up', 'right', 'down', 'left']) add(root, 'i', `tick ${side}`);
@@ -40,28 +39,30 @@ export function createCrosshair(ctx: GameContext, parent: HTMLElement): Crosshai
   });
 
   let gap = -1;
-  let hitLeft = 0;
+  let updatedAt = time.sim;
+  let hitUntil = 0;
 
   function targetGap(): number {
     // The spread code knows only "aimed" or "from the hip"; the ticks have faded half-way anyway.
     const spread = spreadRadius(weapon.burst, view.aim > 0.5, player);
-    return Math.max(MIN_GAP, spreadToPixels(spread, camera.fov, canvas.clientHeight));
+    return DOT_ROOM + spreadToPixels(spread, camera.fov, canvas.clientHeight);
   }
 
   return {
-    update(dt) {
+    update() {
+      const now = time.sim;
       const target = targetGap();
-      gap = gap < 0 ? target : target + (gap - target) * Math.exp(-GAP_EASE * dt);
+      gap = gap < 0 ? target : target + (gap - target) * Math.exp(-GAP_EASE * (now - updatedAt));
+      updatedAt = now;
       showGap(Math.round(gap * 4) / 4);
       const reloading = weapon.phase === 'reloading' ? 0.35 : 1;
       showOpacity(Math.round(fadeOut(view.aim, 0.15, 0.7) * reloading * 50) / 50);
-      hitLeft = Math.max(0, hitLeft - dt);
-      showMarker(hitLeft / HIT_SECONDS);
+      showMarker(Math.max(0, (hitUntil - now) / HIT_SECONDS));
     },
     hit() {
-      hitLeft = HIT_SECONDS;
+      hitUntil = time.sim + HIT_SECONDS;
     },
     gapPx: () => gap,
-    hitVisible: () => hitLeft > 0,
+    hitVisible: () => time.sim < hitUntil,
   };
 }

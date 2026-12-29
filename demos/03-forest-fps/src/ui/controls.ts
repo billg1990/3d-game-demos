@@ -4,17 +4,17 @@ export type ControlRow = readonly [keys: string, action: string];
 
 /** The full table on the panels. */
 export const CONTROLS: readonly ControlRow[] = [
-  ['Mouse', 'look around'],
+  ['Mouse', 'look'],
   ['W A S D', 'move'],
   ['Shift', 'sprint'],
   ['Space', 'jump'],
   ['Left button', 'fire'],
   ['Right button, E', 'aim (hold)'],
   ['R', 'reload'],
-  ['B', 'automatic / single shots'],
-  ['F', 'look at the rifle'],
+  ['B', 'fire mode'],
+  ['F', 'inspect rifle'],
   ['M', 'sound on / off'],
-  ['G', 'graphics quality'],
+  ['G', 'graphics'],
   ['F3 or `', 'debug info'],
   ['Esc', 'pause'],
 ];

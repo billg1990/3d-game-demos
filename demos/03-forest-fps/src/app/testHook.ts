@@ -3,15 +3,23 @@
  * without waiting for real time. See `TestApi` in the contract.
  */
 import type { CameraPose, GameContext, TestApi, TestSnapshot } from '../core/contracts';
+import { INPUT_ACTIONS } from '../input';
 import { getNamedPoses } from '../level';
-import { createPlayerState } from '../sim';
 import { FIXED_STEP } from './loop';
+import { QUALITY_ORDER } from './quality';
+import { DEFAULT_SETTINGS } from './settings';
 import type { Shell } from './shell';
+import { teleportPlayer } from './teleport';
 
 declare global {
   interface Window {
     __fps?: TestApi;
   }
+}
+
+/** A misspelt name must not pass silently: the picture would simply show nothing happening. */
+function requireKnown(what: string, name: string, known: readonly string[]): void {
+  if (!known.includes(name)) throw new Error(`unknown ${what} "${name}"; known: ${known.join(', ')}`);
 }
 
 export function installTestHook(shell: Shell): void {
@@ -21,30 +29,12 @@ export function installTestHook(shell: Shell): void {
   };
   const poses = () => getNamedPoses(context().level);
 
-  /**
-   * Puts the player where its EYE is at the pose. It writes `ctx.player` and the camera, and emits
-   * 'player:teleport'. For this to hold, the player system must derive the camera from
-   * `ctx.player` every frame and, if it interpolates between two fixed steps, forget the older
-   * step on 'player:teleport'.
-   */
   function setPose(pose: string | CameraPose): void {
     const ctx = context();
-    const target = typeof pose === 'string' ? poses()[pose] : pose;
-    if (!target) {
-      throw new Error(`unknown pose "${String(pose)}"; known: ${Object.keys(poses()).join(', ')}`);
-    }
-    const { player, camera } = ctx;
-    // Everything transient (landing dip, step phase, air time) starts over.
-    Object.assign(player, createPlayerState(ctx.level.spawn));
-    player.position.x = target.x;
-    player.position.y = target.y - player.eyeHeight;
-    player.position.z = target.z;
-    player.yaw = target.yaw;
-    player.pitch = target.pitch;
-    player.waterDepth = ctx.world.waterDepthAt(target.x, target.z);
-    camera.position.set(target.x, target.y, target.z);
-    camera.rotation.set(target.pitch, target.yaw, 0);
-    shell.events.emit('player:teleport', {});
+    if (typeof pose !== 'string') return teleportPlayer(ctx, pose);
+    const named = poses();
+    requireKnown('pose', pose, Object.keys(named));
+    teleportPlayer(ctx, named[pose]!);
   }
 
   function snapshot(): TestSnapshot {
@@ -84,10 +74,19 @@ export function installTestHook(shell: Shell): void {
     render: () => shell.runFrame(FIXED_STEP, 0, true),
     setPose,
     poseNames: () => Object.keys(poses()),
-    setInput: (action, down) => shell.input.setVirtual(action, down),
+    setInput(action, down) {
+      requireKnown('action', action, INPUT_ACTIONS);
+      shell.input.setVirtual(action, down);
+    },
     look: (dx, dy) => shell.input.addVirtualLook(dx, dy),
-    setQuality: (quality) => shell.settings.set({ quality }),
-    setSettings: (patch) => shell.settings.set(patch),
+    setQuality(quality) {
+      requireKnown('quality', quality, QUALITY_ORDER);
+      shell.settings.set({ quality });
+    },
+    setSettings(patch) {
+      for (const key of Object.keys(patch)) requireKnown('setting', key, Object.keys(DEFAULT_SETTINGS));
+      shell.settings.set(patch);
+    },
     snapshot,
     problems: () => ({
       errors: [...shell.diagnostics.errors],

@@ -11,12 +11,33 @@ export interface RifleManifest extends WeaponManifest {
   /** Raising the rifle at the start of play; `ready` = it can fire. Null when there is no such clip. */
   readonly draw: { readonly clip: string; readonly duration: number; readonly ready: number } | null;
   readonly inspect: { readonly clip: string; readonly duration: number } | null;
-  /** Optional separate models, asset-relative URLs. */
+  /** Every event of every clip, earliest first, under the names of the file. */
+  readonly cues: CueSheet;
+  /** Lengths the file states for all its clips, in seconds; the clips in the model should agree. */
+  readonly statedDurations: Readonly<Record<string, number>>;
+  /** Optional separate files, asset-relative URLs. */
   readonly extras: {
     readonly casing: string | null;
-    readonly spareMagazine: string | null;
-    readonly muzzleFlash: string | null;
+    readonly spareMagazine: { readonly url: string; readonly roundNode: string | null } | null;
+    readonly muzzleFlash: FlashSheet | null;
   };
+}
+
+export type CueSheet = Readonly<
+  Record<string, ReadonlyArray<{ readonly name: string; readonly time: number }>>
+>;
+
+/** A picture with two columns of square cells: the flame seen along the barrel, and from the side. */
+export interface FlashSheet {
+  readonly url: string;
+  /** Variants, one per row. Null: as many as fit, since the cells are square. */
+  readonly rows: number | null;
+  /** Metres covered by one cell, or null for the game's own choice. */
+  readonly front: number | null;
+  readonly length: number | null;
+  readonly width: number | null;
+  /** Where the muzzle lies in the side view: share of the cell's width from its left edge. */
+  readonly muzzleAt: number;
 }
 
 export const RIFLE_FOLDER = 'weapons/';
@@ -45,6 +66,19 @@ export const FALLBACK_MANIFEST: RifleManifest = {
   reloadEvents: { magOut: 0.4, magIn: 1.4, charge: 1.9, ready: 2.2 },
   draw: null,
   inspect: null,
+  cues: {
+    fire: [
+      { name: 'shot', time: 0 },
+      { name: 'eject', time: 0.03 },
+    ],
+    reload: [
+      { name: 'mag_out', time: 0.4 },
+      { name: 'mag_in', time: 1.4 },
+      { name: 'charge', time: 1.9 },
+      { name: 'ready', time: 2.2 },
+    ],
+  },
+  statedDurations: {},
   extras: { casing: null, spareMagazine: null, muzzleFlash: null },
   placeholder: true,
   ejectDirection: [0.86, 0.43, 0.26],
@@ -61,7 +95,9 @@ class Reader {
   readonly problems: string[] = [];
 
   private bad(path: string, wanted: string, value: unknown): void {
-    this.problems.push(`${path} must be ${wanted}, got ${value === undefined ? 'nothing' : JSON.stringify(value)}`);
+    this.problems.push(
+      `${path} must be ${wanted}, got ${value === undefined ? 'nothing' : JSON.stringify(value)}`,
+    );
   }
 
   object(parent: Json, key: string, path: string): Json {
@@ -105,6 +141,55 @@ class Reader {
 function extraFile(value: unknown): string | null {
   const name = isObject(value) ? (value.file ?? value.url) : value;
   return typeof name === 'string' && name !== '' ? `${RIFLE_FOLDER}${name}` : null;
+}
+
+const positive = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
+
+function spareMagazine(value: unknown): RifleManifest['extras']['spareMagazine'] {
+  const url = extraFile(value);
+  if (!url) return null;
+  const round = isObject(value) ? value.roundNode : null;
+  return { url, roundNode: typeof round === 'string' ? round : null };
+}
+
+function flashSheet(value: unknown): FlashSheet | null {
+  const url = extraFile(value);
+  if (!url) return null;
+  const more = isObject(value) ? value : {};
+  const rows = positive(more.rows);
+  const muzzleAt = positive(more.sideMuzzleU) ?? 0;
+  return {
+    url,
+    rows: rows === null ? null : Math.max(1, Math.round(rows)),
+    front: positive(more.frontSizeM),
+    length: positive(more.sideLengthM),
+    width: positive(more.sideWidthM),
+    muzzleAt: muzzleAt < 0.5 ? muzzleAt : 0,
+  };
+}
+
+/** Everything listed under `events`, whatever its name; entries that are no time are left out. */
+function readCues(clips: Json): CueSheet {
+  const sheet: Record<string, Array<{ name: string; time: number }>> = {};
+  for (const [clip, content] of Object.entries(clips)) {
+    if (!isObject(content) || !isObject(content.events)) continue;
+    sheet[clip] = Object.entries(content.events)
+      .flatMap(([name, time]) =>
+        typeof time === 'number' && Number.isFinite(time) && time >= 0 ? [{ name, time }] : [],
+      )
+      .sort((a, b) => a.time - b.time);
+  }
+  return sheet;
+}
+
+function statedDurations(clips: Json): Record<string, number> {
+  const stated: Record<string, number> = {};
+  for (const [clip, content] of Object.entries(clips)) {
+    const length = isObject(content) ? positive(content.duration) : null;
+    if (length !== null) stated[clip] = length;
+  }
+  return stated;
 }
 
 /** Throws an Error that lists every problem when the file cannot be used. */
@@ -170,10 +255,12 @@ export function parseRifleMeta(json: unknown): RifleManifest {
     reloadEvents,
     draw,
     inspect,
+    cues: readCues(clips),
+    statedDurations: statedDurations(clips),
     extras: {
       casing: extraFile(extras.casing),
-      spareMagazine: extraFile(extras.spareMagazine),
-      muzzleFlash: extraFile(extras.muzzleFlash),
+      spareMagazine: spareMagazine(extras.spareMagazine),
+      muzzleFlash: flashSheet(extras.muzzleFlash),
     },
     placeholder: json.placeholder === true,
     ejectDirection: [ejectDirection[0] / length, ejectDirection[1] / length, ejectDirection[2] / length],

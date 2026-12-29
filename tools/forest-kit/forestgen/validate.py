@@ -167,6 +167,10 @@ def check_geometry(m, H, R):
             trunks += [(x, z, 0.0) for x, z in r[:, [0, 2]]]
         if mid in ("rock_a", "rock_b"):
             trunks += [(x, z, 1.0) for x, z in r[:, [0, 2]]]
+    br = [r[0, [0, 2]] for k, r in iter_instances(m) if k.startswith("bridge")]
+    if br:
+        d = min(float(np.hypot(r[:, 0] - br[0][0], r[:, 2] - br[0][1]).min()) for k, r in iter_instances(m) if cat[k] == "tree")
+        R.check(d >= 5 + 6 * 0.6, "trees keep away from the bridge", f"nearest trunk {d:.1f} m from its middle")
     R.check(worst <= 0.002, "instance y equals the ground height", f"worst {worst * 1000:.2f} mm")
     R.check(not wet, "nothing but reeds and small stones stands in water", wet)
     R.check(not on_trail, "trails are free of objects", on_trail)
@@ -312,6 +316,50 @@ def check_targets(m, H, W, R):
         R.check(bool(good), f"target {k} at ({x1:.0f}, {z1:.0f}) has a clear sightline", f"{math.hypot(x1 - sp[0], z1 - sp[2]):.0f} m from the spawn; {len(good)} firing spots in the clearing or on trails, {min(good):.0f}-{max(good):.0f} m away" if good else "")
     far = sorted(math.hypot(t["position"][0] - sp[0], t["position"][2] - sp[2]) for t in m["gameplay"]["targets"])
     R.check(15 <= far[0] and far[-1] <= 60, "targets are 15-60 m from the spawn", ", ".join(f"{d:.0f}" for d in far))
+    # range targets: seen from the spawn POINT, in front of the player, turned to face it; and room around every target
+    face = m["gameplay"]["spawn"]["yaw"]
+    body = []                                              # x, z, radius of everything that would stand in the way of a 1 m target
+    low = []                                               # the same for things without colliders that hide a target: x, z, radius, height
+    for mid, r in iter_instances(m):
+        c = m["models"][mid]
+        if mid.startswith("bridge") or c["category"] == "groundcover":
+            if mid in ("grass_tuft_b", "reed_a"):
+                low += [(a[0], a[2], 0.3 * a[4], c["bounds"]["height_m"] * a[4]) for a in r]
+            continue
+        cyl = [s["radius"] for s in c["colliders"] if s["type"] == "cylinder"]
+        rad = cyl[0] if c["category"] == "tree" and cyl else c["bounds"]["radius_m"]
+        body += [(a[0], a[2], rad * a[4]) for a in r]
+        if c["category"] == "bush" or "pine" in mid:
+            low += [(a[0], a[2], (0.75 if c["category"] == "bush" else 0.85) * c["bounds"]["radius_m"] * a[4], 9.0) for a in r]
+    body, low = np.array(body), np.array(low)
+    seen, tt = [], np.linspace(0, 1, 200)
+    for k, tg in enumerate(m["gameplay"]["targets"]):
+        x1, y1, z1 = tg["position"]
+        gap = float((np.hypot(body[:, 0] - x1, body[:, 1] - z1) - body[:, 2]).min())
+        R.check(gap >= 1.0, f"target {k}: 1 m of room to the nearest trunk, rock, bush or log", f"{gap:.2f} m")
+        e = 0.5
+        sl = math.degrees(math.atan(math.hypot(float(height_at(H, m, x1 + e, z1) - height_at(H, m, x1 - e, z1)), float(height_at(H, m, x1, z1 + e) - height_at(H, m, x1, z1 - e)))))
+        R.check(sl <= 15.0, f"target {k}: ground not steep", f"{sl:.1f} deg")
+        if not tg.get("visible_from_spawn"):
+            continue
+        dx, dz = x1 - sp[0], z1 - sp[2]
+        d = math.hypot(dx, dz)
+        off = math.degrees((math.atan2(dx, dz) - face + math.pi) % (2 * math.pi) - math.pi)
+        turn = math.degrees((tg["yaw"] - math.atan2(-dx, -dz) + math.pi) % (2 * math.pi) - math.pi)
+        eye = sp[1] + 1.7
+        line = eye + (y1 + 0.9 - eye) * tt                 # to 0.9 m above the foot of the target: its lower edge
+        gx, gz = sp[0] + dx * tt, sp[2] + dz * tt
+        ground = bool((height_at(H, m, gx, gz)[4:-3] < line[4:-3] - 0.10).all())
+        f = np.clip(((body[:, 0] - sp[0]) * dx + (body[:, 1] - sp[2]) * dz) / d ** 2, 0, 1)
+        trunks = bool((np.hypot(body[:, 0] - sp[0] - f * dx, body[:, 1] - sp[2] - f * dz) >= body[:, 2] + 0.5).all())
+        f = np.clip(((low[:, 0] - sp[0]) * dx + (low[:, 1] - sp[2]) * dz) / d ** 2, 0, 1)
+        near = np.hypot(low[:, 0] - sp[0] - f * dx, low[:, 1] - sp[2] - f * dz) < low[:, 2] + 0.35
+        top = height_at(H, m, low[:, 0], low[:, 1]) + low[:, 3]
+        soft = not bool((near & (top > eye + (y1 + 0.9 - eye) * f)).any())
+        ok = ground and trunks and soft and abs(off) <= 45 and abs(turn) <= 30
+        R.check(ok, f"target {k}: seen from the spawn point", f"{d:.1f} m, {off:+.0f} deg off the spawn direction, turned {abs(turn):.0f} deg" + ("" if ok else f"; ground {ground}, trunks {trunks}, bushes/pines/tall grass {soft}"))
+        seen.append(d)
+    R.check(len(seen) >= 4, "at least four targets are seen from the spawn point", ", ".join(f"{d:.0f} m" for d in sorted(seen)))
 
 
 def check_horizon(m, H, W, reach, R, need=1.0):

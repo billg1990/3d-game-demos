@@ -1,151 +1,120 @@
-"""Measures the EXPORTED clips (re-imported from the GLB) next to their UAL counterparts and prints a markdown table.
+"""The path of the blade tip in the attacks: a table, and a picture seen from above and from behind.
 
-  python measure.py <dir with clips_codegen.glb> [--md table.md]
+  python measure.py CLIPS.glb [clip ...] [--plot tip_path.jpg]
 
-wrap     largest gap between the last and first frame of hands, feet, head (cm), and that gap / the median frame step
-kink     largest change of joint speed across the loop seam / largest ordinary frame-to-frame change (<= 1 is seamless)
-slide    drift of a planted heel or ball (cm per stance) when the body moves at the stated ground speed
-low      lowest skinned vertex over the clip (cm; negative = below the ground)
-float    loops with ground contact: highest value of the lowest vertex while a foot should be down (cm)
-spin     largest rotation of one joint relative to its parent (deg/s) and which joint
+Per attack: tip speed, height and direction of the tip over the hit window, whether the edge leads, how far the planted feet
+drift, and the wrist angles.  Hit windows come from the .json next to the clip file (else the 15 m/s rule).
+Loops, ground speed, sliding feet and pops are measured by ../qa/anim_metrics.py, distances to the armour by clearance.py.
 """
 import argparse
-import os
+import json
 import sys
+from pathlib import Path
+
 import numpy as np
+from PIL import Image, ImageDraw, ImageFont
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import motion
-import rig_cache
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE.parent), str(HERE)]
+from charlib import measure as charmeasure  # noqa: E402
+import clearance  # noqa: E402
+import preview  # noqa: E402
 
-KEY = ["DEF-hand.L", "DEF-hand.R", "DEF-foot.L", "DEF-foot.R", "DEF-head"]
+INK, GRID, PALE, HOT, BODY = (40, 42, 46), (214, 214, 208), (150, 156, 166), (208, 62, 38), (120, 128, 140)
 
 
-def sample_glb(path, rig):
-    import bpy
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.context.scene.render.fps = motion.FPS
-    bpy.ops.import_scene.gltf(filepath=path)
-    arm = [o for o in bpy.data.objects if o.type == "ARMATURE"][0]
-    err = max((arm.data.bones[n].head_local - __import__("mathutils").Vector(rig.head[n])).length for n in rig.names)
-    axes = max(np.abs(np.array(arm.data.bones[n].matrix_local.to_3x3()) - rig.rest[n]).max() for n in rig.names)
-    print(os.path.basename(path), "rest pose vs canonical: joints %.2e m, axes %.2e" % (err, axes))
-    out = {}
-    for name, c in motion.CLIPS.items():
-        a = bpy.data.actions[name]
-        arm.animation_data_create()
-        for t in arm.animation_data.nla_tracks:
-            t.mute = True
-        arm.animation_data.action = a
-        arm.animation_data.action_slot = a.slots[0]
-        lo, hi = a.frame_range
-        assert round(hi - lo) == c.frames, (name, lo, hi)
-        Ds, Ps = [], []
-        for f in range(int(round(lo)), int(round(hi)) + 1):
-            bpy.context.scene.frame_set(f)
-            Ds.append([np.array(arm.pose.bones[n].matrix.to_3x3().normalized())
-                       @ np.array(arm.data.bones[n].matrix_local.to_3x3().normalized()).T for n in rig.names])
-            Ps.append([list(arm.pose.bones[n].matrix.translation) for n in rig.names])
-        out[name] = dict(fps=motion.FPS, D=np.array(Ds), P=np.array(Ps), source="codegen")
-        s = motion.sample(rig, c)
-        d = np.linalg.norm(s["P"] - out[name]["P"], axis=2).max()
-        assert d < 1e-3, f"{name}: exported joints differ from the source motion by {d} m"
+def window(path, name, speed, fps):
+    side = Path(path).with_suffix(".json")
+    if side.exists():
+        data = json.loads(side.read_text())
+        row = data.get("clips", data).get(name, {})
+        if "hit_start_s" in row:
+            return row["hit_start_s"], row["hit_end_s"]
+    hot = np.nonzero(speed > 15)[0]
+    return hot[0] / fps, hot[-1] / fps
+
+
+def foot_drift(rig, clip):
+    """Largest horizontal travel of a ball of the foot while it is down (cm), left and right, stretch by stretch."""
+    p = charmeasure.foot_points(rig, clip)[:, :, 1]
+    out = []
+    for s in range(2):
+        worst, start = 0.0, None
+        for i in range(len(clip)):
+            if p[i, s, 1] < .012:
+                start = i if start is None else start
+                worst = max(worst, float(np.linalg.norm(p[i, s, [0, 2]] - p[start, s, [0, 2]])))
+            else:
+                start = None
+        out.append(100 * worst)
     return out
 
 
-def contacts(rig, s, foot):
-    """Heel and ball positions; planted = within 1 cm of their height in the flat rest pose."""
-    ix = {n: i for i, n in enumerate(rig.names)}
-    a, b = ix["DEF-foot." + foot], ix["DEF-toe." + foot]
-    from rigpose import HEEL
-    heel = s["P"][:, a] + s["D"][:, a] @ HEEL
-    ball = s["P"][:, b]
-    return [(heel, heel[:, 2] < .001 + .012), (ball, ball[:, 2] < rig.head["DEF-toe." + foot][2] + .012)]
+def row(path, rig, clip):
+    speed, tip, edge = charmeasure.swing(rig, clip)
+    a, b = window(path, clip.name, speed, clip.fps)
+    hit = slice(int(round(a * clip.fps)), int(round(b * clip.fps)) + 1)
+    turn = np.degrees(np.unwrap(np.arctan2(tip[hit, 0], tip[hit, 2])))
+    _, rot = rig.fk(clip.q, clip.t)
+    twist, ext, ulnar = clearance.arm_angles(rig, rot)
+    drift = foot_drift(rig, clip)
+    print(f"{clip.name:<10} {clip.length:.2f} s  hit {a:.3f}-{b:.3f} s: tip {speed[hit].min():.0f}..{speed.max():.0f} m/s, height "
+          f"{tip[hit, 1].min():.2f}..{tip[hit, 1].max():.2f} m, sweeps {abs(turn[-1] - turn[0]):.0f} deg to the "
+          f"{'left' if turn[-1] > turn[0] else 'right'}, reach {np.hypot(tip[hit, 0], tip[hit, 2]).max():.2f} m, edge leads {edge[hit].min():+.2f}..{edge[hit].max():+.2f}; "
+          f"feet drift L {drift[0]:.1f} R {drift[1]:.1f} cm; twist {twist.min():.0f}..{twist.max():.0f}, wrist {ext.min():.0f}..{ext.max():.0f} / {ulnar.min():.0f}..{ulnar.max():.0f}")
+    return tip, hit
 
 
-def natural_speed(rig, s):
-    v = []
-    for f in "LR":
-        p, on = contacts(rig, s, f)[1]
-        both = on[1:] & on[:-1]
-        v += list((np.diff(p[:, 1]) * s["fps"])[both])
-    return float(np.median(v))
-
-
-def slide(rig, s, speed):
-    worst = 0.0
-    for f in "LR":
-        for p, on in contacts(rig, s, f):
-            q = p[:, :2].copy()
-            q[:, 1] -= speed * np.arange(len(q)) / s["fps"]      # body moves towards -Y
-            i = 0
-            while i < len(q):
-                if on[i]:
-                    j = i
-                    while j + 1 < len(q) and on[j + 1]:
-                        j += 1
-                    seg = q[i:j + 1]
-                    worst = max(worst, float(np.linalg.norm(seg.max(0) - seg.min(0))))
-                    i = j
-                i += 1
-    return worst * 100
-
-
-def metrics(rig, mesh, name, s):
-    c = motion.CLIPS[name]
-    fps, P, D = s["fps"], s["P"], s["D"]
-    ix = {n: i for i, n in enumerate(rig.names)}
-    r = dict(clip=name, set=s["source"], length=round((len(P) - 1) / fps, 3), fps=int(fps), frames=len(P) - 1)
-    K = P[:, [ix[k] for k in KEY]]
-    if c.loop:
-        step = np.linalg.norm(np.diff(K, axis=0), axis=2)
-        gap = np.linalg.norm(K[-1] - K[0], axis=1).max()
-        r["wrap"] = "%.2f / %.2f" % (gap * 100, gap / max(np.median(step.max(1)), 1e-9))
-        v = np.diff(K, axis=0)
-        acc = np.linalg.norm(np.diff(v, axis=0), axis=2).max()
-        r["kink"] = "%.2f" % (np.linalg.norm(v[0] - v[-1], axis=1).max() / max(acc, 1e-9))
-    if c.speed:
-        v = c.speed if s["source"] == "codegen" else natural_speed(rig, s)
-        r["speed"] = "%.2f" % v
-        r["slide"] = "%.2f" % slide(rig, s, v)
-    elif name in ("idle", "land"):
-        r["slide"] = "%.2f" % slide(rig, s, 0)
-    low = np.array([rig_cache.skin(rig, mesh, D[i], P[i])[:, 2].min() for i in range(len(P))]) * 100
-    r["low"] = "%.1f" % low.min()
-    if name in ("idle", "walk", "land", "attack_1", "attack_2"):
-        r["float"] = "%.1f" % low.max()
-    best = (0, "")
-    for n in rig.names[1:]:
-        if "f_" in n or "thumb" in n:
-            continue
-        p = ix[rig.parent[n]]
-        L = np.einsum("tji,tjk->tik", D[:, p], D[:, ix[n]])
-        R = np.einsum("tji,tjk->tik", L[:-1], L[1:])
-        w = np.degrees(np.arccos(np.clip((np.trace(R, axis1=1, axis2=2) - 1) / 2, -1, 1))) * fps
-        if w.max() > best[0]:
-            best = (float(w.max()), n.replace("DEF-", "") + " f%d" % w.argmax())
-    r["spin"] = "%d (%s)" % best
-    return r
+def plot(items, out, size=430):
+    """One column per clip: the tip from above (camera at the bottom) and from behind."""
+    font = ImageFont.load_default(size=13)
+    img = Image.new("RGB", (size * len(items), size * 2), (250, 250, 247))
+    d = ImageDraw.Draw(img)
+    for k, (rig, clip, tip, hit) in enumerate(items):
+        pos, _ = rig.fk(clip.q, clip.t)
+        grip = pos[:, rig.index["weapon_r"]]
+        for r, (title, u, v, cy) in enumerate((("from above (camera below)", 0, 2, .56), ("from behind", 0, 1, .87))):
+            zoom = size / 3.9
+            def at(p):   # the character's left is +X and lies on the left of a camera behind it
+                return (k * size + size / 2 - p[u] * zoom, r * size + size * cy - p[v] * zoom)
+            for m in range(-2, 3):
+                x = k * size + size / 2 + m * zoom
+                d.line([(x, r * size + 24), (x, (r + 1) * size - 4)], fill=GRID)
+                y = r * size + size * cy - m * zoom
+                if r * size + 24 < y < (r + 1) * size:
+                    d.line([(k * size + 4, y), ((k + 1) * size - 4, y)], fill=GRID)
+            joints = ("DEF-head", "DEF-upper_arm.L", "DEF-upper_arm.R", "DEF-foot.L", "DEF-foot.R")
+            mid = (hit.start + hit.stop) // 2
+            for j in joints:
+                x, y = at(pos[mid, rig.index[j]])
+                w = 12 if j == "DEF-head" else 7
+                d.ellipse([x - w, y - w, x + w, y + w], outline=BODY, width=2)
+            for i in range(0, len(clip)):
+                inside = hit.start <= i < hit.stop
+                d.line([at(grip[i]), at(tip[i])], fill=(236, 178, 166) if inside else (226, 228, 228), width=2)
+            for i in range(len(clip) - 1):
+                inside = hit.start <= i < hit.stop - 1
+                d.line([at(tip[i]), at(tip[i + 1])], fill=HOT if inside else PALE, width=4 if inside else 2)
+            for i in range(0, len(clip), 1):
+                x, y = at(tip[i])
+                d.ellipse([x - 2, y - 2, x + 2, y + 2], fill=HOT if hit.start <= i < hit.stop else PALE)
+                if i in (0, hit.start, hit.stop - 1, len(clip) - 1):
+                    d.text((x + 5, y - 6), f"{i / clip.fps:.2f} s", fill=INK, font=font)
+            d.text((k * size + 8, r * size + 5), f"{clip.name}, {title}; grid 1 m; red = hit window", fill=INK, font=font)
+    img.save(out, quality=88)
+    print(out)
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("dir"); ap.add_argument("--md")
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("glb", type=Path)
+    ap.add_argument("clips", nargs="*")
+    ap.add_argument("--plot", type=Path)
     a = ap.parse_args()
-    rig, mesh = rig_cache.load_rig()
-    ours = sample_glb(os.path.join(a.dir, "clips_codegen.glb"), rig)
-    sample_glb(os.path.join(a.dir, "clips_codegen_rig_only.glb"), rig)
-    ref = rig_cache.load_reference()
-    cols = ["clip", "set", "length", "fps", "wrap", "kink", "speed", "slide", "low", "float", "spin"]
-    lines = ["| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
-    for n in motion.CLIPS:
-        for s in (ours[n], ref.get(n)):
-            if s:
-                r = metrics(rig, mesh, n, s)
-                lines.append("| " + " | ".join(str(r.get(k, "-")) for k in cols) + " |")
-    print("\n".join(lines))
-    if a.md:
-        open(a.md, "w").write("\n".join(lines) + "\n")
+    rig, clips = preview.load_clips(a.glb)
+    items = [(rig, clips[n], *row(a.glb, rig, clips[n])) for n in (a.clips or [n for n in clips if n.startswith("attack")])]
+    if a.plot:
+        plot(items, a.plot)
 
 
 if __name__ == "__main__":

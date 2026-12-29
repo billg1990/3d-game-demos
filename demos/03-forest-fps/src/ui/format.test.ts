@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   ammoLevel,
   fadeOut,
-  missingArtText,
+  missingArt,
   reloadSegments,
+  rifleStandIn,
   sensitivityFactor,
   spreadToPixels,
   type ReloadTimes,
@@ -25,7 +26,13 @@ describe('spreadToPixels', () => {
 
 describe('ammunition', () => {
   it('warns from a quarter of the magazine down', () => {
-    expect([30, 8, 7, 1, 0].map((n) => ammoLevel(n, 30))).toEqual(['normal', 'normal', 'low', 'low', 'empty']);
+    expect([30, 8, 7, 1, 0].map((n) => ammoLevel(n, 30))).toEqual([
+      'normal',
+      'normal',
+      'low',
+      'low',
+      'empty',
+    ]);
     expect(ammoLevel(5, 20)).toBe('low');
   });
 });
@@ -54,11 +61,28 @@ describe('small texts and curves', () => {
     expect(sensitivityFactor(0.0022 * 1.449, 0.0022)).toBe(1.45);
   });
 
-  it('counts missing art files only', () => {
-    expect(missingArtText([])).toBeNull();
-    expect(missingArtText(['console.warn: something else'])).toBeNull();
-    expect(missingArtText(['missing asset: a.png'])).toMatch(/^1 art file /);
-    expect(missingArtText(['missing asset: a.png', 'x', 'missing asset: b.png'])).toMatch(/^2 art files /);
+  it('names missing art, and counts other missing files', () => {
+    expect(missingArt('kit', null, [])).toEqual([]);
+    expect(missingArt('builtin', null, [])).toEqual(['Forest art missing: a generated forest is shown']);
+    expect(missingArt('builtin', 'box', ['missing asset: weapons/rifle.glb'])).toEqual([
+      'Forest art missing: a generated forest is shown',
+      'Rifle art missing: a box rifle is shown',
+    ]);
+    expect(missingArt('kit', 'grey box', [])).toHaveLength(1);
+    expect(missingArt('kit', null, ['console.warn: something else'])).toEqual([]);
+    expect(missingArt('kit', null, ['missing asset: forest/a.png'])).toEqual([
+      '1 art file missing: stand-in in use',
+    ]);
+    const two = ['missing asset: forest/a.png', 'x', 'missing asset: weapons/b.png'];
+    expect(missingArt('kit', null, two)[0]).toMatch(/^2 art files /);
+  });
+
+  it('recognises the rifle from the debug lines', () => {
+    const weapon = (model: string) => rifleStandIn([{ system: 'weapon', info: { model } }]);
+    expect(weapon('weapons/rifle.glb')).toBeNull();
+    expect(weapon('weapons/rifle.glb (placeholder)')).toBe('grey box');
+    expect(weapon('box rifle (placeholder)')).toBe('box');
+    expect(rifleStandIn([])).toBeNull();
   });
 
   it('fades from 1 to 0', () => {

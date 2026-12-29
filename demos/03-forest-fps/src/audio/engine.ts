@@ -223,7 +223,13 @@ export class AudioEngine {
         master.volume.connect(meter);
         meter.connect(output);
       }
-      return { context, master, output, meter, ambience: new Ambience(context, master.ambience, bank, level) };
+      return {
+        context,
+        master,
+        output,
+        meter,
+        ambience: new Ambience(context, master.ambience, bank, level),
+      };
     } catch (error) {
       // A game without sound is better than no game.
       this.failed = true;

@@ -3,7 +3,11 @@ extends CharacterVisual
 ## A test double: an invisible character with known speeds and attack timings, so that the tests of
 ## the player do not change with the animation clips.
 
-var timing: Dictionary = {"duration": 0.9, "hit_start": 0.3, "hit_end": 0.45, "recover": 0.6}
+var first_timing: Dictionary = {"duration": 0.9, "hit_start": 0.3, "hit_end": 0.45, "chain": 0.6, "recover": 0.6}
+## Timing of the second attack, if it differs from the first.
+var second_timing: Dictionary = {}
+## Slowest and fastest ground speed the pretended legs can follow.
+var speed_limits := Vector2(0.0, 100.0)
 var speeds: Dictionary[StringName, float] = {&"walk": 1.4, &"run": 3.4, &"sprint": 5.0}
 var height: float = 1.8
 ## Everything the player told it, for the tests.
@@ -35,6 +39,7 @@ func _notification(what: int) -> void:
 func _physics_process(delta: float) -> void:
 	if _time < 0.0:
 		return
+	var timing: Dictionary = get_attack_timing(_index)
 	var before: float = _time
 	_time += delta
 	if before < timing.hit_start and _time >= timing.hit_start:
@@ -74,12 +79,20 @@ func is_attacking() -> bool:
 	return _time >= 0.0
 
 
-func get_attack_timing(_attack: int) -> Dictionary:
-	return timing
+func get_attack_timing(attack: int) -> Dictionary:
+	return second_timing if attack == 1 and not second_timing.is_empty() else first_timing
 
 
 func get_natural_speed(clip: StringName) -> float:
 	return speeds.get(clip, 0.0)
+
+
+func get_speed_limits() -> Vector2:
+	return speed_limits
+
+
+func get_character_info() -> Dictionary:
+	return {"name": get_character_name(), "file": "", "route": "", "made_by": "", "stand_in": true}
 
 
 func get_anim_state() -> StringName:

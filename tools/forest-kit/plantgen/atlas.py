@@ -3,8 +3,8 @@
 Drawn at 3x with numpy, reduced, then given two treatments that decide how it looks in a game:
   * the colour of transparent texels is filled from the nearest leaf (no fringes in mip maps);
   * the alpha edge is lopsided: hard inside, a soft ramp of a few texels outside. At full size the
-    0.5 contour is the painted outline; in smaller mips the ramp makes up for what averaging eats,
-    so thin blades do not vanish with distance.
+    0.5 contour is the painted outline; in smaller mips the ramp makes up for what averaging eats.
+    Blades of 14 texels survive without it; thin stems (cattail) need it.
 """
 
 import io
@@ -241,12 +241,12 @@ def grass(name, seed, count, half, low, high, lean, heads=0):
     for rank, i in enumerate(order):
         front = rank / max(count - 1, 1)
         f = xs[i]
-        foot = (w * 0.5 + f * w * 0.17, h * (1 - rng.uniform(0.07, 0.19)))      # narrow and ragged: a common foot line shows as a cut
+        foot = (w * 0.5 + f * w * 0.17, h * (1 - rng.uniform(0.10, 0.25)))      # narrow and ragged: a common foot line shows as a cut
         length = h * (rng.uniform(low, high) * (1 - 0.15 * f * f) - 0.06)
         angle = 90 - f * lean + rng.uniform(-6, 6)
         bend = -np.sign(f + rng.normal(0, 0.25)) * rng.uniform(8, 46)
         if i in head_at:
-            line = curve(foot, 90 - f * lean * 0.6, h * rng.uniform(0.70, 0.95), bend * 0.55, 13)
+            line = fitted(tile, foot, 90 - f * lean * 0.6, h * rng.uniform(0.62, 0.84), bend * 0.55, 13, PAD + 15)
             tile.ribbon(line, np.linspace(3.4, 2.4, 13), BASE, stalk, soft=3)
             for k in range(13):                                    # plume: short grains, alternate sides, thin at the end
                 u = 8.6 + 3.4 * k / 12

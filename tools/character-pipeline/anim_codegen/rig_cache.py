@@ -1,99 +1,112 @@
-"""Reads the canonical rig + mannequin from the UAL gltf (via bpy) into plain numpy, cached as .npz in a work dir.
+"""Reads a rig table (../rigs/*.json) and turns it into the solver's rig and into an empty skeleton file.
 
-`load_rig()` never touches animation data. `load_reference()` samples the UAL actions and is used ONLY by the comparison
-tools (preview.py, measure.py), never by the clip generator.
+A rig table lists, parents first, `name`, `parent`, `head`, `tail` and `z_axis` per bone in Blender space (metres, Z up,
+the character faces -Y, its left is +X, arms in a T-pose).  Nothing else is needed to build clips: no Blender, no
+third-party file.
 """
-import os
+import json
+import sys
+from pathlib import Path
+
 import numpy as np
 
-SCRATCH = "/tmp/claude-0/s/749146654476/scratchpad/characters-work"
-UAL = os.environ.get("UAL_GLTF", SCRATCH + "/dl/ual/glTF/AnimationLibrary_Godot_Standard.gltf")
-WORK = os.environ.get("ANIM_CODEGEN_WORK", SCRATCH + "/w04")
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE.parent), str(HERE)]
+from charlib import gltf_io as g  # noqa: E402
+import rigpose  # noqa: E402
 
-REFERENCE = {"idle": "Idle_Loop", "walk": "Walk_Loop", "run": "Jog_Fwd_Loop", "jump_start": "Jump_Start",
-             "fall": "Jump_Loop", "land": "Jump_Land", "attack_1": "Sword_Attack"}
-
-
-def import_ual():
-    import bpy
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.ops.import_scene.gltf(filepath=UAL)
-    for o in list(bpy.data.objects):
-        if o.name.startswith("Icosphere"):
-            bpy.data.objects.remove(o)
-    return bpy.data.objects["Rig"], bpy.data.objects["Mannequin"]
+DEFAULT_RIG = HERE.parent / "rigs/canonical_ual.json"
+WEAPON = "weapon_r"
+# Blender space -> glTF space.  Bones keep their own local axes, so rotations are only multiplied from the left.
+TO_GLTF = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float)
 
 
-def load_rig():
-    path = os.path.join(WORK, "rig.npz")
-    if not os.path.exists(path):
-        arm, me = import_ual()
-        bones = [b for b in arm.data.bones]
-        names = [b.name for b in bones]
-        mesh = me.data
-        mesh.calc_loop_triangles()
-        W = np.zeros((len(mesh.vertices), len(names)), np.float32)
-        gi = {g.index: names.index(g.name) for g in me.vertex_groups if g.name in names}
-        for i, v in enumerate(mesh.vertices):
-            for g in v.groups:
-                if g.group in gi:
-                    W[i, gi[g.group]] = g.weight
-        W /= W.sum(1, keepdims=True)
-        os.makedirs(WORK, exist_ok=True)
-        np.savez(path, names=names, parents=[b.parent.name if b.parent else "" for b in bones],
-                 heads=[list(b.head_local) for b in bones],
-                 rots=[[list(r) for r in b.matrix_local.to_3x3().normalized()] for b in bones],
-                 verts=[list(v.co) for v in mesh.vertices],
-                 tris=[list(t.vertices) for t in mesh.loop_triangles], weights=W)
-    z = np.load(path)
-    from rigpose import Rig
-    rig = Rig([dict(name=str(n), parent=str(p) or None, head=h, rot=r)
-               for n, p, h, r in zip(z["names"], z["parents"], z["heads"], z["rots"])])
-    return rig, dict(verts=z["verts"], tris=z["tris"], weights=z["weights"])
-
-
-def load_reference():
-    """{contract clip: dict(fps, D (frames, bones, 3, 3), P (frames, bones, 3))} sampled from the UAL actions."""
-    path = os.path.join(WORK, "reference.npz")
-    if not os.path.exists(path):
-        import bpy
-        arm, _ = import_ual()
-        sc = bpy.context.scene
-        out = {}
-        for ours, name in REFERENCE.items():
-            a = bpy.data.actions[name]
-            arm.animation_data_create()
-            arm.animation_data.action = a
-            arm.animation_data.action_slot = a.slots[0]
-            Ds, Ps = [], []
-            for f in range(int(round(a.frame_range[0])), int(round(a.frame_range[1])) + 1):
-                sc.frame_set(f)
-                Ds.append([np.array(arm.pose.bones[b.name].matrix.to_3x3().normalized())
-                           @ np.array(b.matrix_local.to_3x3().normalized()).T for b in arm.data.bones])
-                Ps.append([list(arm.pose.bones[b.name].matrix.translation) for b in arm.data.bones])
-            out[ours + "_D"], out[ours + "_P"] = np.array(Ds), np.array(Ps)
-        out["fps"] = sc.render.fps / sc.render.fps_base
-        np.savez(path, **out)
-    z = np.load(path)
-    return {k: dict(fps=float(z["fps"]), D=z[k + "_D"], P=z[k + "_P"], source=REFERENCE[k]) for k in REFERENCE}
-
-
-def skin(rig, mesh, D, P):
-    """Linear blend skinning. D, P: arrays in rig.names order for one pose."""
-    if "idx" not in mesh:   # keep the 4 strongest influences per vertex, as the exported file does
-        w = mesh["weights"]
-        ix = np.argsort(-w, axis=1)[:, :4]
-        ww = np.take_along_axis(w, ix, 1).astype(float)
-        mesh["idx"], mesh["w4"] = ix, ww / ww.sum(1, keepdims=True)
-        mesh["H"] = np.array([rig.head[n] for n in rig.names])
-    v, ix = mesh["verts"], mesh["idx"]
-    out = np.zeros_like(v)
-    for k in range(ix.shape[1]):
-        b = ix[:, k]
-        out += mesh["w4"][:, k, None] * (np.einsum("nij,nj->ni", D[b], v - mesh["H"][b]) + P[b])
+def read_table(path=DEFAULT_RIG):
+    """[{name, parent, head, rot}] with rot = the bone's local axes as columns (Y runs from head to tail)."""
+    out = []
+    for b in json.loads(Path(path).read_text())["bones"]:
+        if b["name"] == WEAPON:   # placed below from the grip, so that every rig holds the sword the same way
+            continue
+        y = rigpose.unit(np.array(b["tail"], float) - b["head"])
+        z = np.array(b["z_axis"], float)
+        z = rigpose.unit(z - y * (y @ z))
+        out.append(dict(name=b["name"], parent=b["parent"], head=np.array(b["head"], float), rot=np.column_stack([np.cross(y, z), y, z])))
     return out
 
 
-if __name__ == "__main__":
-    load_rig()
-    load_reference()
+def load_rig(path=DEFAULT_RIG):
+    return rigpose.Rig(read_table(path))
+
+
+def skeleton_gltf(rig, armature="Rig"):
+    """A glTF with the joints, one skin and `weapon_r`, no mesh: what the clips are written into."""
+    gltf = g.Gltf.empty("3d-game-demos character-pipeline/anim_codegen")
+    nodes = gltf.data["nodes"]
+    bones = [(n, rig.parent[n], rig.head[n], rig.rest[n]) for n in rig.names]
+    hand = "DEF-hand.R"
+    edge, blade = rigpose.EDGE_REST, rigpose.BLADE_REST
+    bones.append((WEAPON, hand, rig.head[hand] + rigpose.GRIP_OFFSET, np.column_stack([edge, blade, np.cross(edge, blade)])))
+    world, at, binds = {}, {}, []
+    for name, parent, head, rot in bones:
+        m = np.eye(4)
+        m[:3, :3], m[:3, 3] = TO_GLTF @ rot, TO_GLTF @ head
+        world[name] = m
+        local = m if parent is None else np.linalg.inv(world[parent]) @ m
+        at[name] = len(nodes)
+        nodes.append({"name": name, "translation": [round(float(v), 7) for v in local[:3, 3]],
+                      "rotation": [float(np.float32(v)) for v in g.qfrom_matrix(local[:3, :3])]})
+        if parent is not None:
+            nodes[at[parent]].setdefault("children", []).append(at[name])
+        bind = np.linalg.inv(m)
+        bind[3] = (0, 0, 0, 1)
+        binds.append(bind.T.ravel())
+    nodes.append({"name": armature, "children": [at["root"]]})
+    gltf.data["scenes"][0]["nodes"] = [len(nodes) - 1]
+    gltf.data["skins"] = [{"name": armature, "joints": list(at.values()),
+                           "inverseBindMatrices": gltf.add(np.array(binds, np.float32), "MAT4")}]
+    return gltf
+
+
+def to_clip(rig, skeleton, name, D, P, fps, loop):
+    """Solver output (rotation away from rest per bone, joint positions) as a glTF clip.  skeleton: charlib's Rig of the
+    file above."""
+    bones = skeleton.names
+    q = np.broadcast_to(skeleton.rest_q, (len(D), len(bones), 4)).copy()
+    t = np.broadcast_to(skeleton.rest_t, (len(D), len(bones), 3)).copy()
+    index = {n: i for i, n in enumerate(rig.names)}
+    hips = index["DEF-hips"]
+    for j, bone in enumerate(bones):
+        if bone == WEAPON:
+            continue
+        i, parent = index[bone], rig.parent[bone]
+        R = rig.rest[bone]
+        if parent is None:
+            q[:, j] = g.qfrom_matrix(np.einsum("ij,njk,kl->nil", TO_GLTF, D[:, i], R))
+        else:
+            up = np.einsum("nij,jk->nik", D[:, index[parent]], rig.rest[parent])
+            q[:, j] = g.qfrom_matrix(np.einsum("nji,njk,kl->nil", up, D[:, i], R))
+        if bone == "DEF-hips":
+            t[:, j] = (P[:, hips] - rig.head["root"]) @ rig.rest["root"]
+    return g.Clip(name, fps, g.qcontinuous(q), t, bones, loop)
+
+
+def from_clip(rig, clip):
+    """The reverse: a glTF clip on this rig -> (D, P) arrays in rig.names order, Blender space."""
+    head = np.array([rig.head[n] for n in rig.names])
+    rest = np.array([rig.rest[n] for n in rig.names])
+    index = {n: i for i, n in enumerate(rig.names)}
+    D, P = np.zeros((len(clip), len(head), 3, 3)), np.zeros((len(clip), len(head), 3))
+    local = g.qto_matrix(clip.q)
+    for i, n in enumerate(rig.names):
+        j = clip.bones.index(n)
+        if rig.parent[n] is None:
+            D[:, i], P[:, i] = TO_GLTF.T @ local[:, j] @ rest[i].T, clip.t[:, j] @ TO_GLTF
+            continue
+        p = index[rig.parent[n]]
+        up = D[:, p] @ rest[p]
+        D[:, i] = up @ local[:, j] @ rest[i].T
+        if n == "DEF-hips":
+            P[:, i] = P[:, p] + np.einsum("nij,nj->ni", up, clip.t[:, j])
+        else:
+            P[:, i] = P[:, p] + D[:, p] @ (head[i] - head[p])
+    return D, P

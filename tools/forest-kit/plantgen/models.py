@@ -108,7 +108,7 @@ def grass_tuft_a(style="quads"):
         out = flat(a)
         across = unit(np.cross(out, UP) + 0.35 * rng.uniform(-1, 1) * out)
         root = out * rng.uniform(0.02, 0.07) + across * rng.uniform(-0.06, 0.06)
-        lean = (rng.uniform(6, 13), rng.uniform(16, 32))
+        lean = (rng.uniform(4, 10), rng.uniform(14, 30))
         if style == "quads":
             lean = (lean[0] + 0.42 * lean[1], 0)                   # same reach, straight
         card(p, f"grass_a{k % 3}", root, across, out, rng.uniform(0.41, 0.48), rng.uniform(0.34, 0.38), *lean, 0.92, n=2 if style == "quads" else 3, mirror=k % 2 == 1)

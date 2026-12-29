@@ -1,7 +1,7 @@
 /** Bottom right: rounds left, magazine size, rifle name, fire mode, and the reload bar. */
 import type { GameContext, ReloadStage } from '../core/contracts';
 import { add, classOf, onChange, textOf } from './dom';
-import { ammoLevel, reloadSegments, type ReloadTimes } from './format';
+import { ammoLevel, RELOAD_STAGES, reloadSegments, type ReloadTimes } from './format';
 
 /** The full bar stays this long after the reload. */
 const DONE_SECONDS = 0.35;
@@ -11,7 +11,7 @@ const STUCK_SECONDS = 6;
 export interface AmmoDisplay {
   /** Reads the rifle's metadata; without it the display learns the capacity from the counter. */
   load(): Promise<void>;
-  update(dt: number): void;
+  update(): void;
   texts(): { ammo: string; capacity: string; mode: string; rifle: string; prompt: string };
   /** How full the reload bar is, per segment; null while it is hidden. */
   reloadBar(): number[] | null;
@@ -27,7 +27,7 @@ function numberAt(source: unknown, ...path: string[]): number | null {
 }
 
 export function createAmmoDisplay(ctx: GameContext, parent: HTMLElement): AmmoDisplay {
-  const { events, weapon } = ctx;
+  const { events, time, weapon } = ctx;
   const root = add(parent, 'div', 'ammo');
   const prompt = add(root, 'div', 'ammo-prompt', 'R - reload');
   const bar = add(root, 'div', 'reload-bar');
@@ -45,22 +45,25 @@ export function createAmmoDisplay(ctx: GameContext, parent: HTMLElement): AmmoDi
   const showLow = classOf(root, 'low');
   const showPrompt = classOf(prompt, 'visible');
   const showBar = classOf(bar, 'visible');
-  const showFill = fills.map((fill) => onChange<number>((part) => (fill.style.transform = `scaleX(${part})`)));
+  const showFill = fills.map((fill) =>
+    onChange<number>((part) => (fill.style.transform = `scaleX(${part})`)),
+  );
 
   let capacity: number | null = null;
   let times: ReloadTimes | null = null;
   let stage: ReloadStage | null = null;
-  /** Seconds since the reload started, and until the bar disappears. */
-  let reloadTime = 0;
-  let barLeft = 0;
+  /** Simulated time at which the reload started, and at which the bar disappears. */
+  let reloadStart = 0;
+  let barUntil = 0;
   let segments = [0, 0, 0, 0];
   let mostSeen = 0;
+  const barVisible = () => time.sim < barUntil;
 
   events.on('weapon:firemode', ({ automatic }) => (mode.textContent = automatic ? 'AUTO' : 'SEMI'));
   events.on('weapon:reload', (event) => {
-    if (event.stage === 'start') reloadTime = 0;
+    if (event.stage === 'start') reloadStart = time.sim;
     stage = event.stage;
-    barLeft = stage === 'ready' ? DONE_SECONDS : STUCK_SECONDS;
+    barUntil = time.sim + (stage === 'ready' ? DONE_SECONDS : STUCK_SECONDS);
   });
 
   return {
@@ -69,14 +72,11 @@ export function createAmmoDisplay(ctx: GameContext, parent: HTMLElement): AmmoDi
       capacity = numberAt(meta, 'magazineCapacity');
       const name = typeof meta === 'object' && meta !== null && 'name' in meta ? meta.name : null;
       if (typeof name === 'string' && name) rifle.textContent = name;
-      const [magOut, magIn, charge, ready] = ['mag_out', 'mag_in', 'charge', 'ready'].map((event) =>
-        numberAt(meta, 'clips', 'reload', 'events', event),
-      );
-      if (magOut != null && magIn != null && charge != null && ready != null) {
-        times = [magOut, magIn, charge, ready];
-      }
+      const stages = RELOAD_STAGES.map((name) => numberAt(meta, 'clips', 'reload', 'events', name) ?? NaN);
+      const [magOut = NaN, magIn = NaN, charge = NaN, ready = NaN] = stages;
+      if (!stages.some(Number.isNaN)) times = [magOut, magIn, charge, ready];
     },
-    update(dt) {
+    update() {
       const { ammo } = weapon;
       mostSeen = Math.max(mostSeen, ammo);
       const full = capacity ?? mostSeen;
@@ -85,12 +85,11 @@ export function createAmmoDisplay(ctx: GameContext, parent: HTMLElement): AmmoDi
       showSize(`/ ${full}`);
       showLow(level !== 'normal');
 
-      reloadTime += dt;
-      barLeft = Math.max(0, barLeft - dt);
-      showBar(barLeft > 0);
-      showPrompt(level === 'empty' && barLeft === 0);
-      if (barLeft > 0) {
-        segments = reloadSegments(stage, reloadTime, times);
+      const reloading = barVisible();
+      showBar(reloading);
+      showPrompt(level === 'empty' && !reloading);
+      if (reloading) {
+        segments = reloadSegments(stage, time.sim - reloadStart, times);
         segments.forEach((part, i) => showFill[i]!(Math.round(part * 100) / 100));
       }
     },
@@ -101,6 +100,6 @@ export function createAmmoDisplay(ctx: GameContext, parent: HTMLElement): AmmoDi
       rifle: rifle.textContent,
       prompt: prompt.classList.contains('visible') ? prompt.textContent : '',
     }),
-    reloadBar: () => (barLeft > 0 ? segments : null),
+    reloadBar: () => (barVisible() ? segments : null),
   };
 }

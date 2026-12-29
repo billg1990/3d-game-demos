@@ -1,11 +1,12 @@
 /** Connects browser events to an `InputCore`. Holds no game logic. */
-import { KEY_BINDINGS, MOUSE_BINDINGS, SHELL_ACTIONS } from './bindings';
+import { KEY_BINDINGS, mouseAction, MOUSE_BINDINGS, SHELL_ACTIONS } from './bindings';
 import type { InputCore } from './inputCore';
 
 /** Starts listening; returns a function that stops. */
 export function attachDomInput(core: InputCore): () => void {
   const abort = new AbortController();
   const options = { signal: abort.signal };
+  const mac = /mac/i.test(navigator.platform);
 
   document.addEventListener(
     'keydown',
@@ -40,7 +41,7 @@ export function attachDomInput(core: InputCore): () => void {
   document.addEventListener(
     'mousedown',
     (event) => {
-      const action = MOUSE_BINDINGS[event.button];
+      const action = mouseAction(event.button, event.ctrlKey, mac);
       if (action && core.pointerLocked) core.press(action, `mouse${event.button}`);
     },
     options,
@@ -48,8 +49,8 @@ export function attachDomInput(core: InputCore): () => void {
   document.addEventListener(
     'mouseup',
     (event) => {
-      const action = MOUSE_BINDINGS[event.button];
-      if (action) core.release(action, `mouse${event.button}`);
+      // Ctrl may have been pressed or let go since the button went down: release whatever it holds.
+      for (const action of Object.values(MOUSE_BINDINGS)) core.release(action, `mouse${event.button}`);
     },
     options,
   );

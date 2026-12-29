@@ -11,8 +11,11 @@ extends RefCounted
 
 ## Samples per cycle.
 const SAMPLES: int = 60
-## A foot this close to its lowest point (metres, for a 1.8 m figure) counts as planted.
-const PLANTED_HEIGHT_M: float = 0.02
+## A sole this close to the ground (metres, for a 1.8 m figure) counts as planted.
+const PLANTED_HEIGHT_M: float = 0.03
+## A planted foot's speed may be this far off the ground's (share of it) before the moment counts as
+## landing or leaving and not as standing.
+const STANDING_SHARE: float = 0.25
 ## Foot speeds within this factor of each other count as the same speed.
 const SAME_SPEED: float = 1.25
 ## The blade cuts while its tip moves faster than this share of its top speed in the clip.
@@ -25,6 +28,9 @@ var rig: RigShape
 var _planted_height: float
 ## Animation -> [rotation track per bone, position track per bone], -1 where there is none.
 var _tracks: Dictionary[Animation, Array] = {}
+## [clip, offset, last bone] -> [turns, places]: local poses of a chain of bones at every sample.
+## Mixing the same two gaits at five shares would otherwise read the same keys five times.
+var _sampled: Dictionary[Array, Array] = {}
 
 
 func _init(p_rig: RigShape) -> void:
@@ -40,25 +46,10 @@ static func single(clip: Animation) -> Array[Dictionary]:
 
 
 ## Model-space transform of the last bone in `chain` (see RigShape.chain_to) at `cycle` (0 to 1).
-func chain_transform(mix: Array[Dictionary], cycle: float, chain: PackedInt32Array) -> Transform3D:
+func chain_transform(clip: Animation, cycle: float, chain: PackedInt32Array) -> Transform3D:
 	var result: Transform3D = rig.to_model
 	for bone: int in chain:
-		var turn := Quaternion.IDENTITY
-		var place := Vector3.ZERO
-		var total: float = 0.0
-		for layer: Dictionary in mix:
-			var clip: Animation = layer.clip
-			var weight: float = layer.weight
-			if weight <= 0.0:
-				continue
-			# A mix is a set of loops, so its phase wraps; a plain clip may be read at its very end.
-			var phase: float = cycle if mix.size() == 1 else fposmod(cycle + float(layer.offset), 1.0)
-			var pose: Transform3D = _bone_pose(clip, phase * clip.length, bone)
-			total += weight
-			turn = pose.basis.get_rotation_quaternion() if total == weight \
-					else turn.slerp(pose.basis.get_rotation_quaternion(), weight / total)
-			place += pose.origin * weight
-		result *= Transform3D(Basis(turn), place / maxf(total, 0.0001))
+		result *= _bone_pose(clip, cycle * clip.length, bone)
 	return result
 
 
@@ -67,9 +58,10 @@ func chain_transform(mix: Array[Dictionary], cycle: float, chain: PackedInt32Arr
 ## leaving one at any speed, so this is the mean of the most common speeds and not of all.
 func ground_speed(mix: Array[Dictionary], cycle_s: float) -> float:
 	var speeds: PackedFloat32Array = []
-	for velocity: Vector3 in _planted_velocities(mix, cycle_s):
-		if velocity.z < 0.0:
-			speeds.append(-velocity.z)
+	for foot: PackedVector3Array in _sole_velocities(mix, cycle_s):
+		for velocity: Vector3 in foot:
+			if velocity.is_finite() and velocity.z < 0.0:
+				speeds.append(-velocity.z)
 	speeds.sort()
 	var first: int = 0
 	var best: PackedFloat32Array = []
@@ -81,17 +73,46 @@ func ground_speed(mix: Array[Dictionary], cycle_s: float) -> float:
 	return _mean(best)
 
 
-## How fast planted feet slide over the ground, in m/s, when the body moves at `speed` m/s and one
-## cycle takes `cycle_s`. "typical" is the median over all planted moments, "worst" the 90th
-## percentile (feet that are just landing or leaving); both -1 when the rig has no feet.
+## How far planted feet slide over the ground when the body moves at `speed` m/s and one cycle takes
+## `cycle_s`. "typical" is the median over all planted moments in m/s, "worst" the 90th percentile (feet
+## that are just landing or leaving); "step_cm" is what the eye sees: how far the foot has drifted
+## between setting down flat and leaving, for the worst step of the cycle. -1 when nothing is known.
 func foot_slide(mix: Array[Dictionary], cycle_s: float, speed: float) -> Dictionary:
 	var slides: PackedFloat32Array = []
-	for velocity: Vector3 in _planted_velocities(mix, cycle_s):
-		slides.append(Vector2(velocity.x, velocity.z + speed).length())
+	var step_m: float = -1.0
+	for foot: PackedVector3Array in _sole_velocities(mix, cycle_s):
+		for velocity: Vector3 in foot:
+			if velocity.is_finite():
+				slides.append(Vector2(velocity.x, velocity.z + speed).length())
+		step_m = maxf(step_m, _worst_drift(foot, cycle_s / SAMPLES, speed))
 	if slides.is_empty():
-		return {"typical": -1.0, "worst": -1.0}
+		return {"typical": -1.0, "worst": -1.0, "step_cm": -1.0}
 	slides.sort()
-	return {"typical": slides[slides.size() / 2], "worst": slides[slides.size() * 9 / 10]}
+	return {"typical": slides[slides.size() / 2], "worst": slides[slides.size() * 9 / 10], "step_cm": maxf(step_m * 100.0, -1.0)}
+
+
+## The largest distance in metres by which a foot drifts during one stand. -1 when it never stands.
+func _worst_drift(foot: PackedVector3Array, step_s: float, speed: float) -> float:
+	var stands: PackedByteArray = []
+	for velocity: Vector3 in foot:
+		stands.append(int(velocity.is_finite() and absf(velocity.z + speed) < STANDING_SHARE * speed))
+	var start: int = stands.find(0)
+	if start < 0 or not 1 in stands:
+		start = 0
+	var worst: float = -1.0
+	var drift := Vector2.ZERO
+	var count: int = 0
+	for i: int in range(start, start + foot.size() + 1):
+		var at: int = i % foot.size()
+		if stands[at] == 1 and i < start + foot.size():
+			drift += Vector2(foot[at].x, foot[at].z + speed) * step_s
+			count += 1
+		else:
+			if count > 1:
+				worst = maxf(worst, drift.length())
+			drift = Vector2.ZERO
+			count = 0
+	return worst
 
 
 ## Where in its cycle a gait is, in cycles (0 to 1): the phase of the main wave of "left foot ahead
@@ -99,14 +120,11 @@ func foot_slide(mix: Array[Dictionary], cycle_s: float, speed: float) -> Diction
 func stride_phase(clip: Animation) -> float:
 	if not rig.has_feet():
 		return 0.0
-	var left: PackedInt32Array = rig.chain_to(rig.foot_left)
-	var right: PackedInt32Array = rig.chain_to(rig.foot_right)
+	var left: Array[Transform3D] = _foot_places(single(clip), rig.foot_left)
+	var right: Array[Transform3D] = _foot_places(single(clip), rig.foot_right)
 	var wave := Vector2.ZERO
 	for i: int in SAMPLES:
-		var cycle: float = float(i) / SAMPLES
-		var lead: float = chain_transform(single(clip), cycle, left).origin.z \
-				- chain_transform(single(clip), cycle, right).origin.z
-		wave += Vector2.from_angle(TAU * cycle) * lead
+		wave += Vector2.from_angle(TAU * i / SAMPLES) * (left[i].origin.z - right[i].origin.z)
 	return fposmod(wave.angle() / TAU, 1.0)
 
 
@@ -137,7 +155,7 @@ func tip_speeds(clip: Animation, tip: Vector3) -> PackedFloat32Array:
 	var chain: PackedInt32Array = rig.chain_to(rig.weapon)
 	var places: PackedVector3Array = []
 	for i: int in SAMPLES + 1:
-		places.append(chain_transform(single(clip), float(i) / SAMPLES, chain) * tip)
+		places.append(chain_transform(clip, float(i) / SAMPLES, chain) * tip)
 	var step_s: float = clip.length / SAMPLES
 	for i: int in SAMPLES + 1:
 		var low: int = maxi(i - 1, 0)
@@ -174,24 +192,91 @@ func hit_window(clip: Animation, tip: Vector3) -> Dictionary:
 	}
 
 
-## Velocities in m/s, in model space, of both feet at every sample in which they are planted.
-func _planted_velocities(mix: Array[Dictionary], cycle_s: float) -> PackedVector3Array:
-	var velocities: PackedVector3Array = []
+## For each foot the velocity in m/s, in model space, of the point of the sole that carries it, at every
+## sample; Vector3.INF while the foot is in the air. Empty when the rig has no feet.
+func _sole_velocities(mix: Array[Dictionary], cycle_s: float) -> Array[PackedVector3Array]:
+	var velocities: Array[PackedVector3Array] = []
 	if not rig.has_feet() or mix.is_empty():
 		return velocities
-	for foot: int in [rig.foot_left, rig.foot_right]:
-		var chain: PackedInt32Array = rig.chain_to(foot)
-		var places: PackedVector3Array = []
-		var lowest: float = INF
-		for i: int in SAMPLES + 1:
-			var place: Vector3 = chain_transform(mix, float(i) / SAMPLES, chain).origin
-			places.append(place)
-			lowest = minf(lowest, place.y)
-		for i: int in SAMPLES:
-			var next: Vector3 = places[i + 1]
-			if maxf(places[i].y, next.y) <= lowest + _planted_height:
-				velocities.append((next - places[i]) * SAMPLES / cycle_s)
+	velocities.append(_carrier_velocities(mix, cycle_s, rig.foot_left, rig.sole_left))
+	velocities.append(_carrier_velocities(mix, cycle_s, rig.foot_right, rig.sole_right))
 	return velocities
+
+
+func _carrier_velocities(mix: Array[Dictionary], cycle_s: float, foot: int, sole: Array[Array]) -> PackedVector3Array:
+	var ends: Dictionary[int, Array] = {}
+	for point: Array in sole:
+		if not ends.has(point[0]):
+			ends[point[0]] = _foot_places(mix, point[0])
+	var tracks: Array[PackedVector3Array] = []
+	var heights: PackedFloat32Array = []
+	heights.resize(SAMPLES + 1)
+	heights.fill(INF)
+	for point: Array in sole:
+		var track: PackedVector3Array = []
+		for i: int in SAMPLES + 1:
+			var place: Vector3 = (ends[point[0]][i] as Transform3D) * (point[1] as Vector3)
+			track.append(place)
+			heights[i] = minf(heights[i], place.y)
+		tracks.append(track)
+	# The ground is y = 0, or higher when the whole clip floats. (Heels that sink a little must not
+	# make the flat foot count as lifted.) A bare bone has its own height above the ground.
+	var sorted: PackedFloat32Array = heights.duplicate()
+	sorted.sort()
+	var ground: float = maxf(0.0, sorted[SAMPLES / 20]) if sole.size() > 1 else sorted[0]
+	var velocities: PackedVector3Array = []
+	for i: int in SAMPLES:
+		if maxf(heights[i], heights[i + 1]) > ground + _planted_height:
+			velocities.append(Vector3.INF)
+			continue
+		var carrier: PackedVector3Array = tracks[0]
+		for track: PackedVector3Array in tracks:
+			if track[i].y + track[i + 1].y < carrier[i].y + carrier[i + 1].y:
+				carrier = track
+		velocities.append((carrier[i + 1] - carrier[i]) * SAMPLES / cycle_s)
+	return velocities
+
+
+## Model-space transforms of a bone at every sample of a mix (SAMPLES + 1 of them).
+func _foot_places(mix: Array[Dictionary], bone: int) -> Array[Transform3D]:
+	var chain: PackedInt32Array = rig.chain_to(bone)
+	var layers: Array[Array] = []
+	var total: float = 0.0
+	for layer: Dictionary in mix:
+		if layer.weight > 0.0:
+			layers.append([_sample_chain(layer.clip, layer.offset, chain), layer.weight])
+			total += layer.weight
+	var places: Array[Transform3D] = []
+	for i: int in SAMPLES + 1:
+		var result: Transform3D = rig.to_model
+		for link: int in range(i * chain.size(), (i + 1) * chain.size()):
+			var turn: Quaternion = layers[0][0][0][link]
+			var place: Vector3 = layers[0][0][1][link] * (layers[0][1] / total)
+			var so_far: float = layers[0][1]
+			for k: int in range(1, layers.size()):
+				so_far += layers[k][1]
+				turn = turn.slerp(layers[k][0][0][link], layers[k][1] / so_far)
+				place += layers[k][0][1][link] * (layers[k][1] / total)
+			result *= Transform3D(Basis(turn), place)
+		places.append(result)
+	return places
+
+
+## Local poses of `chain` at every sample of a clip that runs `offset` cycles ahead.
+func _sample_chain(clip: Animation, offset: float, chain: PackedInt32Array) -> Array:
+	var key: Array = [clip, offset, chain[-1]]
+	if not _sampled.has(key):
+		var turns: Array[Quaternion] = []
+		var places: PackedVector3Array = []
+		for i: int in SAMPLES + 1:
+			# A shifted clip is a loop, so its phase wraps; a plain one is read to its very end.
+			var phase: float = float(i) / SAMPLES if offset == 0.0 else fposmod(float(i) / SAMPLES + offset, 1.0)
+			for bone: int in chain:
+				var pose: Transform3D = _bone_pose(clip, phase * clip.length, bone)
+				turns.append(pose.basis.get_rotation_quaternion())
+				places.append(pose.origin)
+		_sampled[key] = [turns, places]
+	return _sampled[key]
 
 
 ## Local pose of a bone: what the clip says, or the rest pose where it has no track.

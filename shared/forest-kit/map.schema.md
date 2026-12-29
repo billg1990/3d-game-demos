@@ -1,9 +1,10 @@
 # Forest kit: `map.json` schema (version 1)
 
-Status: **stable draft, 29 Dec 2026.** Field names and conventions below are fixed for round 2;
-only additions are expected (new optional fields, more models). The level itself (numbers,
-instance counts) changes whenever the generator is re-run, so loaders must read everything from
-`map.json` and hard-code nothing.
+Status: **final for the kit of 29 Dec 2026** (see `MANIFEST.md` for the files and checksums).
+Since the first draft only optional fields were added and three texts were made precise after the
+two game teams measured them: the cell diagonal (4.1), the tint encoding (4.3) and the fog formula
+(9). The level itself (numbers, instance counts) changes whenever the generator is re-run, so
+loaders must read everything from `map.json` and hard-code nothing.
 
 `map.json` is the single description of the forest level. Two engines read it: Godot 4.8
 (demo 02) and Three.js (demo 03). Everything else in the kit is referenced from it by a path
@@ -50,8 +51,8 @@ model files that do not exist, so it also tests the placeholder path of a loader
 ```jsonc
 "world": {
   "size_m": 200.0,                       // side of the square, metres
-  "playable_min": [-86.0, -86.0],        // [x, z] corner of the area the player may walk in
-  "playable_max": [ 86.0,  86.0],
+  "playable_min": [-84.0, -84.0],        // [x, z] corner of the area the player may walk in
+  "playable_max": [ 84.0,  84.0],
   "chunk_size_m": 25.0                   // suggested cell size for grouping instances and terrain (section 7.2)
 }
 ```
@@ -93,8 +94,12 @@ collision wall in the data.
   in section 7 was computed this way, so an engine that builds its mesh from the full grid gets
   instances that sit on the ground. If you build a coarser mesh (every 2nd sample), still use the
   full grid for the player's ground height, or feet and tree bases will float or sink by a few cm.
-- Triangulation (matters for exact agreement only): each cell is split along the diagonal from
-  `(i, j)` to `(i+1, j+1)`.
+- Triangulation: the kit does not prescribe a diagonal; all its own numbers (instance `y`,
+  validation) use the bilinear surface. **Draw the ground with the diagonal your collision uses.**
+  Measured by demo 02: Godot's `HeightMapShape3D` under Jolt splits each cell from `(i+1, j)` to
+  `(i, j+1)`; two flat triangles differ from the bilinear surface by up to 0.13 m on the steepest
+  cells of this map (under 3 cm on more than 98 % of it), and the wrong diagonal by up to 0.28 m.
+  An earlier draft of this file named the other diagonal; ignore that.
 - **Do not load the PNG in an engine.** Godot 4.8 `Image.load_from_file` turns a 16-bit PNG into
   8-bit (measured), and a browser canvas does the same. The `.bin` is the engine input.
 - Godot: read with `FileAccess.get_buffer()` then `decode_u16()`, or build a `HeightMapShape3D`
@@ -128,8 +133,14 @@ collision wall in the data.
   the terrain normal; no per-vertex tangents are needed.
 - `roughness` is one number per layer; metallic is 0.
 - `tint_file` (optional): low-frequency colour variation over the whole map, same UV as the splat
-  map, sRGB. Multiply the blended albedo by `tint * 2` (mid-grey 128 = no change). It hides
-  texture repetition at a distance. Skip it if absent.
+  map. Multiply the blended albedo by `tint * 2`, where **"128 = no change" refers to the stored
+  bytes**: either sample it as sRGB colour and multiply the sRGB-encoded albedo, or load it as raw
+  data and multiply linear albedo by `(2 * t) ^ 2.2`. It hides texture repetition at a distance.
+  Skip it if absent.
+- The ground normal maps are JPEG: **renormalize after sampling** (length error 2-3 % on average).
+- `textures/textures.json` lists per texture the mean colour, the relief the normal map encodes and
+  a `second_scale_hint`: sampling the same map a second time at `uv * 0.23` and mixing it in with
+  distance (from 5 m to 22 m, up to 65 %) hides the 4 m repeat.
 
 ## 5. `water`
 
@@ -174,18 +185,20 @@ A dictionary keyed by model id. An id is lower-case `snake_case`.
   "tree_oak_a": {
     "category": "tree",                    // tree | rock | bush | groundcover | prop
     "file": "models/tree_oak.glb",         // several ids may share one file
-    "lods": [                              // nearest first, at least one
-      { "node": "tree_oak_a_lod0", "triangles": 4800 },
-      { "node": "tree_oak_a_lod1", "triangles": 520 }
+    "lods": [                              // nearest first, at least one; numbers are measured from the file
+      { "node": "tree_oak_a_lod0", "triangles": 4612, "materials": ["bark_oak", "leaves_oak"] },
+      { "node": "tree_oak_a_lod1", "triangles": 516,  "materials": ["leaves_oak"] }
     ],
     "lod_distances_m": [32.0],             // lods[k] is used up to lod_distances_m[k]; length = lods - 1
     "cull_distance_m": null,               // hide beyond this distance; null = never
-    "bounds": { "radius_m": 4.5, "height_m": 11.0 },   // at scale 1, around the model origin
+    "bounds": { "radius_m": 5.35, "height_m": 11.24, "min_y_m": -0.25 },   // measured, at scale 1: farthest vertex
+                                           // from the Y axis, highest and lowest vertex, over all LODs
     "colliders": [                         // model space, at scale 1; may be empty
       { "type": "cylinder", "center": [0, 2.0, 0], "radius": 0.34, "height": 4.0 }
     ],
     "wind": "tree",                        // tree | plant | none, see 6.3
     "cast_shadow": true
+    // "planned": true appears only when the model file was missing at build time: the numbers are then targets, not measurements
   }
 }
 ```
@@ -199,6 +212,9 @@ A dictionary keyed by model id. An id is lower-case `snake_case`.
 - Three.js: `gltf.scene.getObjectByName(node)` is a `Mesh` when the model has one material and a
   **`Group` of meshes (named `<node>_1`, `<node>_2`) when it has two**. Make one `InstancedMesh`
   per child mesh. Tell bark from leaves by `material.name`, not by the suffix.
+- In this kit only the near trees (`tree_*_lod0`) have two materials (bark + foliage). Far trees
+  (`tree_*_lod1`) and every plant, rock and prop have one, so each is one draw call per batch.
+  `lods[k].materials` lists them. Iterate over surfaces / children; never index them.
 - Model origin is on the ground at the centre of the base (trunk centre for trees). +Y up.
   Models are built to be sunk slightly: the mesh continues 0.15 to 0.3 m below the origin so that
   slopes do not expose the underside.
@@ -216,8 +232,17 @@ A dictionary keyed by model id. An id is lower-case `snake_case`.
   says it multiplies the base colour, and both engines do that by default (Godot sets
   `vertex_color_use_as_albedo`, Three.js sets `vertexColors`; measured). Keep that behaviour in
   custom shaders.
-- Foliage normals point outward from the crown, not along the card, so leaves shade softly. Do not
-  recompute normals.
+- Foliage normals point outward from the crown (grass: upward), not along the card, so leaves
+  shade softly. Do not recompute normals. **Both engines turn the normal round on back faces of
+  double-sided materials; undo that for foliage** (Godot shader: `NORMAL = FRONT_FACING ? NORMAL :
+  -NORMAL;`, Three.js: patch `normal_fragment_begin`), or half of the grass and the back of every
+  leaf card go dark (measured in Godot).
+- Roughness in the files: foliage 0.9, plants and grass 0.95 (equal to the ground, otherwise tufts
+  go pale against the sun), rock 0.88, wood 0.87.
+- The foliage atlases use a CLAMP sampler. Turn on anisotropic filtering for them; cards seen at a
+  flat angle smear without it.
+- Vertex colours carry much of the look of rocks and timber (moss, worn edges, plank tints, down
+  to 0.24 in one channel). A material that drops `COLOR_0` changes them a lot.
 
 ### 6.3 Wind data
 
@@ -292,7 +317,7 @@ budget). Neither engine culls single instances of a `MultiMesh` / `InstancedMesh
 ```jsonc
 "gameplay": {
   "spawn":   { "position": [x, y, z], "yaw": 3.14159 },          // y = ground height; facing = (sin yaw, 0, cos yaw)
-  "targets": [ { "position": [x, y, z], "yaw": 0.0 }, ... ],     // FPS targets: stand a target here, facing yaw
+  "targets": [ { "position": [x, y, z], "yaw": 0.0, "visible_from_spawn": true }, ... ],   // stand a target here, facing yaw
   "max_wade_depth_m": 0.4,          // suggestion: block the player where the water is deeper
   "landmarks": [ { "name": "bridge", "type": "bridge", "position": [x, y, z], "radius_m": 6.0 },
                  { "name": "ford",   "type": "ford",   "position": [x, y, z], "radius_m": 5.0 },
@@ -303,6 +328,13 @@ budget). Neither engine culls single instances of a `MultiMesh` / `InstancedMesh
 
 The river can be crossed at every landmark of type `bridge` (walk on the bridge's box colliders)
 and `ford` (water at most 0.25 m deep).
+
+Targets: every target has at least 1 m of room to the nearest trunk, rock, bush or log and stands
+on ground no steeper than 15 degrees. Those with `"visible_from_spawn": true` (four in this map,
+about 20, 26, 38 and 57 m away) can be seen from the spawn point itself within 45 degrees of the
+spawn direction, face it, and have a lane kept free of trunks, pine boughs, bushes, reeds and tall
+grass. The others face a spot on a trail and are found by walking. A plate of fixed size gets small
+beyond about 30 m; enlarging far targets is the game's choice.
 
 ## 9. `environment`
 
@@ -319,13 +351,18 @@ and `ford` (water at most 0.25 m deep).
     "texture": "textures/sky_equirect.jpg",   // optional 2:1 panorama with clouds and no sun disc
     "sun_disc_deg": 1.2
   },
-  "fog": { "color": "#b9cfdc", "density": 0.012, "start_m": 30.0, "end_m": 170.0 },   // density for exponential fog, start/end for linear; use one
+  "fog": { "color": "#b9cfdc", "density": 0.0065, "start_m": 35.0, "end_m": 260.0 },  // see the fog formula below
   "wind": { "direction": [0.8, 0.0, 0.6], "strength": 1.0 },                           // direction the wind blows TOWARDS, unit, y = 0
   "exposure": 1.0,
   "tonemap": "filmic"                // suggestion: ACES or filmic in both engines
 }
 ```
 
+- **Fog formula:** the share of fog colour at distance `d` metres is `1 - exp(-density * d)`
+  (plain exponential, as in Godot's `fog_density` and in the kit's Blender previews). With 0.0065
+  that is 28 % at 50 m and 48 % at 100 m. **Three.js `FogExp2` is a different formula** (it squares
+  the exponent): do not pass `density` to it; write the factor yourself. `start_m` / `end_m` are
+  an alternative for engines that only have linear fog; use one or the other.
 - To aim a directional light: its rays travel along `-sun.direction`. Godot: place the light at
   the origin and `look_at(-direction)`. Three.js: `light.position.copy(direction).multiplyScalar(100)`
   with the target at the origin.
@@ -343,7 +380,7 @@ and `ford` (water at most 0.25 m deep).
 
 Named camera shots (vertical field of view, 16:9) for automated screenshots. The kit's own
 previews use them, so a Godot or Three.js screenshot from the same view can be compared with the
-reference picture `previews/view_<name>.png` under `tools/forest-kit/`.
+reference picture `tools/forest-kit/previews/level_view_<name>.jpg`.
 
 ## 11. Minimal loader outline
 

@@ -33,6 +33,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, default=KIT)
     ap.add_argument("--seed", type=int, default=SEED)
+    ap.add_argument("--kit", type=Path, default=None, help="folder whose models/*.glb are measured for map.json (default: --out)")
     ap.add_argument("--force", action="store_true", help="install the files even when validation fails")
     ap.add_argument("--no-validate", action="store_true")
     ap.add_argument("--no-previews", action="store_true")
@@ -46,7 +47,7 @@ def main():
         with tempfile.TemporaryDirectory() as t:
             sums = []
             for k in "ab":
-                subprocess.run([sys.executable, __file__, "--out", f"{t}/{k}", "--seed", str(a.seed), "--no-validate", "--no-previews"], check=True, stdout=subprocess.DEVNULL)
+                subprocess.run([sys.executable, __file__, "--out", f"{t}/{k}", "--kit", str(a.kit or a.out), "--seed", str(a.seed), "--no-validate", "--no-previews"], check=True, stdout=subprocess.DEVNULL)
                 sums.append(sha(f"{t}/{k}", FILES))
             for f in FILES:
                 print("same   " if sums[0][f] == sums[1][f] else "DIFFERS", sums[0][f][:16], f)
@@ -54,7 +55,7 @@ def main():
 
     t0 = time.time()
     with tempfile.TemporaryDirectory() as t:
-        level = Level(a.seed)
+        level = Level(a.seed, kit=a.kit or a.out)
         level.write(t)
         print(f"generated in {time.time() - t0:.1f} s")
         if not a.no_validate:
@@ -67,7 +68,9 @@ def main():
         for f in FILES:
             dst = a.out / f
             dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(Path(t) / f, dst)
+            part = dst.with_name(dst.name + ".part")                      # never let a running game or import see half a file
+            shutil.copyfile(Path(t) / f, part)
+            part.replace(dst)
             total += dst.stat().st_size
             print(f"{dst.stat().st_size:9d}  {f}")
         print(f"{total:9d}  total (budget 2,300,000)")

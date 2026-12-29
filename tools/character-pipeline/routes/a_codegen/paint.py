@@ -48,12 +48,36 @@ def mix(a, b, t):
     return a * (1 - t[..., None]) + b * t[..., None]
 
 
-STEEL_D, STEEL_L = (0.47, 0.495, 0.53), (0.76, 0.78, 0.80)
-DARKSTEEL_D, DARKSTEEL_L = (0.20, 0.215, 0.24), (0.40, 0.42, 0.45)
-BRASS_D, BRASS_L = (0.56, 0.38, 0.15), (0.95, 0.76, 0.42)
-LEATHER_D, LEATHER_L = (0.13, 0.075, 0.045), (0.36, 0.21, 0.12)
-CRIMSON_D, CRIMSON_L = (0.30, 0.012, 0.025), (0.66, 0.05, 0.065)
 GRIME = (0.10, 0.085, 0.07)
+# A palette is a livery: every colour of the knight. All values sRGB, dark and light end of a noise ramp unless noted.
+PALETTES = {
+    "crimson": dict(STEEL_D=(0.47, 0.495, 0.53), STEEL_L=(0.76, 0.78, 0.80), GLOVE_STEEL=((0.46, 0.48, 0.51), (0.76, 0.78, 0.80)),
+                    WEAR=(0.92, 0.925, 0.93),
+                    BRASS_D=(0.56, 0.38, 0.15), BRASS_L=(0.95, 0.76, 0.42), BRASS_WEAR=(1.0, 0.88, 0.58),
+                    LEATHER_D=(0.13, 0.075, 0.045), LEATHER_L=(0.36, 0.21, 0.12), LEATHER_WEAR=(0.50, 0.33, 0.20),
+                    CLOTH_D=(0.30, 0.012, 0.025), CLOTH_L=(0.66, 0.05, 0.065), CLOTH_SHADE=(0.07, 0.006, 0.012),
+                    LINING=(0.115, 0.018, 0.024),
+                    HEM_D=(0.44, 0.27, 0.08), HEM_L=(0.90, 0.67, 0.30), HEM_PATTERN=(0.30, 0.02, 0.03),
+                    PLUME_D=(0.26, 0.008, 0.02), PLUME_L=(0.78, 0.07, 0.07), PLUME_SHADE=(0.09, 0.004, 0.012)),
+    # blackened steel, silver edges, azure cloth, white plume
+    "azure": dict(STEEL_D=(0.235, 0.255, 0.295), STEEL_L=(0.475, 0.505, 0.56), GLOVE_STEEL=((0.25, 0.27, 0.31), (0.50, 0.53, 0.585)),
+                  WEAR=(0.74, 0.76, 0.80),
+                  BRASS_D=(0.62, 0.62, 0.61), BRASS_L=(0.95, 0.94, 0.90), BRASS_WEAR=(1.0, 0.99, 0.96),
+                  LEATHER_D=(0.10, 0.070, 0.050), LEATHER_L=(0.30, 0.20, 0.135), LEATHER_WEAR=(0.46, 0.34, 0.23),
+                  CLOTH_D=(0.015, 0.11, 0.30), CLOTH_L=(0.06, 0.36, 0.72), CLOTH_SHADE=(0.004, 0.022, 0.07),
+                  LINING=(0.022, 0.050, 0.105),
+                  HEM_D=(0.52, 0.52, 0.50), HEM_L=(0.93, 0.92, 0.87), HEM_PATTERN=(0.03, 0.17, 0.42),
+                  PLUME_D=(0.50, 0.50, 0.50), PLUME_L=(0.97, 0.96, 0.93), PLUME_SHADE=(0.22, 0.24, 0.29)),
+}
+
+
+def use_palette(name):
+    """choose the livery (call before knight_design is imported)"""
+    globals().update(PALETTES[name])
+    globals()["BRASS_M"] = tuple(0.40 * a + 0.60 * b for a, b in zip(PALETTES[name]["BRASS_D"], PALETTES[name]["BRASS_L"]))
+
+
+use_palette("crimson")
 
 
 class Ctx:
@@ -84,11 +108,12 @@ def metal_paint(c, dark, light, rough0):
 def scratches(c, amount=1.0):
     q = fbm(np.stack([c.P[..., 0] * 230 + c.P[..., 2] * 190, c.P[..., 1] * 230 - c.P[..., 2] * 60, c.P[..., 2] * 30], -1), 2)
     k = smooth(0.80, 0.90, q) * amount * smooth(0.45, 0.65, fbm(c.P * 14 + 5))
-    c.col = mix(c.col, (0.88, 0.89, 0.90), 0.45 * k)
+    c.col = mix(c.col, WEAR, 0.42 * k)
     c.h = c.h - 0.00012 * k
 
 
-def grime_and_wear(c, wear_col=(0.92, 0.925, 0.93), wear=1.0):
+def grime_and_wear(c, wear_col=None, wear=1.0):
+    wear_col = WEAR if wear_col is None else wear_col
     n = fbm(c.P * 30.0 + 3.0)
     cav = np.clip(1 - c.ao, 0, 1)
     g = np.clip(cav ** 1.25 * 1.15 + 0.35 * smooth(0.56, 0.80, n) * smooth(0.1, 0.5, cav), 0, 0.92)
@@ -155,7 +180,7 @@ def style_brass(c, extra=None, **_):
     metal_paint(c, BRASS_D, BRASS_L, 0.36)
     if extra:
         extra(c)
-    grime_and_wear(c, wear_col=(1.0, 0.88, 0.58))
+    grime_and_wear(c, wear_col=BRASS_WEAR)
 
 
 def style_leather(c, stitch=0.0, tone=1.0, rivet=(), extra=None, **_):
@@ -173,13 +198,13 @@ def style_leather(c, stitch=0.0, tone=1.0, rivet=(), extra=None, **_):
         c.col = mix(c.col, (0.62, 0.50, 0.34), 0.8 * d)
         c.h = c.h + 0.0007 * d
     e = np.where(c.rim > 0.05, 1.0, smooth(0.005, 0, c.ed)) * smooth(0.35, 0.65, fbm(c.P * 40 + 2))
-    c.col = mix(c.col, np.array((0.50, 0.33, 0.20)) * tone, 0.5 * e)
+    c.col = mix(c.col, np.array(LEATHER_WEAR) * tone, 0.5 * e)
     c.col = mix(c.col, (0.03, 0.022, 0.018), 0.75 * np.clip(1 - c.ao, 0, 1) ** 1.2)
     if len(rivet):
         rivets(c, rivet)
 
 
-def style_mail(c, tone=1.0, cell=(0.0115, 0.0076), **_):
+def style_mail(c, tone=1.0, cell=(0.0160, 0.0106), **_):
     """rows of overlapping rings, offset every other row"""
     w, hgt = cell
     best = np.zeros_like(c.s) - 1
@@ -213,7 +238,7 @@ def style_cloth(c, hem=0.0, top_dark=0.0, extra=None, hem_sides=False, **_):
     n2 = fbm(c.P * 180.0, 2)
     a = weave(c)
     v = np.clip(0.50 + 0.9 * (n1 - 0.5) + 0.25 * (n2 - 0.5) + 0.05 * a + 0.55 * c.ridge_s, 0, 1)
-    c.col = mix(CRIMSON_D, CRIMSON_L, v)
+    c.col = mix(CLOTH_D, CLOTH_L, v)
     c.metal = np.zeros_like(n1)
     c.rough = 0.86 + 0.10 * (n2 - 0.5)
     c.h = c.h + 0.0015 * n1
@@ -225,24 +250,33 @@ def style_cloth(c, hem=0.0, top_dark=0.0, extra=None, hem_sides=False, **_):
         loz = np.abs(((c.s / 0.020) % 1) - 0.5) * 2 + np.abs((np.clip(c.ed, 0, hem) / hem) - 0.5) * 2
         pat = smooth(0.92, 0.80, loz) * (c.rim < 0.05)
         thread = 0.5 + 0.5 * np.sin(x * 2 * np.pi / 0.0022)
-        gold = mix((0.44, 0.27, 0.08), (0.90, 0.67, 0.30), np.clip(0.35 + 0.4 * thread + 0.5 * (n2 - 0.5), 0, 1))
-        gold = mix(gold, (0.30, 0.02, 0.03), 0.85 * pat)
+        gold = mix(HEM_D, HEM_L, np.clip(0.35 + 0.4 * thread + 0.5 * (n2 - 0.5), 0, 1))
+        gold = mix(gold, HEM_PATTERN, 0.85 * pat)
         c.col = c.col * (1 - m[..., None]) + gold * m[..., None]
         c.metal = 0.45 * m * (1 - pat)
         c.rough = c.rough * (1 - m) + 0.52 * m
         c.h = c.h + 0.0012 * m * (1 - 0.6 * pat)
-    c.col = mix(c.col, np.array((0.07, 0.006, 0.012)), 0.80 * np.clip(1 - c.ao, 0, 1) ** 1.1)
+    c.col = mix(c.col, np.array(CLOTH_SHADE), 0.80 * np.clip(1 - c.ao, 0, 1) ** 1.1)
 
 
 def style_plume(c, tone=1.0, **_):
     strands = fbm(np.stack([c.s * 700, c.t * 14, c.s * 0 + c.opts.get("seed", 0) * 3.7], -1), 3)
     tip = c.fv
     v = np.clip(0.42 + 1.5 * (strands - 0.5) + 0.25 * tip, 0, 1)
-    c.col = mix((0.26, 0.008, 0.02), (0.78, 0.07, 0.07), v) * tone
+    c.col = mix(PLUME_D, PLUME_L, v) * tone
     c.metal = np.zeros_like(v)
     c.rough = 0.62 - 0.15 * v
     c.h = c.h + 0.0030 * strands
-    c.col = mix(c.col, (0.09, 0.004, 0.012), 0.55 * np.clip(1 - c.ao, 0, 1))
+    c.col = mix(c.col, PLUME_SHADE, 0.55 * np.clip(1 - c.ao, 0, 1))
+
+
+def style_lining(c, **_):
+    """inside of the skirt: dark, matt, so it never glows when a panel lifts"""
+    n1 = fbm(c.P * 30.0)
+    a = weave(c, 0.0003)
+    c.col = np.array(LINING) * (0.75 + 0.5 * n1 + 0.06 * a)[..., None]
+    c.metal = np.zeros_like(n1)
+    c.rough = np.full_like(n1, 0.95)
 
 
 def style_void(c, **_):
@@ -325,7 +359,7 @@ def paint_atlas(parts, size=2048, pad=4):
         c = Ctx()
         c.part, c.opts = p, p.opts
         c.s, c.t = np.meshgrid(np.clip(s1, 0, p.U[-1]), np.clip(t1, 0, p.V[-1]), indexing="ij")
-        c.P, c.ed, c.rim, c.ao, c.ridge = samp(p.P), samp(p.ed), samp(p.rimflag), samp(p.ao), samp(np.clip(p.ridge, 0, 1))
+        c.P, c.ed, c.rim, c.ao, c.ridge = samp(p.drawn), samp(p.ed), samp(p.rimflag), samp(p.ao), samp(np.clip(p.ridge, 0, 1))
         c.ridge_s = samp(p.ridge)
         c.fu = np.broadcast_to(np.interp(s1, p.U, p.fu)[:, None], c.s.shape)
         c.fv = np.broadcast_to(np.interp(t1, p.V, p.fv)[None], c.s.shape)

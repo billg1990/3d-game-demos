@@ -20,6 +20,7 @@ export class DiagnosticsLog implements Diagnostics {
   fps = 0;
   playRefused = false;
   antialiasNeedsReload = false;
+  readonly startup: Record<string, number> = {};
   /** Set by the shell once the systems exist. */
   debugInfoSource: () => DebugInfoList = () => [];
 

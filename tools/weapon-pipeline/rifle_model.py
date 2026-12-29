@@ -30,11 +30,11 @@ def build(work_dir, texture_size=2048, quality="final"):
     made = parts.build_parts()
     glass = next(p.obj for p in made if p.node == parts.GLASS)
     whole = atlas.join([p for p in made if p.node != parts.GLASS], paint.SURFACE_INDEX)
-    print("buried triangles removed:", atlas.cull_and_measure(whole))
+    print("buried triangles removed:", atlas.cull(whole))
     if quality == "clay":
-        material = _plain_material("clay", (0.20, 0.21, 0.22), 0.0, 0.5)
+        material = _plain_material("clay", (0.10, 0.105, 0.11), 0.0, 0.5)
     else:
-        print("atlas:", atlas.unwrap(whole, texture_size))
+        print("atlas:", atlas.unwrap(whole, work_dir))
         maps = atlas.bake(whole, work_dir, texture_size, quality)
         material = _atlas_material(paint.paint(maps, work_dir))
 
@@ -48,7 +48,7 @@ def build(work_dir, texture_size=2048, quality="final"):
     for name, position in EMPTY_POSITIONS.items():
         nodes[name] = _node(name, None, nodes[S.BODY], position)
     lens = glass.data
-    lens.materials.append(_glass_material())
+    lens.materials.append(_glass_material(paint.paint_lens(work_dir)))
     bpy.data.objects.remove(glass)
     nodes[parts.GLASS] = _node(parts.GLASS, lens, nodes[S.BODY], (0, 0, 0))
     bpy.context.view_layer.update()
@@ -97,13 +97,16 @@ def _plain_material(name, color, metallic, roughness):
     return material
 
 
-def _glass_material():
-    """Faintly tinted, alpha-blended lens. Plain alpha, not KHR_materials_transmission, which
-    would cost Three.js an extra render of the whole scene."""
-    material = _plain_material("optic_glass", (0.30, 0.42, 0.46), 0.0, 0.04)
+def _glass_material(image_path):
+    """Coated lens: colour and alpha from a small image, plain alpha blending. Not
+    KHR_materials_transmission, which would cost Three.js an extra render of the whole scene."""
+    material, nodes, links, bsdf = _principled("optic_glass")
     material.use_backface_culling = False
-    bsdf = next(n for n in material.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-    bsdf.inputs["Alpha"].default_value = 0.16
+    texture = nodes.new("ShaderNodeTexImage")
+    texture.image = bpy.data.images.load(str(image_path))
+    links.new(texture.outputs["Color"], bsdf.inputs["Base Color"])
+    links.new(texture.outputs["Alpha"], bsdf.inputs["Alpha"])
+    bsdf.inputs["Metallic"].default_value, bsdf.inputs["Roughness"].default_value = 0.0, 0.05
     return material
 
 

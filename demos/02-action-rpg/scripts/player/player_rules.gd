@@ -9,6 +9,8 @@ extends RefCounted
 enum State { GROUND, AIR, ATTACK }
 
 const NEVER := 1000.0
+## A moment that falls exactly on a tick must not be missed because of rounding in a sum of ticks.
+const HAIR := 0.0001
 
 ## Seconds after walking off a ledge in which a jump still works.
 var coyote_time: float = 0.12
@@ -22,10 +24,12 @@ var state: State = State.GROUND
 var attack_time: float = 0.0
 ## Which attack is running (0-based).
 var attack_index: int = 0
-## Another swing follows as soon as the current one has recovered.
+## Another swing follows as soon as the current one lets the next link of the chain begin.
 var attack_queued: bool = false
 
 var _hit_start: float = 0.0
+## From this moment a queued swing starts; the player is free to walk and jump only from _recover on.
+var _chain: float = 0.0
 var _recover: float = 0.0
 var _since_floor: float = NEVER
 var _since_jump_press: float = NEVER
@@ -47,7 +51,8 @@ func begin_tick(delta: float, jump_pressed: bool, attack_pressed: bool) -> void:
 	_since_attack_press = 0.0 if attack_pressed else _since_attack_press + delta
 	if state == State.ATTACK:
 		attack_time += delta
-		# A press before the blade cuts is the same nervous click that started the swing.
+		# A press before the blade cuts is the same nervous click that started the swing, one after the
+		# swing has recovered begins a new series.
 		if attack_pressed and attack_time >= _hit_start and attack_time < _recover:
 			attack_queued = true
 
@@ -74,9 +79,9 @@ func take_attack(attack_count: int) -> int:
 	if state == State.AIR:
 		return -1
 	if state == State.ATTACK:
-		if not has_recovered() or not (attack_queued or _since_attack_press == 0.0):
-			return -1
-		return (attack_index + 1) % maxi(attack_count, 1)
+		if attack_queued and attack_time + HAIR >= _chain:
+			return (attack_index + 1) % maxi(attack_count, 1)
+		return 0 if _since_attack_press == 0.0 and has_recovered() else -1
 	return 0 if _since_attack_press <= attack_buffer else -1
 
 
@@ -90,11 +95,13 @@ func start_attack(index: int, timing: Dictionary) -> void:
 	var duration: float = timing.get("duration", 0.0)
 	_hit_start = clampf(timing.get("hit_start", 0.0) as float, 0.0, duration)
 	_recover = clampf(timing.get("recover", duration) as float, _hit_start, duration)
+	_chain = clampf(timing.get("chain", _recover) as float, _hit_start, _recover)
 
 
 ## The clip is over, whatever its timings said: a queued swing may follow now.
 func recover_now() -> void:
 	_recover = 0.0
+	_chain = 0.0
 
 
 func end_attack() -> void:

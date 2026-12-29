@@ -40,6 +40,8 @@ All rows are pinned to a commit. `fetch.py` downloads the four sets we inspected
 
 - *Quaternius is no longer always CC0.* Since August 2026 some new packs use his own licence, which forbids passing the files on. The label
   on each pack's page decides. Both nature packs above say CC0.
+- *The copies are other people's.* We could not download from the author's own shop (blocked here), so nobody has checked that the mirrored files
+  are identical to his. Before shipping a pack, the owner should download it once from quaternius.com and use that copy.
 - *Prefer the free part.* [`tilakpatell/tilakverse-assets`](https://github.com/tilakpatell/tilakverse-assets) holds the paid "Source" edition of the
   MegaKit (110+ models). Its licence file also says CC0, so copying is allowed, but the author sells it. We did not download it. If the
   larger set is wanted, buying it is the fair route.
@@ -48,12 +50,12 @@ All rows are pinned to a commit. `fetch.py` downloads the four sets we inspected
 
 | | MegaKit | Ultimate Stylized | Kenney | KayKit |
 |---|---|---|---|---|
-| Triangles, near tree | 1,646 to 6,265 (twisted red ones about 10,000) | 1,256 to 12,248 | 50 to 402 | 432 to 1,540 for a *group* |
+| Triangles, near tree | 1,646 to 6,265 (twisted red ones about 10,000) | 1,256 to 12,248 | 50 to 456 | 432 to 1,540 for a *group* |
 | Surface | Painted bark with normal map, leaf cards, 1024 px | Painted bark with normal map, leaf cards, 4096 px originals | Flat colours, no textures | One shared colour palette |
 | Simplified distance versions (LOD) | None | None | None | None |
 | Wind data | None | None | None | None |
 | Compression that Godot refuses | None | None (FBX) | None | None |
-| Height as stored | 7 to 19 "metres"; the fern is 9 m wide | 2.4 to 7.6 | about 1 to 1.7 | about 1 |
+| Height as stored | 7 to 19 "metres"; the fern is 9 m wide | 2.3 to 7.5 | 0.9 to 2.0 | about 1 |
 | Pivot | At the base, mesh continues 0.24 below | At the base, but **most files lie on their back** | At the base, 0.05 below | At the base |
 | Godot 4.8 import | 68 of 68 loaded, no error lines | 5 of 5 tried loaded; the maple file logs 2 errors (it links to a picture on its author's disk) | 329 of 329 | 42 of 42 |
 | Three.js r188 | 68 of 68 parsed | not applicable (FBX) | 329 of 329 parsed | not tested |
@@ -68,7 +70,8 @@ All rows are pinned to a commit. `fetch.py` downloads the four sets we inspected
 3. *Ultimate Stylized:* birch, broadleaf and pine trees arrive lying down in Godot and Blender. The FBX files do not carry usable textures, so
    they must be paired by name.
 4. *Kenney:* metallic is 1, which looks near-black without an environment map. Colours are stored in the wrong colour space, which washes them out to
-   mint and peach. Our pictures correct both.
+   mint and peach. Our pictures correct both. One model, `log.glb`, still rendered with a black top; we did not find the cause
+   and used `log_large.glb` in the sheet.
 
 ### Pictures
 
@@ -83,7 +86,28 @@ Same light, camera and tree positions as the agent-made grove, `previews/tree_gr
 All in [`tools/forest-kit/previews/`](../previews/). They are Cycles renders, not game screenshots. Cycles draws both sides of a leaf card, so
 an engine shows thinner crowns until fault 1 is repaired.
 
-@@VERDICT_A@@
+### Verdict on the libraries (our judgement, from the pictures)
+
+We did not compare with the agent-made kit; that is left to whoever puts the grove pictures side by side.
+
+| Question | MegaKit | Ultimate Stylized | Kenney |
+|---|---|---|---|
+| Next to a warrior or rifle with realistic materials | **Fits best.** Painted bark and stone have light, wear and relief | Fits; colours are louder | **Clashes.** Large flat faces, no surface detail at all |
+| From 1.7 m, close to a trunk | Good: bark grooves and mossy rock edges hold up. Crowns are a few separate balls and go dark in shade. Pine branches are broad flat sheets when they hang near the camera | Good, with fuller crowns. The pictures were not checked closer than the grove view | A trunk is a plain orange post |
+| Variety for a green summer forest | 5 broadleaf, 5 pine, 5 dead, 3 rocks. The 5 twisted trees and one bush are **red** | Green broadleaf, pine, bushes. Birch is yellow and maple red (autumn) | 60-odd trees, but all toy-like, teal rather than leaf green |
+| Missing for our map | Birch, logs, stumps, bridge, river, ground textures, cliffs | Logs, stumps, bridge, river, ground textures | Ground textures; it does have river tiles, bridges, logs, stumps, cliffs |
+| Licence | Clean (author's page), but the files come from someone else's copy | Same | Clean (author's licence file in the copy) |
+
+*Work to use one of them in our map (estimate, not done):* rename the models to the ids in `map.json`, scale each one, move nothing (pivots are
+usable), repair the materials, share the textures, and make what no pack has: distance versions, collision shapes and wind weights.
+All of it can be scripted. The distance versions are the hard part, because leaf cards cannot simply be thinned out.
+
+*Mixing sets:* MegaKit and Ultimate Stylized come from the same author, and the styles are close enough to combine after matching the greens
+(judged from separate pictures, no mixed scene was rendered). Kenney next to either would look like two different games. If one Kenney shape is
+needed, such as a bridge, it should get our own wood texture.
+
+**Which one:** MegaKit. Add Ultimate Stylized birches, recoloured green, only if birches are required; they are 6,500 to 11,000 triangles and need reducing.
+Use Kenney only for a game that is low-poly throughout.
 
 ## Part B: tree generators
 
@@ -98,7 +122,7 @@ an engine shows thinner crowns until fault 1 is repaired.
 | Modular Tree (Mtree) | [`MaximeHerpin/modular_tree`](https://github.com/MaximeHerpin/modular_tree) `36d55611` | GPL-3.0 | Not run. Needs a compiled C++ core; no pure-Python path in the source | R |
 | proctree.js | [`supereggbert/proctree.js`](https://github.com/supereggbert/proctree.js) `c1ea9dc2` | BSD-style text at the top of the source file (not MIT) | Not run. One small file from 2012, geometry only | R |
 | SeedThree | [`SkyeShark/SeedThree`](https://github.com/SkyeShark/SeedThree) `da12dcc8` | MIT code. Textures mix CC0 photographs with AI-generated pictures | Not run. Built for WebGPU, which this container lacks. 40 species, LODs and GLB export according to its README. **Worth a trial on a real Mac** | R |
-| Infinigen | [infinigen.org](https://infinigen.org) | not checked | Not installed, on purpose. It makes photorealistic scenes for training vision models; the paper reports about 3.5 hours and 16 million triangles per image pair (**S**). Everything would have to be reduced and baked for a game | S |
+| Infinigen | [infinigen.org](https://infinigen.org) | not checked | Not installed, on purpose. It makes photorealistic scenes for training vision models; the paper reports about 3.5 hours and 16 million polygons per image pair (**S**). Everything would have to be reduced and baked for a game | S |
 
 **Why the Blender-based generators were not run.** The session's permission check refused the command that would have run Sapling for 5.2,
 tree-gen and the Ghibli script inside our Blender module. We did not work around the refusal. Whether they work under `bpy` 5.3.1 is
@@ -127,17 +151,31 @@ Driver: [`try_ez_tree.mjs`](try_ez_tree.mjs) (commands at the top of the file).
 | Pine Medium, preset | 10,032 + 9,840 | 1,500 + 820 | over / over |
 | Pine, tuned | 2,052 + 2,480 = **4,532** | 768 + 208 | inside / over |
 
+The tuned trees, to repeat them: oak `--preset "Oak Medium" --height 11 --set leaves.count=4 --set leaves.size=4.6`; pine `--preset "Pine Medium" --height 14
+--set leaves.count=10 --set leaves.size=3.4 --set branch.sections.1=5 --set branch.segments.1=3 --set branch.children.0=62`.
+
 The far versions stay above 700 triangles because the mesher keeps at least three sides on every twig. They would need twig removal.
-The trunk also stops at the ground: there is no part below it for slopes. Godot 4.8 and Three.js r188 load the files with cut-out foliage.
+The trunk also stops at the ground: there is no part below it for slopes. Godot 4.8 and Three.js r188 load the files with cut-out,
+double-sided foliage (9 of 9, no error lines). One tree is a 2.8 to 5.6 MB file, nearly all of it 1024-pixel bark photographs; trees of one species should share them.
 
 Pictures: `alt_gen_eztree_sheet.jpg` (whole trees, and the trunk from 1.7 m) and `alt_gen_eztree_grove_eye.jpg`.
 
-@@VERDICT_B@@
+### Verdict on the generators (our judgement)
+
+- **EZ-Tree is worth keeping as a tool.** Its trees are believable, with real branching and good bark at 1.7 m. No tree in the free
+  sets offers that much variation: every seed is a new tree of the same species.
+- **It does not match a hand-painted forest as it stands.** Bark and leaves look like photographs. Crown interiors are very dark. Repainting its bark
+  and leaf pictures would bring it closer; we did not try.
+- **Its far versions are not good enough as we made them.** They have few, very large leaves, some seen edge-on as black spikes, and the oak grows from
+  11.0 to 12.5 m (pine 14.0 to 14.3 m), so a visible jump is likely when the game switches. A flat picture of the near tree is the better far version.
+- **It could feed our own generator.** The branch skeleton is available separately from the mesh, so an agent could use its branching with our own bark, leaf cards and
+  distance versions.
+- **It makes trees and a few bushes only**: no rocks, plants or ground.
 
 ## Running it again
 
 ```
-python3 fetch.py --dest DL                          # about 0.5 GB, outside the repository
+python3 fetch.py --dest DL                          # about 0.9 GB with git data, outside the repository
 $PY -I inspect_assets.py DL/quaternius-megakit      # triangles, sizes, materials
 $PY -I render_sheet.py --dl DL grove megakit out.jpg
 ```

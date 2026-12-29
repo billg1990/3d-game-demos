@@ -2,18 +2,24 @@
 
 export const NOTICE_SECONDS = 2.5;
 
+interface Notice {
+  readonly key: string;
+  text: string;
+  readonly seconds: number;
+}
+
 export class NoticeQueue {
-  private readonly waiting: Array<{ key: string; text: string }> = [];
-  private shown: { key: string; text: string } | null = null;
+  private readonly waiting: Notice[] = [];
+  private shown: Notice | null = null;
   private until = 0;
 
   /** Queues a message. A newer message with the same key takes the place of the older one, so
    *  pressing a key three times does not leave three messages waiting. */
-  push(key: string, text: string, now: number): void {
+  push(key: string, text: string, now: number, seconds = NOTICE_SECONDS): void {
     const queued = this.waiting.find((notice) => notice.key === key);
-    if (this.shown?.key === key && now < this.until) this.show({ key, text }, now);
+    if (this.shown?.key === key && now < this.until) this.show({ key, text, seconds }, now);
     else if (queued) queued.text = text;
-    else this.waiting.push({ key, text });
+    else this.waiting.push({ key, text, seconds });
   }
 
   /** Takes a message back that is no longer true. */
@@ -33,8 +39,8 @@ export class NoticeQueue {
     return this.shown?.text ?? null;
   }
 
-  private show(notice: { key: string; text: string }, now: number): void {
+  private show(notice: Notice, now: number): void {
     this.shown = notice;
-    this.until = now + NOTICE_SECONDS;
+    this.until = now + notice.seconds;
   }
 }

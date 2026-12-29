@@ -48,9 +48,33 @@ describe('parseRifleMeta', () => {
     const extras = { casing: 'casing.glb', spareMagazine: { file: 'spare.glb' }, muzzleFlash: 7 };
     expect(parseRifleMeta(broken('extras', extras)).extras).toEqual({
       casing: 'weapons/casing.glb',
-      spareMagazine: 'weapons/spare.glb',
+      spareMagazine: { url: 'weapons/spare.glb', roundNode: null },
       muzzleFlash: null,
     });
+    const flash = { file: 'flash.png', rows: 4, frontSizeM: 0.2, sideLengthM: 0.26, sideMuzzleU: 0.05 };
+    expect(parseRifleMeta(broken('extras', { muzzleFlash: flash })).extras.muzzleFlash).toEqual({
+      url: 'weapons/flash.png',
+      rows: 4,
+      front: 0.2,
+      length: 0.26,
+      width: null,
+      muzzleAt: 0.05,
+    });
+  });
+
+  it('collects every event of every clip under its own name, earliest first', () => {
+    const events = { ready: 0.45, new_name: 0.1, wrong: 'soon', before: -1 };
+    const { cues, statedDurations } = parseRifleMeta(broken('clips.draw.events', events));
+    expect(cues.draw).toEqual([
+      { name: 'new_name', time: 0.1 },
+      { name: 'ready', time: 0.45 },
+    ]);
+    const { clips } = realFile() as { clips: Record<string, { duration: number; events?: Json }> };
+    for (const [clip, { duration, events: listed = {} }] of Object.entries(clips)) {
+      expect(statedDurations[clip]).toBe(duration);
+      if (clip === 'draw') continue;
+      expect((cues[clip] ?? []).map(({ name }) => name).sort()).toEqual(Object.keys(listed).sort());
+    }
   });
 
   it.each([

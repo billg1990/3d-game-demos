@@ -1,0 +1,269 @@
+/* Start and pause panels over the dimmed, still moving picture. Three columns: settings, the big
+   button exactly in the middle of the page, controls. */
+.panel {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr clamp(13em, 25vw, 18em) 1fr;
+  align-items: center;
+  gap: 1.6em;
+  padding: 0 1em;
+  overflow: auto;
+  cursor: pointer;
+  background: radial-gradient(rgb(9 14 9 / 48%), rgb(9 14 9 / 74%));
+}
+
+/* Equal rows above and below keep the button in the middle, whatever the texts need. */
+.middle {
+  grid-area: 1 / 2;
+  display: grid;
+  grid-template-rows: 1fr auto 1fr;
+  height: 100%;
+  text-align: center;
+  text-shadow: var(--outline);
+}
+
+.heading {
+  align-self: end;
+  padding-bottom: 1.4em;
+}
+
+.panel h1 {
+  margin: 0;
+  font-size: 2.5em;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.panel p {
+  margin: 0;
+  text-wrap: balance;
+}
+
+.heading p {
+  margin-top: 0.4em;
+  color: var(--dim);
+}
+
+.start {
+  padding: 0.75em 1em;
+  border: 0;
+  border-radius: 0.5em;
+  background: var(--accent);
+  box-shadow: 0 0.3em 1.4em rgb(0 0 0 / 40%);
+  color: #221703;
+  cursor: pointer;
+  font: inherit;
+  font-size: 1.35em;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.start:hover {
+  background: #ffc76f;
+}
+
+.panel :focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.middle .hint {
+  padding-top: 1em;
+  color: var(--dim);
+}
+
+/* Fullscreen and Benchmark: there for who looks for them, no competition for the big button. */
+.extras {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6em;
+  margin-top: 1em;
+}
+
+.extras > * {
+  padding: 0.3em 0.8em;
+  border: 1px solid rgb(251 246 234 / 35%);
+  border-radius: 0.4em;
+  background: rgb(15 21 14 / 60%);
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-decoration: none;
+  text-shadow: none;
+}
+
+.extras > *:hover {
+  background: rgb(60 74 52 / 80%);
+}
+
+.middle .hint.alert {
+  color: var(--accent);
+}
+
+.card {
+  min-width: 0;
+  max-width: 100%;
+  padding: 1em;
+  border-radius: 0.6em;
+  background: rgb(15 21 14 / 82%);
+  cursor: default;
+}
+
+.settings {
+  grid-area: 1 / 1;
+  justify-self: end;
+  width: 19.5em;
+}
+
+.controls {
+  grid-area: 1 / 3;
+  justify-self: start;
+}
+
+.panel h2 {
+  margin: 0 0 0.6em;
+  color: var(--dim);
+  font-size: 0.8em;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.card table {
+  border-collapse: collapse;
+}
+
+.card th,
+.card td {
+  padding: 0.08em 0;
+  text-align: left;
+}
+
+.card th {
+  padding-right: 1.1em;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.card td {
+  white-space: nowrap;
+  color: var(--dim);
+}
+
+.card .row {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  min-height: 1.9em;
+}
+
+.card .label {
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+
+.card .value {
+  flex: 0 0 3em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.card .note {
+  margin-top: 0.5em;
+  color: var(--dim);
+  font-size: 0.9em;
+}
+
+.card .missing {
+  color: var(--accent);
+  white-space: pre-line;
+}
+
+.choices {
+  display: flex;
+  border: 1px solid rgb(251 246 234 / 30%);
+  border-radius: 0.4em;
+  overflow: hidden;
+}
+
+.choices button {
+  padding: 0.25em 0.6em;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+
+.choices button:hover {
+  background: rgb(251 246 234 / 14%);
+}
+
+.choices button[aria-pressed='true'] {
+  background: var(--ink);
+  color: #1a2116;
+  font-weight: 600;
+}
+
+.choices button:focus-visible {
+  outline-offset: -3px;
+  outline-color: var(--accent);
+}
+
+.card input {
+  /* Form elements do not inherit the text size their em units refer to. */
+  font: inherit;
+  accent-color: var(--accent);
+  margin: 0;
+  cursor: pointer;
+}
+
+.card input[type='range'] {
+  flex: none;
+  width: 6.5em;
+}
+
+.card input[type='checkbox'] {
+  width: 1.15em;
+  height: 1.15em;
+}
+
+/* Narrow windows: the button fills the first screen, the cards follow below when scrolling. */
+@media (max-width: 599px) {
+  .panel {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
+    grid-template-rows: 100% auto auto;
+    padding: 0 1em;
+  }
+
+  .middle {
+    grid-area: 1 / 1;
+  }
+
+  .settings {
+    grid-area: 2 / 1;
+    justify-self: center;
+  }
+
+  .controls {
+    grid-area: 3 / 1;
+    justify-self: center;
+    margin-bottom: 1em;
+  }
+}
+
+/* Very flat windows have no room for the texts around the button. */
+@media (max-height: 259px) {
+  .heading p,
+  .middle .hint:not(.alert) {
+    display: none;
+  }
+
+  .heading {
+    padding-bottom: 0.5em;
+  }
+}

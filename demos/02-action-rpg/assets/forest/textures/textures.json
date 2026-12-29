@@ -1,0 +1,174 @@
+{
+  "version": 1,
+  "generator": "tools/forest-kit/build_textures.py",
+  "license": "made by this repository's scripts",
+  "notes": {
+    "second_scale_hint": "sample the same map again at uv * hint and mix it in with the distance (0 at 5 m, 65 % from 22 m) to hide the repeat",
+    "roughness": "one value per layer, metallic is 0",
+    "normal": "+X = image right, +Y = image up; renormalize after sampling"
+  },
+  "files": {
+    "ground_grass_albedo.jpg": {
+      "size": [
+        1024,
+        1024
+      ],
+      "bytes": 426184,
+      "jpeg_quality": 84,
+      "jpeg_subsampling": "4:2:0",
+      "kind": "albedo",
+      "color_space": "srgb",
+      "tile_m": 4.0,
+      "roughness": 0.95,
+      "second_scale_hint": 0.23,
+      "mean_color": "#597d33"
+    },
+    "ground_grass_normal.jpg": {
+      "size": [
+        1024,
+        1024
+      ],
+      "bytes": 440980,
+      "jpeg_quality": 84,
+      "jpeg_subsampling": "4:4:4",
+      "kind": "normal",
+      "color_space": "linear",
+      "convention": "opengl",
+      "tile_m": 4.0,
+      "roughness": 0.95,
+      "second_scale_hint": 0.23,
+      "relief_range_m": 0.0373,
+      "mean_color": "#8080fa"
+    },
+    "ground_dirt_albedo.jpg": {
+      "size": [
+        1024,
+        1024
+      ],
+      "bytes": 317905,
+      "jpeg_quality": 86,
+      "jpeg_subsampling": "4:2:0",
+      "kind": "albedo",
+      "color_space": "srgb",
+      "tile_m": 4.0,
+      "roughness": 0.9,
+      "second_scale_hint": 0.23,
+      "mean_color": "#5d4c35"
+    },
+    "ground_dirt_normal.jpg": {
+      "size": [
+        1024,
+        1024
+      ],
+      "bytes": 438495,
+      "jpeg_quality": 84,
+      "jpeg_subsampling": "4:4:4",
+      "kind": "normal",
+      "color_space": "linear",
+      "convention": "opengl",
+      "tile_m": 4.0,
+      "roughness": 0.9,
+      "second_scale_hint": 0.23,
+      "relief_range_m": 0.0284,
+      "mean_color": "#8080fb"
+    },
+    "ground_rock_albedo.jpg": {
+      "size": [
+        1024,
+        1024
+      ],
+      "bytes": 248475,
+      "jpeg_quality": 88,
+      "jpeg_subsampling": "4:2:0",
+      "kind": "albedo",
+      "color_space": "srgb",
+      "tile_m": 4.0,
+      "roughness": 0.8,
+      "second_scale_hint": 0.23,
+      "mean_color": "#84847a"
+    },
+    "ground_rock_normal.jpg": {
+      "size": [
+        1024,
+        1024
+      ],
+      "bytes": 410519,
+      "jpeg_quality": 86,
+      "jpeg_subsampling": "4:4:4",
+      "kind": "normal",
+      "color_space": "linear",
+      "convention": "opengl",
+      "tile_m": 4.0,
+      "roughness": 0.8,
+      "second_scale_hint": 0.23,
+      "relief_range_m": 0.0703,
+      "mean_color": "#8080fa"
+    },
+    "ground_sand_albedo.jpg": {
+      "size": [
+        1024,
+        1024
+      ],
+      "bytes": 292575,
+      "jpeg_quality": 88,
+      "jpeg_subsampling": "4:2:0",
+      "kind": "albedo",
+      "color_space": "srgb",
+      "tile_m": 3.0,
+      "roughness": 0.85,
+      "second_scale_hint": 0.23,
+      "mean_color": "#a5957a"
+    },
+    "ground_sand_normal.jpg": {
+      "size": [
+        1024,
+        1024
+      ],
+      "bytes": 403615,
+      "jpeg_quality": 86,
+      "jpeg_subsampling": "4:4:4",
+      "kind": "normal",
+      "color_space": "linear",
+      "convention": "opengl",
+      "tile_m": 3.0,
+      "roughness": 0.85,
+      "second_scale_hint": 0.23,
+      "relief_range_m": 0.0303,
+      "mean_color": "#8080fa"
+    },
+    "water_normal.jpg": {
+      "size": [
+        512,
+        512
+      ],
+      "bytes": 38166,
+      "jpeg_quality": 92,
+      "jpeg_subsampling": "4:4:4",
+      "kind": "normal",
+      "color_space": "linear",
+      "convention": "opengl",
+      "tile_m": 3.0,
+      "relief_range_m": 0.0361,
+      "mean_color": "#8080fe"
+    },
+    "sky_equirect.jpg": {
+      "size": [
+        2048,
+        1024
+      ],
+      "bytes": 150257,
+      "jpeg_quality": 93,
+      "jpeg_subsampling": "4:2:0",
+      "kind": "sky",
+      "color_space": "srgb",
+      "projection": "equirect, centre = north (-Z), +X at 3/4 width",
+      "sun_direction_used": [
+        0.4205,
+        0.6709,
+        0.6108
+      ],
+      "sun_disc": false,
+      "mean_color": "#5c7584"
+    }
+  }
+}

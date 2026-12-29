@@ -4,14 +4,17 @@
  * except what `--steps` simulates.
  */
 /* global window -- code inside page.evaluate runs in the browser */
-import { mkdir, stat } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { chromium } from '@playwright/test';
-import { startServer } from './static-server.mjs';
-
-const DEFAULT_DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../dist');
+import {
+  collectProblems,
+  COMMON_OPTIONS,
+  gameUrl,
+  QUALITIES,
+  readCommon,
+  withGamePage,
+} from './lib/browser-run.mjs';
 
 const USAGE = `Takes pictures of the built game (run "npm run build" first).
 
@@ -23,6 +26,8 @@ const USAGE = `Takes pictures of the built game (run "npm run build" first).
                       (default: out/shots)
   --quality <level>   low, medium or high (default: medium)
   --size <WxH>        page size in pixels (default: 1280x720)
+  --scale <n>         device pixel ratio, 2 = a Retina screen (default: 1). The picture gets n times the
+                      size; the quality level still limits the game's own resolution
   --state <name>      ready (the start panel), playing or paused (default: playing)
   --steps <n>         simulate n steps of 1/60 s before each picture
   --eval '<js>'       run this in the page before each picture; may use window.__fps and await
@@ -41,22 +46,16 @@ Exits with 1 when the page reported an error.`;
 
 const { values } = parseArgs({
   options: {
+    ...COMMON_OPTIONS,
     pose: { type: 'string', multiple: true, default: ['spawn'] },
     out: { type: 'string', default: 'out/shots' },
     quality: { type: 'string', default: 'medium' },
-    size: { type: 'string', default: '1280x720' },
     state: { type: 'string', default: 'playing' },
     steps: { type: 'string', default: '0' },
     eval: { type: 'string' },
-    kit: { type: 'string' },
-    weapons: { type: 'string' },
-    dist: { type: 'string', default: DEFAULT_DIST },
-    noassets: { type: 'boolean', default: false },
-    params: { type: 'string', default: '' },
     'no-ui': { type: 'boolean', default: false },
     json: { type: 'boolean', default: false },
     list: { type: 'boolean', default: false },
-    help: { type: 'boolean', short: 'h', default: false },
   },
 });
 
@@ -70,9 +69,7 @@ if (values.help) {
 }
 
 async function run() {
-  const size = /^(\d+)x(\d+)$/.exec(values.size);
-  if (!size) throw new Error(`--size must look like 1280x720, got "${values.size}"`);
-  if (!['low', 'medium', 'high'].includes(values.quality)) {
+  if (!QUALITIES.includes(values.quality)) {
     throw new Error(`--quality must be low, medium or high, got "${values.quality}"`);
   }
   if (!['ready', 'playing', 'paused'].includes(values.state)) {
@@ -81,51 +78,16 @@ async function run() {
   const steps = Number(values.steps);
   if (!Number.isInteger(steps) || steps < 0)
     throw new Error(`--steps must be 0 or more, got "${values.steps}"`);
-  for (const name of ['kit', 'weapons']) {
-    const dir = values[name];
-    if (dir && !(await stat(dir).catch(() => null))?.isDirectory())
-      throw new Error(`--${name}: no folder ${dir}`);
-  }
-  if (!(await stat(path.join(values.dist, 'index.html')).catch(() => null))) {
-    throw new Error(
-      `${values.dist}/index.html is missing. Run "npm run build" in demos/03-forest-fps first.`,
-    );
-  }
-
-  const server = await startServer({ root: values.dist, kit: values.kit, weapons: values.weapons });
-  let browser;
-  try {
-    // No GL switches: the default software path is the fastest one here.
-    browser = await chromium.launch({ headless: true });
-    return await takePictures(browser, server.url, {
-      width: Number(size[1]),
-      height: Number(size[2]),
-      steps,
-    });
-  } finally {
-    await browser?.close();
-    await server.close();
-  }
+  const view = await readCommon(values);
+  return withGamePage(values, view, (page, baseUrl) => takePictures(page, baseUrl, steps));
 }
 
-async function takePictures(browser, baseUrl, { width, height, steps }) {
-  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
-  const problems = new Set();
-  page.on('pageerror', (error) => problems.add(`page error: ${error.message}`));
-  page.on('console', (message) => {
-    // A missing asset is legal (the game has stand-ins and lists it as a warning).
-    const missingAsset = /status of 404/.test(message.text()) && message.location().url.includes('/assets/');
-    if (message.type() === 'error' && !missingAsset) problems.add(message.text());
-  });
-
-  const url = new URL(baseUrl);
-  url.search = values.params;
-  url.searchParams.set('test', '1');
-  url.searchParams.set('quality', values.quality);
-  if (values.noassets) url.searchParams.set('noassets', '1');
+async function takePictures(page, baseUrl, steps) {
+  const problems = collectProblems(page);
+  const url = gameUrl(baseUrl, values, { test: '1', quality: values.quality });
 
   const started = Date.now();
-  await page.goto(url.href);
+  await page.goto(url);
   await page.waitForFunction(() => window.__fps !== undefined, null, { timeout: 30_000 });
   const state = await page.evaluate(() => window.__fps.whenReady());
   const reportProblems = async () => {

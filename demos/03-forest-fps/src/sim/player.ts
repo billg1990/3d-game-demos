@@ -520,7 +520,12 @@ function movePiece(
 
   if (wasGrounded) smoothStep(position, sim, fromX, fromZ, ground, tuning);
   else if (!wasSliding) {
-    if (state.airTime > tuning.minLandAirTime) events.push({ type: 'land', speed: Math.max(impact, 0) });
+    if (state.airTime > tuning.minLandAirTime) {
+      const surface = onTerrain
+        ? world.surfaceAt(position.x, position.z)
+        : world.colliders[support.collider].surface;
+      events.push({ type: 'land', speed: Math.max(impact, 0), surface });
+    }
     const strength = clamp((impact - tuning.dipMinSpeed) / (tuning.dipMaxSpeed - tuning.dipMinSpeed), 0, 1);
     // This impulse makes the spring peak at `strength * maxDip`.
     sim.dip.velocity += strength * tuning.maxDip * Math.E * tuning.dipStiffness;

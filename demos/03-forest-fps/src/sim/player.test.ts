@@ -142,6 +142,7 @@ describe('jumping', () => {
     const [land] = ofType(events, 'land');
     expect(land.speed).toBeGreaterThan(6.4);
     expect(land.speed).toBeLessThan(7.4);
+    expect(land.surface).toBe('grass');
     expect(lowestEye).toBeLessThan(1.68);
     expect(lowestEye).toBeGreaterThanOrEqual(1.7 - 0.12);
     expect(p.eyeHeight).toBeCloseTo(1.7, 3);
@@ -473,6 +474,10 @@ describe('obstacles', () => {
     const surfaces = ofType(events, 'footstep').map((e) => e.surface);
     expect(surfaces[0]).toBe('grass');
     expect(surfaces.filter((s) => s === 'wood').length).toBeGreaterThan(10);
+    // Landing reports the same surface: the deck, not the ground below it.
+    const jumper = playerAt(world, 0, 0, 0.3);
+    const jump = run(jumper, world, (i) => (i === 0 ? { ...IDLE, jump: true } : IDLE), 60);
+    expect(ofType(jump, 'land').map((e) => e.surface)).toEqual(['wood']);
     // The rails hold.
     const q = playerAt(world, 0, 0, 0.3);
     run(q, world, { ...IDLE, moveX: 1 }, 60);

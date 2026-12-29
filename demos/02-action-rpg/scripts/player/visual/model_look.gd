@@ -1,12 +1,16 @@
 class_name ModelLook
 extends RefCounted
-## Finishes the materials of a loaded character or weapon. The model's own glTF materials stay; this
-## adds what the import leaves out.
+## Finishes a loaded character or weapon for this game. The model's own glTF materials stay as their
+## authors made them; this adds what the import leaves out and what the game's light needs.
 
+## Render layers of everything that belongs to the character: 1 (the world) and 2 ("character", which
+## the camera's fill light is limited to).
+const LAYERS: int = 0b11
 ## Rim light: a thin sheen where a surface turns away from the camera. It is lit by the scene's own
 ## lights (StandardMaterial3D's built-in rim), so it is sun-coloured on the sunny side.
 const RIM: float = 0.35
 const RIM_TINT: float = 0.4
+const DONE: StringName = &"model_look_done"
 
 const TEXTURES: Dictionary[BaseMaterial3D.TextureParam, bool] = {  # value: is it a normal map
 	BaseMaterial3D.TEXTURE_ALBEDO: false,
@@ -17,19 +21,28 @@ const TEXTURES: Dictionary[BaseMaterial3D.TextureParam, bool] = {  # value: is i
 	BaseMaterial3D.TEXTURE_NORMAL: true,
 }
 
-## Texture as imported -> the same with mipmaps, kept for the run: models come and go with key C.
-static var _with_mipmaps: Dictionary[Texture2D, Texture2D] = {}
+## Characters are prepared on a worker thread and share the sword and its material.
+static var _lock := Mutex.new()
 
 
 static func finish(model: Node3D) -> void:
-	set_rim(model, true)
-	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
+	for node: Node in [model] + model.find_children("*", "MeshInstance3D", true, false):
 		var instance := node as MeshInstance3D
+		if instance == null:
+			continue
+		instance.layers = LAYERS
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		for surface: int in instance.mesh.get_surface_count():
 			var material := instance.mesh.surface_get_material(surface) as BaseMaterial3D
-			if material != null:
+			if material == null:
+				continue
+			# A material belongs to the imported file and is shared by all its instances: once is enough.
+			_lock.lock()
+			if not material.has_meta(DONE):
+				material.set_meta(DONE, true)
 				_add_mipmaps(material)
+				_add_rim(material, true)
+			_lock.unlock()
 
 
 ## finish() switches it on; off is for comparison pictures.
@@ -39,24 +52,32 @@ static func set_rim(model: Node3D, enabled: bool) -> void:
 		for surface: int in mesh.get_surface_count():
 			var material := mesh.surface_get_material(surface) as BaseMaterial3D
 			if material != null:
-				material.rim_enabled = enabled
-				material.rim = RIM
-				material.rim_tint = RIM_TINT
+				_add_rim(material, enabled)
+
+
+static func _add_rim(material: BaseMaterial3D, enabled: bool) -> void:
+	material.rim_enabled = enabled
+	material.rim = RIM
+	material.rim_tint = RIM_TINT
 
 
 ## Textures inside a .glb arrive without mipmaps and would sparkle as soon as the camera backs off.
 static func _add_mipmaps(material: BaseMaterial3D) -> void:
+	# One picture often serves several parameters (occlusion, roughness and metal in one).
+	var finished: Dictionary[Texture2D, Texture2D] = {}
 	for parameter: BaseMaterial3D.TextureParam in TEXTURES:
 		var texture: Texture2D = material.get_texture(parameter)
 		if texture == null:
 			continue
-		if not _with_mipmaps.has(texture):
-			_with_mipmaps[texture] = _mipmapped(texture, TEXTURES[parameter])
-		material.set_texture(parameter, _with_mipmaps[texture])
+		if not finished.has(texture):
+			finished[texture] = _mipmapped(texture, TEXTURES[parameter])
+		material.set_texture(parameter, finished[texture])
 	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
 
 static func _mipmapped(texture: Texture2D, is_normal_map: bool) -> Texture2D:
+	if texture.has_mipmaps():
+		return texture
 	var image: Image = texture.get_image()
 	if image == null or image.is_compressed() or image.has_mipmaps() or image.generate_mipmaps(is_normal_map) != OK:
 		return texture

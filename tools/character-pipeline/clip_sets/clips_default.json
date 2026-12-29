@@ -1,0 +1,94 @@
+{
+ "file": "clips_default.glb",
+ "fps": 30,
+ "clips": {
+  "idle": {
+   "length_s": 2.5,
+   "loop": true,
+   "origin": "library:Idle_Loop",
+   "blend_in_s": 0.2
+  },
+  "walk": {
+   "length_s": 1.0,
+   "loop": true,
+   "origin": "code",
+   "blend_in_s": 0.2,
+   "ground_speed_mps": 1.403,
+   "left_foot_lands_at_phase": 0.0
+  },
+  "run": {
+   "length_s": 0.7333,
+   "loop": true,
+   "origin": "code",
+   "blend_in_s": 0.2,
+   "ground_speed_mps": 3.5,
+   "left_foot_lands_at_phase": 0.0
+  },
+  "sprint": {
+   "length_s": 0.9333,
+   "loop": true,
+   "origin": "library:Jog_Fwd_Loop",
+   "blend_in_s": 0.2,
+   "note": "knee snap of the source repaired, foot moved by at most 4.9 cm",
+   "ground_speed_mps": 5.829,
+   "left_foot_lands_at_phase": 0.0
+  },
+  "jump_start": {
+   "length_s": 0.3,
+   "loop": false,
+   "origin": "library:Jump_Start",
+   "blend_in_s": 0.06
+  },
+  "fall": {
+   "length_s": 2.5,
+   "loop": true,
+   "origin": "library:Jump_Loop",
+   "blend_in_s": 0.1
+  },
+  "land": {
+   "length_s": 0.5,
+   "loop": false,
+   "origin": "library:Jump_Land",
+   "blend_in_s": 0.05
+  },
+  "attack_1": {
+   "length_s": 1.0,
+   "loop": false,
+   "origin": "code",
+   "blend_in_s": 0.08,
+   "note": "starts and / or ends in the first pose of this set's idle",
+   "windup_end_s": 0.2667,
+   "hit_start_s": 0.3,
+   "hit_end_s": 0.4667,
+   "chain_s": 0.6,
+   "recover_s": 0.6667,
+   "end_s": 1.0,
+   "peak_tip_speed_mps": 30.5
+  },
+  "attack_2": {
+   "length_s": 1.0,
+   "loop": false,
+   "origin": "code",
+   "blend_in_s": 0.05,
+   "note": "starts and / or ends in the first pose of this set's idle",
+   "windup_end_s": 0.2,
+   "hit_start_s": 0.2333,
+   "hit_end_s": 0.4,
+   "recover_s": 0.5667,
+   "end_s": 1.0,
+   "peak_tip_speed_mps": 28.5
+  },
+  "sword_idle": {
+   "length_s": 1.6667,
+   "loop": true,
+   "origin": "library:Sword_Idle",
+   "blend_in_s": 0.25
+  }
+ },
+ "blade": {
+  "guard_y_m": 0.07,
+  "tip_y_m": 0.83,
+  "bone": "weapon_r",
+  "axis": "+Y"
+ }
+}

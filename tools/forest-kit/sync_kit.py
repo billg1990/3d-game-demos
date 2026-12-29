@@ -69,7 +69,9 @@ def sync(source, target, files, check):
         return len(copy) + len(stale)
     for f in copy:
         (target / f).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source / f, target / f)
+        part = target / (f + ".part")          # a half-written file seen by a running Godot import stays marked as broken
+        shutil.copyfile(source / f, part)
+        part.replace(target / f)
     for f in stale:
         (target / f).unlink()
         folder = (target / f).parent

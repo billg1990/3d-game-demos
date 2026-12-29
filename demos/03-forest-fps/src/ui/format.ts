@@ -1,5 +1,5 @@
 /** Pure helpers of the HUD: numbers in, numbers and texts out. No DOM. */
-import type { ReloadStage } from '../core/contracts';
+import type { Diagnostics, LevelData, ReloadStage } from '../core/contracts';
 
 const clamp = (value: number, min: number, max: number): number => Math.min(Math.max(value, min), max);
 
@@ -55,9 +55,33 @@ export function sensitivityFactor(sensitivity: number, normal: number): number {
 
 export const percent = (share: number): string => `${Math.round(share * 100)} %`;
 
-/** "2 art files missing: stand-ins in use", or null when nothing is missing. */
-export function missingArtText(warnings: readonly string[]): string | null {
-  const count = warnings.filter((text) => text.startsWith('missing asset')).length;
-  if (count === 0) return null;
-  return count === 1 ? '1 art file missing: stand-in in use' : `${count} art files missing: stand-ins in use`;
+/** Is the finished rifle shown? 'box': the one built in code, because the file is missing or broken;
+ *  'grey box': the art team's own stand-in; null: the finished rifle. The weapon system says so in its
+ *  lines for the debug overlay ("weapons/rifle.glb", "... (placeholder)", "box rifle"). */
+export function rifleStandIn(info: ReturnType<Diagnostics['debugInfo']>): 'box' | 'grey box' | null {
+  const model = String(info.find(({ system }) => system === 'weapon')?.info['model'] ?? '');
+  if (model.startsWith('box rifle') || model === 'none') return 'box';
+  return model.includes('(placeholder)') ? 'grey box' : null;
+}
+
+/** What the player should know about missing art, one sentence each; empty when nothing is missing. */
+export function missingArt(
+  level: LevelData['source'],
+  rifle: ReturnType<typeof rifleStandIn>,
+  warnings: readonly string[],
+): string[] {
+  const lines: string[] = [];
+  if (level === 'builtin') lines.push('Forest art missing: a generated forest is shown');
+  if (rifle === 'box') lines.push('Rifle art missing: a box rifle is shown');
+  if (rifle === 'grey box') lines.push('Rifle art not final: a grey-box rifle is shown');
+  // Files that explain one of the lines above are not counted again.
+  const count = warnings.filter(
+    (text) =>
+      text.startsWith('missing asset') &&
+      !(level === 'builtin' && text.includes(' forest/')) &&
+      !(rifle === 'box' && text.includes(' weapons/')),
+  ).length;
+  if (count === 1) lines.push('1 art file missing: stand-in in use');
+  if (count > 1) lines.push(`${count} art files missing: stand-ins in use`);
+  return lines;
 }

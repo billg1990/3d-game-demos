@@ -43,11 +43,17 @@ TRAILS = [
     ("west", 1.2, [(-3.5, 17), (-16, 18), (-29, 13), (-41, 19), (-55, 17), (-62, 6)]),
 ]
 
-# FPS targets: x, z, wanted firing distance. All 15-60 m from the spawn (request of the FPS team), at varied distances.
-# Each gets a firing point (in the spawn clearing or on a trail) and a trunk-free lane to it, see placement.targets().
-TARGETS = [(-12, 22.5, 18), (19, 19, 24), (-34, 31, 34), (38.5, 48, 40), (-25, 2, 27), (33, 11.5, 14), (14, -17, 38)]
+# FPS targets (demo 02 stands training posts on the same spots): x, z, and either "spawn" or a wanted firing distance.
+# "spawn" = a range target: it must be seen from the spawn POINT itself, within 45 deg of the spawn direction (north), and it
+# faces the spawn. Those get a wide lane free of trunks, pines, bushes, reeds and tall grass, and a gap towards the sun so
+# they stand in the light (request of both game teams after measuring what can really be seen: leaves have no colliders).
+# The others are found by walking: each gets a firing point on a trail and a trunk-free lane to it, see placement.targets().
+# From the spawn (0, 38): 19.6 m at -38 deg, 26.0 m at +35 deg, 38.0 m at -24 deg, 56.8 m at +14 deg.
+TARGETS = [(-12, 22.5, "spawn"), (15.0, 16.7, "spawn"), (-34, 31, 34), (38.5, 48, 40), (-15.5, 3.3, "spawn"), (33, 11.5, 14), (14, -17, "spawn")]
+SUN_XZ = (0.567, 0.824)     # horizontal direction towards the sun (environment.sun.direction), unit length
+SUN_GAP = (11.0, 3.0)       # length and half width of the tree-free gap on the sun side of a range target
 
 # Small natural clearings without trees: x, z, radius
 GLADES = [(-58, 14, 8), (-40, 44, 8), (45, 44, 9), (-52, -50, 8), (66, 14, 7), (4, 68, 8), (64, -56, 7), (-70, -36, 6), (-12, -78, 6)]
 # Corridors kept free of trunks so there is something to look (and shoot) along: x0, z0, x1, z1, half width
-SIGHT_LINES = [(-40, 44, 0, 38, 3.0), (45, 44, 10, 39, 2.5), (-52, -50, -12, -52, 3.0), (0, 38, 4, 68, 2.5), (38, -57, 4, -8, 3.0)]
+SIGHT_LINES = [(-40, 44, 0, 38, 3.0), (45, 44, 10, 39, 2.5), (-52, -50, -12, -52, 3.0), (0, 38, 4, 68, 2.5), (37, -55, 14, -22, 5.5), (14, -22, 1, -8, 3.0)]

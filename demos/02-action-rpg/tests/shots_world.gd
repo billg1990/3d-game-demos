@@ -190,8 +190,16 @@ func _densest_cover(to: Vector3) -> Vector3:
 	return best
 
 
+## The kit's view called "spawn...", else its first one.
+func _spawn_view() -> Dictionary:
+	for view: Dictionary in _level.get_views():
+		if (view.name as String).begins_with("spawn"):
+			return view
+	return _level.get_views()[0]
+
+
 func _presets() -> void:
-	var view: Dictionary = _level.get_views()[0]
+	var view: Dictionary = _spawn_view()
 	var before: int = _level.quality
 	for index: int in GameWorld.QUALITY_NAMES.size():
 		_level.set_quality(index)

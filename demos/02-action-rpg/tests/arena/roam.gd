@@ -36,6 +36,9 @@ func _ready() -> void:
 	var before: Vector3 = player.global_position
 	var air: int = 0
 	var jumped: bool = false
+	# Physics ticks in milliseconds: the game's own code and Jolt, on this machine.
+	var slowest_tick: float = 0.0
+	var sum_of_ticks: float = 0.0
 	for i: int in ticks_total:
 		if i % 90 == 0:
 			intent.move = Vector2.from_angle(random.randf() * TAU) if random.randf() < 0.5 else Vector2(0.0, 1.0)
@@ -47,6 +50,9 @@ func _ready() -> void:
 			if random.randf() < 0.25:
 				jump(true)
 		await ticks(1)
+		var took: float = Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+		slowest_tick = maxf(slowest_tick, took)
+		sum_of_ticks += took
 		var step: float = Vector2(player.global_position.x - before.x, player.global_position.z - before.z).length()
 		travelled += step
 		before = player.global_position
@@ -54,9 +60,12 @@ func _ready() -> void:
 		var is_blocked: bool = step < 0.005 and player.rules.state == PlayerRules.State.GROUND
 		blocked = blocked + 1 if is_blocked else 0
 		longest_blocked = maxi(longest_blocked, blocked)
-		if blocked == 240:
-			print("4 s without moving: %s, wish %s, view %.1f, %d contacts" % [
-				before, intent.move, rig.yaw, player.get_slide_collision_count()
+		if blocked == 90:
+			var things: PackedStringArray = []
+			for c: int in player.get_slide_collision_count():
+				things.append((player.get_slide_collision(c).get_collider() as Node).name)
+			print("1.5 s without moving: %s, wish %s, view %.1f, against %s, water %.2f m" % [
+				before, intent.move, rig.yaw, things, player.get_water_depth()
 			])
 		if player.is_grounded():
 			short_air += air
@@ -84,5 +93,6 @@ func _ready() -> void:
 	done(
 		"%.0f m travelled, longest time blocked %.1f s, deepest water %.2f m, " % [travelled, longest_blocked * DT, deepest]
 		+ "%d short losses of the ground (%d air ticks in all), " % [blips, short_air]
-		+ "camera distance changed direction %.1f times a minute" % (reversals / MINUTES)
+		+ "camera distance changed direction %.1f times a minute, " % (reversals / MINUTES)
+		+ "physics tick %.2f ms on average, %.1f ms at most" % [sum_of_ticks / ticks_total, slowest_tick]
 	)

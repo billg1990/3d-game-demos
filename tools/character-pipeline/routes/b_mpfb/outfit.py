@@ -148,7 +148,7 @@ def build(body, J, head):
         o = np.interp(Z, [0.6, 0.86, 0.93, 1.035], [0.088, 0.086, 0.069, 0.044]) + extra + fold
         return skirtW(loft(name, T.shell(Z, th, o), "tabard", closed=False, thick=0.005, lip=3), follow, 1.0, 0.81, 0.085)
     add(panel("tabard_front", 0, 27, 0.645, 13, 0.0, 1.0))
-    add(panel("tabard_back", 180, 36, 0.665, 17, 0.018, 0.6))      # hangs behind both legs, so it follows them less
+    add(panel("tabard_back", 180, 36, 0.700, 17, 0.040, 0.85))      # hangs behind both legs, so it follows them less
 
     # tassets (side plates)
     t = np.linspace(0, 1, 9)[:, None]; s = np.linspace(-1, 1, 11)[None, :]

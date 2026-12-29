@@ -61,6 +61,12 @@ func get_landmarks() -> Array[Dictionary]:
 	return []
 
 
+## Free spots the map offers for things to hit: [{"position": Vector3, "yaw": float}, ...], the
+## position on the ground. Empty when the map names none.
+func get_targets() -> Array[Dictionary]:
+	return []
+
+
 ## Named camera shots for automated pictures:
 ## [{"name": String, "position": Vector3, "target": Vector3, "fov_deg": float}, ...].
 func get_views() -> Array[Dictionary]:

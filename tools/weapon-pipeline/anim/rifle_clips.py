@@ -77,26 +77,30 @@ def fire(rig):
 
 
 def draw(rig):
-    """The rifle swings up from below the frame, muzzle low, and settles."""
+    """The rifle swings up from just below the frame, muzzle low, is pulled into the shoulder and settles.
+    It starts with speed: a spring that has to get going first would leave the picture empty for a tenth of a second."""
     duration = 0.6
+    shoulder, ready = on_frame(0.25, 0.45)
     pivot = Vector((0, S.STOCK_Y[0], S.STOCK_Z[0]))
-    targets = {"z": track((0, -0.05), (0.24, 0, fast_out)), "y": track((0, -0.04), (0.24, 0, fast_out)),
-               "pitch": track((0, -22), (0.26, 0, fast_out)), "roll": track((0, -30), (0.30, 0)),
+    targets = {"y": track((0, -0.03), (0.22, 0.006, fast_out), (shoulder, 0.006), (shoulder + 0.05, 0)),
+               "pitch": track((0, -16.5), (0.24, 0, fast_out)), "roll": track((0, -30), (0.30, 0)),
                "yaw": track((0, 12), (0.28, 0))}
-    body = held(targets, {}, duration, 4.2, 0.58, pivot)
-    return Clip("draw", duration, lambda t: {S.BODY: body(t)}, events={"ready": on_frame(0.45)[0]})
+    blows = {"z": [(0.0, 0.55)], "pitch": [(0.0, 120), (shoulder, 28)], "y": [(shoulder, -0.16)]}
+    body = held(targets, blows, duration, 4.2, 0.58, pivot)
+    return Clip("draw", duration, lambda t: {S.BODY: body(t)}, events={"raise": 0.0, "shoulder": shoulder, "ready": ready})
 
 
 def reload(rig):
     """Magazine out, fresh magazine in, charging handle racked - with no hands on screen.
 
-    The body is a spring that chases a few poses and is struck by the mechanism; the magazine is on its guide
-    while inside the well, in free fall after it, and follows an arc back when it returns.
+    The body is a spring that chases a few poses and is struck by the mechanism. The magazine is on its guide while
+    inside the well and in free fall after it. The fresh one is thrown at the well on one curve that never stops,
+    and the weapon dips and cants to meet it: cause and answer have to replace the hand that is not there.
     """
-    duration = 2.4
-    release, returns, aligned, seated = on_frame(0.40, 0.98, 1.24, 1.42)
-    grab, pulled, let_go, home = on_frame(1.66, 1.80, 1.85, 1.90)
-    lower = 1.96
+    duration = 2.2
+    release, touch, seated = on_frame(0.3667, 1.0833, 1.1833)
+    grab, pulled, let_go, home = on_frame(1.4333, 1.5667, 1.6167, 1.6667)
+    lower = home + 0.055
 
     # ---- the slide out of the well fixes when the magazine comes free --------------------------
     clear = S.MAG_INSERT_DEPTH + 0.004
@@ -106,23 +110,25 @@ def reload(rig):
 
     # ---- body -------------------------------------------------------------------------------
     pivot = Vector((0, sum(S.MAGWELL_Y) / 2, S.BORE_Z))
-    up, look, meet = 0.20, 0.72, aligned        # raised; tilted further to show the empty well; back to take the magazine
-    racking = grab - 0.10
+    up, look = 0.20, 0.74                       # raised; tilted further to show the empty well
+    reach, dip = touch - 0.15, touch - 0.02     # the weapon starts towards the incoming magazine; furthest towards it
+    push = seated + 0.03                        # shoved up by the magazine
+    racking = grab - 0.09
     targets = {
-        "roll": track((0, 0), (up, 34, fast_out), (release + 0.15, 34), (look + 0.1, 42), (meet, 33), (racking, 33), (grab, 26), (lower, 26), (lower + 0.2, 0)),
-        "pitch": track((0, 0), (up, 15, fast_out), (release + 0.15, 14), (look + 0.1, 19), (meet, 14), (racking, 15), (grab, 8), (lower, 8), (lower + 0.18, 0)),
-        "yaw": track((0, 0), (up, 28, fast_out), (release + 0.15, 28), (look + 0.1, 32), (meet, 28), (racking, 28), (grab, 22), (lower, 22), (lower + 0.2, 0)),
-        "x": track((0, 0), (up, 0.010, fast_out), (release + 0.15, 0.010), (look + 0.1, 0.002), (meet, 0.012), (racking, 0.012),
+        "roll": track((0, 0), (up, 34, fast_out), (release + 0.15, 34), (look, 39), (reach, 39), (dip, 47), (push, 32), (racking, 33), (grab, 26), (lower, 26), (lower + 0.2, 0)),
+        "pitch": track((0, 0), (up, 15, fast_out), (release + 0.15, 14), (look, 20), (reach, 20), (dip, 12), (push, 15), (racking, 15), (grab, 8), (lower, 8), (lower + 0.18, 0)),
+        "yaw": track((0, 0), (up, 28, fast_out), (release + 0.15, 28), (look, 32), (reach, 32), (dip, 27), (push, 28), (racking, 28), (grab, 22), (lower, 22), (lower + 0.2, 0)),
+        "x": track((0, 0), (up, 0.010, fast_out), (release + 0.15, 0.010), (look, 0.004), (reach, 0.004), (dip, -0.004), (push, 0.012), (racking, 0.012),
                    (grab, 0.004), (pulled, 0.020), (let_go, 0.020), (home, 0.006), (lower, 0.006), (lower + 0.2, 0)),
         "y": track((0, 0), (up, 0.07, fast_out), (grab, 0.075), (pulled, 0.045), (let_go, 0.045), (home, 0.075), (lower, 0.07), (lower + 0.2, 0)),
-        "z": track((0, 0), (up, 0.115, fast_out), (release + 0.15, 0.110), (look + 0.1, 0.126), (meet, 0.106), (racking, 0.112),
+        "z": track((0, 0), (up, 0.115, fast_out), (release + 0.15, 0.110), (look, 0.128), (reach, 0.128), (dip, 0.090), (push, 0.114), (racking, 0.112),
                    (grab, 0.094), (pulled, 0.088), (let_go, 0.088), (lower, 0.096), (lower + 0.2, 0)),
     }
     # (time, velocity change): what the mechanism does to the hands
     blows = {
-        "z": [(release, -0.10), (exit_time, 0.16), (seated - 0.13, 0.08), (seated, 0.62), (home, 0.10)],
-        "pitch": [(0.0, -60), (exit_time, 40), (seated, 95), (home, -210)],
-        "roll": [(release, 60), (exit_time, -50), (seated, -130), (pulled, 60), (home, -170)],
+        "z": [(release, -0.10), (exit_time, 0.16), (touch, 0.16), (seated, 0.72), (home, 0.10)],
+        "pitch": [(0.0, -60), (exit_time, 40), (touch, 30), (seated, 100), (home, -210)],
+        "roll": [(release, 60), (exit_time, -50), (touch, -45), (seated, -130), (pulled, 60), (home, -170)],
         "yaw": [(seated, -40), (home, 70)],
         "x": [(home, -0.28)],
         "y": [(home, 0.45)],
@@ -151,23 +157,31 @@ def reload(rig):
         location, rotation = split(matrix(*body(t)).inverted() @ world)
         return location - rig.rest[S.MAGAZINE], rotation
 
-    # ---- fresh magazine: an arc from the lower left, a check under the well, then driven home -
-    hover = clear + 0.012
-    side = track((returns, -0.16), (aligned - 0.03, 0, fast_out))
-    depth = track((returns, 0.42), (aligned, hover, fast_out), (aligned + 0.03, hover),
-                  (seated - 0.075, 0.030, fast_out), (seated - 0.045, 0.028), (seated, 0, fast_in))
-    ahead = track((returns, 0.05), (aligned - 0.03, 0, fast_out))
-    tilt = track((returns, 34), (aligned - 0.02, 0, fast_out))
-    twist = track((returns, -30), (aligned - 0.02, 0, fast_out))
+    # ---- fresh magazine: one curve from the lower left into the mouth of the well, then driven home
+    arrive, brake, reach_from = 0.90, 11.0, 0.42        # speed at the mouth, deceleration on the way, distance at which it appears
+    returns = touch - (-arrive + math.sqrt(arrive ** 2 + 2 * brake * reach_from)) / brake
+    stroke = seated - touch
+    caught = 0.30                                       # speed left after the lips have hit the mouth; the push then speeds up until the stop
+    shove = 2 * (S.MAG_INSERT_DEPTH - caught * stroke) / stroke ** 2
 
-    def rising(t):
-        offset = rig.mag_down * depth(t) + Vector((side(t), ahead(t), 0))
-        return offset, rot("y", tilt(t)) @ rot("x", twist(t))
+    def incoming(t):
+        """The curve and the turn both flatten out towards the mouth, so the magazine needs no moment to line up."""
+        s = touch - t
+        gone = arrive * s + brake * s * s / 2           # distance still to go
+        q = gone / reach_from
+        offset = rig.mag_down * (S.MAG_INSERT_DEPTH + gone) + Vector((-0.17, 0.06, 0)) * q * q
+        return offset, rot("y", 38 * q ** 1.5) @ rot("x", -34 * q ** 1.5)
+
+    def driven(t):
+        s = min(t, seated) - touch
+        return rig.mag_down * (S.MAG_INSERT_DEPTH - caught * s - shove * s * s / 2), IDENTITY
 
     def magazine(t):
         if t <= exit_time:
             return rig.mag_down * sliding(t), IDENTITY
-        return falling(t) if t < returns else rising(t)
+        if t < returns:
+            return falling(t)
+        return incoming(t) if t < touch else driven(t)
 
     # ---- bolt and handle: a heavy pull, a beat at the stop, then the spring ------------------
     rack = track((grab, 0), (pulled, 1, heave), (let_go, 1), (home, 0, fast_in), (home + 0.025, 0.035), (home + 0.06, 0))
@@ -179,39 +193,41 @@ def reload(rig):
             S.BOLT: (rig.back * S.BOLT_TRAVEL * rack(t), IDENTITY),
             S.CHARGING_HANDLE: (rig.back * S.HANDLE_TRAVEL * rack(t), IDENTITY),
         }
-    events = {"mag_out": release, "mag_in": seated, "charge": let_go, "ready": 2.2}
+    events = {"mag_out": release, "mag_touch": touch, "mag_in": seated, "handle_pull": grab, "handle_back": pulled,
+              "charge": let_go, "bolt_home": home, "ready": on_frame(1.9667)[0]}
     return Clip(S.CLIP_RELOAD, duration, pose, events=events)
 
 
 def inspect(rig):
-    """Look the rifle over: left side, half-pull of the handle to check the chamber, selector on and off, then the
-    right side with the ejection port, and back."""
-    duration = 3.6
-    grab, half, let_go, home = on_frame(0.55, 0.78, 1.12, 1.18)
-    on, off = on_frame(1.42, 1.72)
-    turn_over, leave = 1.85, 2.85
+    """Look the rifle over: left side, handle pulled to the stop and let go, selector on and off, then the
+    right side with the ejection port, tipped up so that it catches the light of the sky, and back."""
+    duration = 3.5
+    grab, back, let_go, home = on_frame(0.55, 0.7333, 1.05, 1.10)
+    on, off = on_frame(1.35, 1.65)
+    turn_over, right, leave, rest = 1.78, 2.23, 2.75, 3.10
+    flip = (turn_over + right) / 2              # half-way round the stock points at the eye: hold the rifle further out
     pivot = Vector((0, sum(S.MAGWELL_Y) / 2, S.BORE_Z))
     targets = {
-        "roll": track((0, 0), (0.35, 30), (turn_over, 24), (turn_over + 0.45, -34), (leave, -26), (leave + 0.35, 0)),
-        "pitch": track((0, 0), (0.35, 10), (turn_over, 13), (turn_over + 0.45, 12), (leave, 16), (leave + 0.35, 0)),
-        "yaw": track((0, 0), (0.35, 30), (turn_over, 36), (turn_over + 0.45, -34), (leave, -40), (leave + 0.35, 0)),
-        "x": track((0, 0), (0.35, 0), (turn_over, 0.01), (turn_over + 0.45, -0.16), (leave, -0.15), (leave + 0.35, 0)),
-        "y": track((0, 0), (0.35, 0.07), (grab, 0.07), (half, 0.055), (let_go, 0.055), (home, 0.07), (leave, 0.09), (leave + 0.35, 0)),
-        "z": track((0, 0), (0.35, 0.105), (turn_over, 0.115), (turn_over + 0.45, 0.12), (leave, 0.115), (leave + 0.35, 0)),
+        "roll": track((0, 0), (0.35, 30), (grab, 30), (back, 25), (let_go, 25), (turn_over, 24), (right, -60), (leave, -54), (rest, 0)),
+        "pitch": track((0, 0), (0.35, 10), (grab, 11), (back, 7), (let_go, 8), (turn_over, 13), (right, 10), (leave, 14), (rest, 0)),
+        "yaw": track((0, 0), (0.35, 30), (turn_over, 36), (right, -46), (leave, -52), (rest, 0)),
+        "x": track((0, 0), (0.35, 0), (grab, 0), (back, 0.014), (let_go, 0.014), (home, 0), (turn_over, 0.01), (right, -0.15), (leave, -0.14), (rest, 0)),
+        "y": track((0, 0), (0.35, 0.07), (grab, 0.07), (back, 0.045), (let_go, 0.045), (home, 0.07), (turn_over, 0.07), (flip, 0.17), (right, 0.12), (leave, 0.12), (rest, 0)),
+        "z": track((0, 0), (0.35, 0.105), (turn_over, 0.115), (right, 0.12), (leave, 0.115), (rest, 0)),
     }
-    blows = {"pitch": [(home, -110)], "roll": [(home, -90), (on, 25), (off, -25)], "x": [(home, -0.16)], "y": [(home, 0.25)]}
+    blows = {"pitch": [(home, -130)], "roll": [(back, 40), (home, -110), (on, 60), (off, -60)], "x": [(home, -0.18)], "y": [(home, 0.30)]}
     body = held(targets, blows, duration, 3.4, 0.68, pivot)
-    peek = track((grab, 0), (half, 0.55, heave), (let_go, 0.52), (home, 0, fast_in))
+    rack = track((grab, 0), (back, 1, heave), (let_go, 1), (home, 0, fast_in))
     lever = track((on - 0.05, 0), (on, 1, fast_in), (off - 0.05, 1), (off, 0, fast_in))
 
     def pose(t):
         return {
             S.BODY: body(t),
-            S.BOLT: (rig.back * S.BOLT_TRAVEL * peek(t), IDENTITY),
-            S.CHARGING_HANDLE: (rig.back * S.HANDLE_TRAVEL * peek(t), IDENTITY),
+            S.BOLT: (rig.back * S.BOLT_TRAVEL * rack(t), IDENTITY),
+            S.CHARGING_HANDLE: (rig.back * S.HANDLE_TRAVEL * rack(t), IDENTITY),
             S.SELECTOR: (Vector(), rig.selector_turn(S.SELECTOR_THROW_DEG * lever(t))),
         }
-    events = {"handle_back": half, "charge": home, "selector": on, "selector_back": off}
+    events = {"handle_pull": grab, "handle_back": back, "charge": home, "bolt_home": home, "selector": on, "selector_back": off}
     return Clip("inspect", duration, pose, events=events)
 
 

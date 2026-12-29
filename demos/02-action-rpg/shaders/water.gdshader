@@ -29,6 +29,9 @@ uniform vec2 flow_direction = vec2(1.0, 0.0);
 // Rings from splashes: x, z, start in world_time, strength.
 uniform vec4 splashes[4];
 
+// The kit's colours are meant as seen; lit by a full sun they would glow like a swimming pool.
+const float BODY_BRIGHTNESS = 0.55;
+
 varying vec3 world_position;
 
 void vertex() {
@@ -88,18 +91,20 @@ void fragment() {
 	// Foam: a ragged line at the edge that breathes a little.
 	float ragged = texture(ripple_map, (flow_uv - vec2(0.0, drift * 0.5)) / 1.3).x;
 	float breath = 0.75 + 0.25 * sin(world_time * 1.3 + position.x * 0.9 + position.y * 0.7);
-	float foam = (1.0 - smoothstep(0.35, 1.0, shore / (foam_width_m * breath) + (ragged - 0.5) * 2.2)) * 0.75 + ring_foam;
+	float foam = (1.0 - smoothstep(0.35, 1.0, shore / (foam_width_m * breath) + (ragged - 0.5) * 3.2)) * 0.5 + ring_foam;
 	foam = clamp(foam, 0.0, 1.0);
 
 	float fade = 1.0 - exp(-2.3 * max(depth, 0.0) / depth_fade_m);
 	vec3 up = normalize((VIEW_MATRIX * vec4(normal, 0.0)).xyz);
 	float fresnel = 0.02 + 0.98 * pow(1.0 - clamp(dot(up, VIEW), 0.0, 1.0), 5.0);
 
-	ALBEDO = mix(mix(shallow_color, deep_color, fade), foam_color, foam);
+	ALBEDO = mix(mix(shallow_color, deep_color, fade) * BODY_BRIGHTNESS, foam_color, foam);
 	NORMAL = up;
 	ROUGHNESS = mix(roughness, 0.8, foam);
 	SPECULAR = 0.5;
-	float body = mix(opacity_shallow, opacity_deep, fade);
+	// Squared, because the ground shader already tints the river bed by its depth: the surface may
+	// stay clear in the shallows without the water looking like glass.
+	float body = mix(opacity_shallow * 0.4, opacity_deep, fade * fade);
 	// What reflects the sky cannot be looked through. The last centimetres fade out, so the
 	// surface does not end in a hard line.
 	ALPHA = max(max(body, fresnel), foam) * smoothstep(0.0, 0.03, depth);

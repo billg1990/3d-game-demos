@@ -1,4 +1,6 @@
-"""Pose solver for the canonical (Quaternius UAL) skeleton. Pure numpy, no Blender.
+"""Pose solver for a humanoid skeleton with the pipeline's bone names. Pure numpy, no Blender.
+
+All lengths come from the rig table; only two things are assumed: the pipeline's bone names and a T-pose rest.
 
 Everything is expressed as a *rotation delta from the T-pose rest, in armature axes*: D[bone] is a 3x3 matrix such that
 the bone's posed global orientation is D[bone] @ rest[bone]. A rigid T-pose has D = identity everywhere, so no code here
@@ -93,9 +95,11 @@ BLADE_REST = np.cos(_g) * np.array([0, -1.0, 0]) + np.sin(_g) * np.array([-1.0, 
 EDGE_REST = np.cos(_g) * np.array([-1.0, 0, 0]) - np.sin(_g) * np.array([0, -1.0, 0])
 GRIP_OFFSET = np.array([-0.098, 0.003, -0.030])  # grip centre relative to the DEF-hand.R head, rest axes
 
-HEEL = V(-0.092, 0, -0.103)  # heel contact point relative to the ankle joint, rest axes
-
-TOE_TIP = V(0.078, 0, -0.014)  # underside of the toe tip relative to the toe joint, rest axes
+# Sole contact points as shares of the ankle-to-ball distance: a rig table holds joints, not the outline of the shoe.
+HEEL_BACK, TOE_AHEAD = 0.62, 0.52
+REF_LEG = 0.8298
+LENGTHS = ("p_f", "p_l", "p_u", "lf_f", "lf_l", "lf_u", "rf_f", "rf_l", "rf_u")
+FOREARM_SHARE = 0.8     # of the twist between elbow and fist; the wrist takes the rest
 
 
 class Rig:
@@ -111,6 +115,13 @@ class Rig:
         self.l_uarm = np.linalg.norm(h["DEF-forearm.L"] - h["DEF-upper_arm.L"])
         self.l_farm = np.linalg.norm(h["DEF-hand.L"] - h["DEF-forearm.L"])
         self.ankle_h = h["DEF-foot.L"][2]
+        ball = h["DEF-toe.L"] - h["DEF-foot.L"]
+        self.heel = V(HEEL_BACK * ball[1], 0, .001 - self.ankle_h)      # relative to the ankle, rest axes
+        self.toe_tip = V(-TOE_AHEAD * ball[1], 0, .001 - h["DEF-toe.L"][2])  # underside of the toe tip, relative to the ball
+        # The channels are written for legs of REF_LEG metres; other legs take proportionally longer or shorter steps,
+        # so the ground speed of a gait is `scale` times the one stated in motion.py.
+        self.scale = (self.l_thigh + self.l_shin) / REF_LEG
+        self.pivot = (h["DEF-thigh.L"] + h["DEF-thigh.R"]) / 2
 
     # ---- helpers -------------------------------------------------------------------------------------------------
     def _place(self, P, D, name):
@@ -119,6 +130,7 @@ class Rig:
 
     def solve(self, c, state=None):
         """c: dict of channel values -> (D, P, info): global deltas, joint positions, diagnostics."""
+        c = {**c, **{k: c[k] * self.scale for k in LENGTHS}}
         D, P, info = {"root": np.eye(3)}, {"root": np.zeros(3)}, {}
         state = {} if state is None else state
         # torso: pelvis, chest and head are aimed in world axes; the spine and neck joints share the difference
@@ -127,7 +139,7 @@ class Rig:
         dhd = ypr(c["h_yaw"], c["h_pitch"], c["h_roll"])
         D["DEF-hips"] = dh
         # the pelvis turns about the point between the hip joints, not about the bone head behind it
-        pivot = (self.head["DEF-thigh.L"] + self.head["DEF-thigh.R"]) / 2
+        pivot = self.pivot
         P["DEF-hips"] = pivot + V(c["p_f"], c["p_l"], c["p_u"]) + dh @ (self.head["DEF-hips"] - pivot)
         for b, w in (("DEF-spine.001", .30), ("DEF-spine.002", .66), ("DEF-spine.003", 1.0)):
             self._place(P, D, b)
@@ -140,6 +152,41 @@ class Rig:
             self._arm(c, s, D, P, info, state)
         return D, P, info
 
+    def channels(self, D, P):
+        """The reverse of `solve` for the parts that matter as a start or end pose: pelvis, chest, head, both feet, sword arm."""
+        def angles(M):
+            v = M @ np.array([0, -1.0, 0])
+            y, p = np.degrees(np.arctan2(v[0], -v[1])), np.degrees(np.arcsin(np.clip(-v[2], -1, 1)))
+            return y, p, twist_angle((yaw(y) @ pitch(p)).T @ M, (0, -1.0, 0))
+
+        c = {}
+        dh, dc = D["DEF-hips"], D["DEF-spine.003"]
+        for k, M in (("p_", dh), ("c_", dc), ("h_", D["DEF-head"])):
+            c[k + "yaw"], c[k + "pitch"], c[k + "roll"] = angles(M)
+        d = P["DEF-hips"] - dh @ (self.head["DEF-hips"] - self.pivot) - self.pivot
+        c["p_f"], c["p_l"], c["p_u"] = -d[1], d[0], d[2]
+        for s in SIDES:
+            k, a = s.lower() + "f_", P[f"DEF-foot.{s}"]
+            c[k + "f"], c[k + "l"], c[k + "yaw"] = -a[1], a[0], angles(D[f"DEF-foot.{s}"])[0]
+        for k in LENGTHS:
+            if k in c:
+                c[k] /= self.scale
+        up, hand = "DEF-upper_arm.R", "DEF-hand.R"
+        origin = P["DEF-spine.003"] + dc @ (self.head[up] - self.head["DEF-spine.003"])
+        d = dc.T @ (P[hand] - origin) / (self.l_uarm + self.l_farm)
+        c["ra_reach"] = np.linalg.norm(d)
+        c["ra_az"], c["ra_el"] = np.degrees(np.arctan2(d[0], -d[1])), np.degrees(np.arcsin(d[2] / c["ra_reach"]))
+        a = unit(P[hand] - P[up])
+        e = P["DEF-forearm.R"] - P[up]
+        e = dc.T @ (e - a * (e @ a))
+        c["ra_pole"] = np.degrees(np.arctan2(-e[0], e[1]))
+        b, edge = D[hand] @ BLADE_REST, D[hand] @ EDGE_REST
+        y, r = np.arctan2(b[0], -b[1]), np.arcsin(np.clip(b[2], -1, 1))
+        Y = yaw(np.degrees(y))
+        c["b_az"], c["b_el"] = np.degrees(y), np.degrees(r)
+        c["b_roll"] = np.degrees(np.arctan2(edge @ Y @ V(0, 1, 0), edge @ Y @ V(np.sin(r), 0, -np.cos(r))))
+        return {k: float(v) for k, v in c.items()}
+
     # ---- legs ----------------------------------------------------------------------------------------------------
     def _leg(self, c, s, D, P, info):
         k = s.lower() + "f_"
@@ -150,10 +197,10 @@ class Rig:
         df = fy @ pitch(p) @ roll(c[k + "roll"])
         ankle = V(c[k + "f"], c[k + "l"], self.ankle_h + c[k + "u"])
         # foot roll: heel up turns about the ball of the foot, toes up turns about the heel
-        piv = (self.head[to] - self.head[ft]) if p > 0 else HEEL
+        piv = (self.head[to] - self.head[ft]) if p > 0 else self.heel
         ankle = ankle + fy @ piv - df @ piv
         if c[k + "toe"] > 0:  # toe pointing down: roll over the tip of the toe instead of pushing it into the ground
-            ankle = ankle + fy @ (TOE_TIP - pitch(c[k + "toe"]) @ TOE_TIP)
+            ankle = ankle + fy @ (self.toe_tip - pitch(c[k + "toe"]) @ self.toe_tip)
         H = P[th]
         d = ankle - H
         L = self.l_thigh + self.l_shin
@@ -213,7 +260,8 @@ class Rig:
             d = tgt - S
             dist = np.clip(np.linalg.norm(d), 0.15, 0.997 * L)
             a = unit(d)
-            pole = dc @ V(c[k + "pf"], c[k + "pl"], c[k + "pu"])
+            q = np.radians(c[k + "pole"])
+            pole = dc @ V(-np.cos(q), -np.sin(q), -.3)
             pole = unit(pole - a * (pole @ a))
             cosa = (self.l_uarm ** 2 + dist ** 2 - self.l_farm ** 2) / (2 * self.l_uarm * dist)
             al = np.arccos(np.clip(cosa, -1, 1))
@@ -238,7 +286,7 @@ class Rig:
             tw += 360 * np.round((prev - tw) / 360)
             state[s] = tw
             info["ftwist_" + s] = tw
-            D[fo] = D[fo] @ _axis(rest_ax, 0.8 * tw)
+            D[fo] = D[fo] @ _axis(rest_ax, FOREARM_SHARE * tw)
             D[ha] = Dh
             # diagnostics: the roll that would need no wrist flexion, for choosing b_roll keys
             fdir = unit(wr - elb)

@@ -10,7 +10,7 @@ extends RefCounted
 ## always takes the slot that is not in use, and the old one fades out under or over it.
 
 ## Playback rate limits of the locomotion clips, relative to the rate at which the feet do not slide.
-const RATE_MIN: float = 0.7
+const RATE_MIN: float = GaitMap.SLOWEST_RATE
 const RATE_MAX: float = 1.35
 ## Blend times in seconds.
 const ATTACK_IN_S: float = 0.08
@@ -78,7 +78,7 @@ func _init(model: Node3D, player: AnimationPlayer, gaits: GaitMap, p_clips: Dict
 
 ## Shows the gait mix for `blend_speed` and steps at the rate that suits `ground_speed`.
 func set_speed(blend_speed: float, ground_speed: float) -> void:
-	tree.set(GAITS, blend_speed)
+	tree.set(GAITS, _gaits.blend_position(blend_speed) if not _gaits.gaits.is_empty() else 0.0)
 	tree.set(CADENCE, cadence(blend_speed, ground_speed))
 
 
@@ -106,6 +106,17 @@ func travel(state: StringName, wait: bool) -> bool:
 		return false
 	playback.travel(state)
 	return true
+
+
+## For a character that enters the scene (again): forgets what it was doing and takes the pose of
+## `state` at once.
+func restart(state: StringName, blend_speed: float, ground_speed: float, stance: float) -> void:
+	for slot: String in SLOTS:
+		tree.set(GRAPH + "attack_%s/request" % slot, AnimationNodeOneShot.ONE_SHOT_REQUEST_ABORT)
+	jump_to(state)
+	set_speed(blend_speed, ground_speed)
+	set_stance(stance)
+	advance(0.0)
 
 
 ## Shows a state at once, without a cross-fade.

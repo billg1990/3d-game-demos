@@ -9,7 +9,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const query = new URLSearchParams(location.search);
 const W = +(query.get('w') || 1280), H = +(query.get('h') || 720);
 const side = query.get('view') === 'side';
-const SUN = new THREE.Vector3(-3, 5, 2.5);   // from behind the left shoulder: lights the side the player sees
+// from behind the left shoulder: lights the side the player sees (the side camera looks at the same side from the front)
+const SUN = side ? new THREE.Vector3(-2, 3, 5) : new THREE.Vector3(-3, 5, 2.5);
 
 /** Procedural clearing: sky gradient, ground, tree trunks. The eye is at the origin. */
 function makeBackdrop() {
@@ -127,9 +128,45 @@ async function main() {
     return !beyond.some((side) => corners.every((p) => side(p) > 0));
   }
 
+  // Hidden faces were removed from the model, and the rest are drawn from the front only. Wherever the camera looks
+  // at the BACK of a face it sees through the rifle. Two passes find such pixels: fronts in black, then backs in magenta.
+  const fronts = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.FrontSide });
+  const backs = new THREE.MeshBasicMaterial({ color: 0xff00ff, side: THREE.BackSide, toneMapped: false });
+  const twoSided = [];                            // the lens is an open sheet, meant to be seen from both sides
+  gltf.scene.traverse((o) => { if (o.isMesh && o.material.side === THREE.DoubleSide) twoSided.push(o); });
+
+  /** Pixels that show the inside of the model at time t of a clip, and the box around them [x0, y0, x1, y1]. */
+  function holes(clip, t) {
+    pose(clip, t);
+    for (const o of twoSided) o.visible = false;
+    renderer.setClearColor(0x000000, 1);
+    renderer.clear();
+    stage.overrideMaterial = fronts;
+    renderer.render(stage, camera);
+    stage.overrideMaterial = backs;
+    renderer.render(stage, camera);
+    stage.overrideMaterial = null;
+    for (const o of twoSided) o.visible = true;
+    const gl = renderer.getContext(), data = new Uint8Array(W * H * 4);
+    gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    const back = (i) => data[i] > 128;
+    let count = 0;
+    const box = [W, H, 0, 0];
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+      // single pixels along edges, where the faces of two parts meet, are rounding and not holes: ask for a full cross
+      const i = (y * W + x) * 4;
+      if (!(back(i) && back(i - 4) && back(i + 4) && back(i - 4 * W) && back(i + 4 * W))) continue;
+      const top = H - 1 - y;
+      count++;
+      box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], top); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], top);
+    }
+    return { count, box };
+  }
+
   window.viewer = {
     pose,
     onScreen,
+    holes,
     info() {
       const materials = new Set(), nodes = [];
       let triangles = 0;
@@ -173,8 +210,9 @@ async function main() {
       drawLabel(g, 0, 0, label, false, H / 30);
       return out.toDataURL('image/jpeg', 0.93);
     },
-    /** Contact sheet as a PNG data URL. tiles: [{clip, t, label, event}]. */
-    sheet(title, tiles, columns, tileWidth) {
+    /** Contact sheet as a JPEG data URL (a palette PNG turns the small orange and copper details brown). tiles: [{clip, t, label, event}].
+     *  crop = [x, y, size] shows only that part of the picture (fractions of its width and height). */
+    sheet(title, tiles, columns, tileWidth, quality, [cx, cy, size] = [0, 0, 1]) {
       const tileHeight = Math.round(tileWidth * H / W), gap = 4, head = 34;
       const rows = Math.ceil(tiles.length / columns);
       const out = document.createElement('canvas');
@@ -190,7 +228,7 @@ async function main() {
       tiles.forEach((tile, i) => {
         const x = gap + (i % columns) * (tileWidth + gap), y = head + Math.floor(i / columns) * (tileHeight + gap);
         pose(tile.clip, tile.t);
-        g.drawImage(canvas, x, y, tileWidth, tileHeight);
+        g.drawImage(canvas, cx * W, cy * H, size * W, size * H, x, y, tileWidth, tileHeight);
         drawLabel(g, x, y, tile.label, tile.event, 15);
         if (tile.event) {
           g.strokeStyle = '#ff9d2e';
@@ -198,7 +236,7 @@ async function main() {
           g.strokeRect(x + 1.5, y + 1.5, tileWidth - 3, tileHeight - 3);
         }
       });
-      return out.toDataURL('image/png');
+      return out.toDataURL('image/jpeg', quality);
     },
   };
   draw();

@@ -20,6 +20,8 @@ import { createPanels } from './panels';
 /** Seconds of play during which the controls stay on screen: at first, and after a pause. */
 const HINT_FIRST = 12;
 const HINT_AGAIN = 4;
+/** The hint about slow drawing stays this long: whoever needs it plays at a few frames per second. */
+const SLOW_NOTICE_SECONDS = 8;
 
 export function createUiSystem(ctx: GameContext): GameSystem {
   const { diagnostics, events, overlay, settings, time } = ctx;
@@ -42,23 +44,17 @@ export function createUiSystem(ctx: GameContext): GameSystem {
   const showHints = classOf(hints, 'visible');
   const notices = new NoticeQueue();
 
-  /** HUD time: simulated time while playing, so that everything on the HUD also stands and moves
-   *  correctly in pictures taken after `step(n)`. It rests with the game. */
-  let clock = 0;
-  let simBefore = time.sim;
-  let hintLeft = HINT_FIRST;
+  // Everything on the HUD runs on simulated time and remembers moments, not durations: it rests
+  // with the game, and a picture taken after `step(n)` is right however many frames were drawn.
+  let hintUntil = HINT_FIRST;
   let needsReload = false;
 
   function update(): void {
-    const dt = Math.max(0, time.sim - simBefore);
-    simBefore = time.sim;
-    clock += dt;
-    hintLeft = Math.max(0, hintLeft - dt);
-    crosshair.update(dt);
-    ammo.update(dt);
+    crosshair.update();
+    ammo.update();
     // The debug overlay grows down the left side, where the hints are.
-    showHints(hintLeft > 0 && !settings.get().showDebug);
-    const text = notices.current(clock);
+    showHints(time.sim < hintUntil && !settings.get().showDebug);
+    const text = notices.current(time.sim);
     if (text !== null) showNoticeText(text); // a fading notice keeps its text
     showNotice(text !== null);
   }
@@ -66,12 +62,13 @@ export function createUiSystem(ctx: GameContext): GameSystem {
   function onSettings({ settings: now, changed }: GameEvents['settings']): void {
     // The panels show all of this themselves.
     if (ctx.state === 'playing') {
-      if (changed.quality) notices.push('quality', `Graphics: ${now.quality}`, clock);
-      if (changed.muted !== undefined) notices.push('sound', now.muted ? 'Sound off' : 'Sound on', clock);
+      if (changed.quality) notices.remove('slow');
+      if (changed.quality) notices.push('quality', `Graphics: ${now.quality}`, time.sim);
+      if (changed.muted !== undefined) notices.push('sound', now.muted ? 'Sound off' : 'Sound on', time.sim);
     }
     const reload = diagnostics?.antialiasNeedsReload ?? false;
     if (reload && !needsReload) {
-      notices.push('antialias', 'Reload the page to change antialiasing', clock);
+      notices.push('antialias', 'Reload the page to change antialiasing', time.sim);
     } else if (!reload) notices.remove('antialias');
     needsReload = reload;
     panels.refresh();
@@ -109,17 +106,27 @@ export function createUiSystem(ctx: GameContext): GameSystem {
       update();
       return ammo.reloadBar();
     },
+    /** Shared weapon state, for tests without a weapon system that writes it. */
+    setWeapon: (patch: Partial<GameContext['weapon']>) => void Object.assign(ctx.weapon, patch),
+    /** Brings the debug overlay up to date without drawing a frame. */
+    refreshDebug: () => debug.update(1),
   });
 
   return {
     name: 'ui',
     async init() {
       events.on('state', ({ from, to }) => {
-        if (from === 'paused' && to === 'playing') hintLeft = Math.max(hintLeft, HINT_AGAIN);
+        if (to === 'playing') {
+          const seconds = from === 'paused' ? HINT_AGAIN : HINT_FIRST;
+          hintUntil = Math.max(hintUntil, time.sim + seconds);
+        }
         refresh();
       });
       events.on('settings', onSettings);
       events.on('play:refused', refresh);
+      events.on('performance:slow', () =>
+        notices.push('slow', 'Running slowly? Press G for lower graphics.', time.sim, SLOW_NOTICE_SECONDS),
+      );
       events.on('target:hit', () => crosshair.hit());
       refresh();
       await ammo.load();

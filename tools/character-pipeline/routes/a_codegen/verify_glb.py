@@ -1,6 +1,6 @@
-"""Check knight_a.glb: raw glTF skin data plus a fresh Blender re-import against the canonical rig.
+"""Check a built knight: raw glTF skin data plus a fresh Blender re-import against the rig table it was built for.
 
-usage: verify_glb.py <knight_a.glb> <AnimationLibrary_Godot_Standard.gltf>
+usage: verify_glb.py <knight.glb> <rigs/table.json>
 """
 import json
 import struct
@@ -9,7 +9,8 @@ import sys
 import bpy
 import numpy as np
 
-glb, ual = sys.argv[1:3]
+glb, table = sys.argv[1:3]
+rig = {b["name"]: b for b in json.load(open(table))["bones"]}
 raw = open(glb, "rb").read()
 n = struct.unpack("<I", raw[12:16])[0]
 js = json.loads(raw[20:20 + n])
@@ -54,17 +55,17 @@ for m in js["materials"]:
 names = [js["nodes"][i]["name"] for i in js["skins"][0]["joints"]]
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.ops.import_scene.gltf(filepath=ual)
-ref = next(o for o in bpy.context.scene.objects if o.type == "ARMATURE")
-old = set(bpy.data.objects)
 bpy.ops.import_scene.gltf(filepath=glb)
-arm = next(o for o in bpy.data.objects if o not in old and o.type == "ARMATURE")
-mesh = max((o for o in bpy.data.objects if o not in old and o.type == "MESH"), key=lambda o: len(o.data.vertices))
-rb, ab = ref.data.bones, arm.data.bones
-check("same bone names", {b.name for b in rb} == {b.name for b in ab}, f"{len(ab)} bones, {len(names)} skin joints")
-check("same parents", all((b.parent.name if b.parent else None) == (ab[b.name].parent.name if ab[b.name].parent else None) for b in rb))
-err = max(max(abs(b.matrix_local[i][k] - ab[b.name].matrix_local[i][k]) for i in range(3) for k in range(4)) for b in rb)
-check("same rest matrices", err < 1e-3, f"max element difference {err:.2e}")
+arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
+mesh = max((o for o in bpy.data.objects if o.type == "MESH"), key=lambda o: len(o.data.vertices))
+ab = arm.data.bones
+check("same bone names", set(rig) == {b.name for b in ab}, f"{len(ab)} bones, {len(names)} skin joints")
+check("same parents", all((ab[n].parent.name if ab[n].parent else None) == b["parent"] for n, b in rig.items()))
+far = max(np.abs(np.array(ab[n].head_local) - b["head"]).max() for n, b in rig.items())
+check("same joint positions", far < 1e-4, f"max difference {far:.1e} m")
+axes = lambda b: (np.subtract(b["tail"], b["head"]) / np.linalg.norm(np.subtract(b["tail"], b["head"])), np.array(b["z_axis"]))
+bent = max(np.degrees(np.linalg.norm(np.array(ab[n].matrix_local.col[c][:3]) - v)) for n, b in rig.items() for c, v in zip((1, 2), axes(b)))
+check("same bone axes", bent < 0.1, f"max difference {bent:.3f} deg")
 V = np.array([mesh.matrix_world @ v.co for v in mesh.data.vertices])
 check("feet on the ground", abs(V[:, 2].min()) < 0.005, f"min z {V[:, 2].min():.4f}")
 print("     bounding box", V.min(0).round(3), V.max(0).round(3))

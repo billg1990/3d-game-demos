@@ -121,7 +121,7 @@ export function spreadRadius(
 }
 
 /** Times are compared with this much slack, so sums of 1/60 s do not miss an event by a rounding. */
-const TIME_EPSILON = 1e-9;
+const TIME_EPSILON = 1e-7;
 
 function shoot(
   state: WeaponState,
@@ -165,11 +165,19 @@ function startReload(state: WeaponState, sim: WeaponInternals, events: WeaponEve
   events.push({ type: 'reload', stage: 'start', ammo: state.ammo });
 }
 
+/**
+ * True in the step nearest to a planned moment: up to half a step before it. Rounding up instead would
+ * make a time that was itself rounded (1.4167 for frame 85) cost a whole step.
+ */
+export function momentReached(elapsed: number, moment: number, dt: number): boolean {
+  return elapsed >= moment - dt / 2 - TIME_EPSILON;
+}
+
 /** Emits every reload stage whose time has come, in order. */
-function advanceReload(state: WeaponState, timings: WeaponTimings, events: WeaponEvent[]): void {
+function advanceReload(state: WeaponState, timings: WeaponTimings, dt: number, events: WeaponEvent[]): void {
   // Nothing may happen after the end, whatever the metadata says.
   const due = (time: number): boolean =>
-    state.phaseTime >= Math.min(time, timings.reloadDuration) - TIME_EPSILON;
+    momentReached(state.phaseTime, Math.min(time, timings.reloadDuration), dt);
 
   if (state.reloadStage === 'start' && due(timings.reloadMagOut)) {
     state.reloadStage = 'mag_out';
@@ -225,7 +233,7 @@ export function stepWeapon(
   if (state.phase === 'reloading') {
     // The trigger does nothing now. A press is not remembered, but a held trigger keeps firing
     // from the step after `ready` when the weapon is automatic.
-    advanceReload(state, timings, events);
+    advanceReload(state, timings, dt, events);
     sim.idleTime += dt;
   } else {
     if (firePressed) sim.pressPending = true;

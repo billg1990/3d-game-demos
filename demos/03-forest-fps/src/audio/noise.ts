@@ -60,7 +60,8 @@ export function crackleNoise(length: number, rng: Rng, ticksPerSecond = 220): Fl
       data[at] = data[at]! + level * Math.exp(-i / life) * (rng.next() * 2 - 1);
     }
   }
-  return normalize(removeOffset(data), 1);
+  // The ticks are so sparse that at a peak of 1 they would drown next to steady noise.
+  return normalize(removeOffset(data), 2.5);
 }
 
 /** Blends the end into the beginning, so that the array can repeat without a click. */
@@ -84,20 +85,20 @@ export function riverLoop(seconds: number, rng: Rng): Float32Array {
   const fade = Math.round(0.5 * BANK_RATE);
   const rush = makeLoop(pinkNoise(length + fade, rng), fade);
   const data = new Float32Array(length);
-  // Rush: pink noise without the rumble below about 200 Hz.
-  const coefficient = Math.exp((-2 * Math.PI * 200) / BANK_RATE);
+  // Rush: pink noise without the rumble below about 450 Hz.
+  const coefficient = Math.exp((-2 * Math.PI * 450) / BANK_RATE);
   let low = 0;
   for (let i = 0; i < length * 2; i++) {
     const at = i % length;
     low = low * coefficient + rush[at]! * (1 - coefficient);
-    if (i >= length) data[at] = (rush[at]! - low) * 0.5;
+    if (i >= length) data[at] = (rush[at]! - low) * 0.3;
   }
-  const bubbles = Math.round(seconds * 95);
+  const bubbles = Math.round(seconds * 130);
   for (let n = 0; n < bubbles; n++) {
     const start = Math.floor(rng.next() * length);
     const frequency = 380 * 2 ** (rng.next() * 2.6);
     const life = (rng.range(6, 16) / frequency) * BANK_RATE;
-    const level = 0.34 * rng.next() ** 2 * Math.sqrt(500 / frequency);
+    const level = 0.24 * rng.next() ** 1.5 * Math.sqrt(500 / frequency);
     const rise = rng.range(0.05, 0.5) / (life * 5);
     const steps = Math.floor(life * 6);
     let phase = 0;

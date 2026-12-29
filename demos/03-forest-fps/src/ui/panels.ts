@@ -7,7 +7,8 @@ import { DEFAULT_SETTINGS } from '../app/settings';
 import type { GameContext, QualityName, Settings } from '../core/contracts';
 import { CONTROLS } from './controls';
 import { add } from './dom';
-import { missingArtText, percent, sensitivityFactor } from './format';
+import { missingArt, percent, rifleStandIn, sensitivityFactor } from './format';
+import { canFullscreen, isFullscreen, onFullscreenChange, toggleFullscreen } from './fullscreen';
 
 const QUALITIES: readonly QualityName[] = ['low', 'medium', 'high'];
 
@@ -28,7 +29,26 @@ export function createPanels(ctx: GameContext, parent: HTMLElement): Panels {
   const subtitle = add(heading, 'p');
   const start = add(middle, 'button', 'start');
   start.type = 'button';
-  const hint = add(middle, 'p', 'hint');
+  const below = add(middle, 'div', 'below');
+  const hint = add(below, 'p', 'hint');
+  const extras = add(below, 'div', 'extras');
+  const fullscreen = add(extras, 'button', '', 'Fullscreen');
+  fullscreen.type = 'button';
+  fullscreen.hidden = !canFullscreen();
+  fullscreen.addEventListener('click', () => void toggleFullscreen());
+  const showFullscreen = () => {
+    const on = isFullscreen();
+    fullscreen.textContent = on ? 'Leave fullscreen' : 'Fullscreen';
+    fullscreen.setAttribute('aria-pressed', String(on));
+  };
+  showFullscreen();
+  onFullscreenChange(showFullscreen);
+  // A link, because it loads the page again: the benchmark wants a fresh start.
+  const benchmark = add(extras, 'a', '', 'Benchmark');
+  benchmark.title = 'Measures for about a minute how fast this computer runs the game';
+  const benchUrl = new URL(window.location.href);
+  benchUrl.searchParams.set('bench', '1');
+  benchmark.href = benchUrl.href;
 
   const left = add(panel, 'section', 'card settings');
   add(left, 'h2', '', 'Settings');
@@ -72,8 +92,6 @@ export function createPanels(ctx: GameContext, parent: HTMLElement): Panels {
       const value = read(values);
       input.valueAsNumber = value;
       output.textContent = show(value);
-      const share = (value - range.min) / (range.max - range.min);
-      input.style.setProperty('--share', percent(share).replace(' ', ''));
     });
   }
   function checkbox(label: string, key: 'invertY' | 'headBob' | 'muted'): void {
@@ -88,7 +106,7 @@ export function createPanels(ctx: GameContext, parent: HTMLElement): Panels {
 
   const normal = DEFAULT_SETTINGS.sensitivity;
   slider(
-    'Mouse sensitivity',
+    'Sensitivity',
     'sensitivity',
     { min: 0.2, max: 3, step: 0.05 },
     (values) => sensitivityFactor(values.sensitivity, normal),
@@ -112,12 +130,13 @@ export function createPanels(ctx: GameContext, parent: HTMLElement): Panels {
     percent,
   );
   checkbox('Mute', 'muted');
-  checkbox('Invert mouse up/down', 'invertY');
+  checkbox('Invert up / down', 'invertY');
   checkbox('Head bob', 'headBob');
 
   const about = add(left, 'div', 'about');
   add(about, 'p', 'note', 'Sounds are synthesized in code.');
-  const missing = add(about, 'p', 'note missing');
+  // One place for both panels: a packaging mistake must not be mistaken for the real game.
+  const missing = add(left, 'p', 'note missing');
 
   const right = add(panel, 'section', 'card controls');
   add(right, 'h2', '', 'Controls');
@@ -132,7 +151,7 @@ export function createPanels(ctx: GameContext, parent: HTMLElement): Panels {
   // A drag that starts on a slider and ends beside the card also makes a click on the background;
   // only a press that began on the background counts.
   const isBackground = (target: EventTarget | null) =>
-    target instanceof Element && !target.closest('.card, .start');
+    target instanceof Element && !target.closest('.card, .start, .extras');
   let pressedOutside = false;
   panel.addEventListener('pointerdown', (event) => (pressedOutside = isBackground(event.target)));
   panel.addEventListener('click', (event) => {
@@ -147,24 +166,28 @@ export function createPanels(ctx: GameContext, parent: HTMLElement): Panels {
       const visible = paused || state === 'ready';
       const appears = visible && panel.hidden;
       panel.hidden = !visible;
-      if (!visible) return;
+      if (!visible) {
+        start.blur(); // or a later Space, meant as a jump, could press it
+        return;
+      }
       panel.classList.toggle('paused', paused);
       title.textContent = paused ? 'Paused' : 'Forest FPS';
-      subtitle.textContent = paused
-        ? ''
-        : 'A small first-person demo built entirely by AI agents - Three.js';
+      subtitle.textContent = paused ? '' : 'A small first-person demo built entirely by AI agents - Three.js';
       const refused = diagnostics?.playRefused ?? false;
       start.textContent = refused ? 'Click again' : paused ? 'Resume' : 'Click to play';
       hint.textContent = refused
         ? 'The browser needs a second before it hands over the mouse again.'
-        : 'The game takes the mouse. Esc gives it back.';
+        : paused
+          ? 'or click beside the panels'
+          : 'The game takes the mouse. Esc gives it back.';
       hint.classList.toggle('alert', refused);
       more.hidden = !paused;
       about.hidden = paused;
       reloadNote.hidden = !diagnostics?.antialiasNeedsReload;
-      const art = missingArtText(diagnostics?.warnings ?? []);
-      missing.hidden = art === null;
-      missing.textContent = art;
+      const rifle = rifleStandIn(diagnostics?.debugInfo() ?? []);
+      const art = missingArt(ctx.level.source, rifle, diagnostics?.warnings ?? []);
+      missing.hidden = art.length === 0;
+      missing.textContent = art.map((line) => `${line}.`).join('\n');
       for (const show of widgets) show(settings.get());
       // Enter or Space starts the game. Not on the pause panel: whoever still holds Space from a
       // jump would resume at once.

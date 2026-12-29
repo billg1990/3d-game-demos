@@ -4,9 +4,9 @@ extends PlayerCase
 ## scene: res://scenes/arena.tscn
 
 const TIMINGS: Array[Dictionary] = [
-	{"duration": 0.9, "hit_start": 0.3, "hit_end": 0.45, "recover": 0.6},
-	{"duration": 1.5, "hit_start": 0.7, "hit_end": 0.8, "recover": 1.2},
-	{"duration": 0.4, "hit_start": 0.05, "hit_end": 0.2, "recover": 0.4},
+	{"duration": 0.9, "hit_start": 0.3, "hit_end": 0.45, "chain": 0.5, "recover": 0.6},
+	{"duration": 1.5, "hit_start": 0.7, "hit_end": 0.8, "chain": 0.8, "recover": 1.2},
+	{"duration": 0.4, "hit_start": 0.05, "hit_end": 0.2, "chain": 0.4, "recover": 0.4},
 ]
 
 var visual: FakeVisual
@@ -22,14 +22,20 @@ func _ready() -> void:
 	arena = world as ArenaWorld
 	for post: Node in DevTools.main().get_node("Posts").get_children():
 		posts.append(post as TrainingPost)
-	check(posts.size() == 3, "three training posts")
+	check(posts.size() == 4, "three training posts by the start and one on the map's only good spot")
+	check(posts[3].global_position.is_equal_approx(Vector3(27.0, 0.0, -27.0)), "at its place")
+	check_near(posts[3].global_rotation.y, 1.0, 0.001, "facing the way the map says")
+	# A taken spot is moved a little.
+	var moved: Vector3 = DevTools.main().call(&"find_post_spot", ArenaWorld.PILLAR)
+	check_between(moved.distance_to(ArenaWorld.PILLAR), 0.85, 1.1, "metres from the pillar")
 	player.hit_landed.connect(func(_target: Node3D, _at: Vector3) -> void: _landed += 1)
 	for timing: Dictionary in TIMINGS:
-		visual.timing = timing
+		visual.first_timing = timing
 		await _test_commit(timing)
 		await _test_queue(timing)
 		await _test_cancel(timing)
-	visual.timing = TIMINGS[0]
+	visual.first_timing = TIMINGS[0]
+	await _test_chain()
 	await _test_air()
 	await _test_upper_body()
 	await _test_sector()
@@ -120,17 +126,69 @@ func _test_queue(timing: Dictionary) -> void:
 	attack()
 	await seconds((timing.hit_start as float) + 0.05)
 	attack()
-	await seconds((timing.recover as float) - (timing.hit_start as float) - 0.1)
+	await seconds((timing.chain as float) - (timing.hit_start as float) - 0.1)
 	check(visual.attacks.size() == 1, what + "the second swing waits for the first")
 	await seconds(0.1)
 	check(visual.attacks == ([0, 1] as Array[int]), what + "then it comes, and alternates")
-	attack()
-	await seconds(timing.duration as float)
+	await seconds((timing.duration as float) + 0.05)
 	attack()
 	await ticks(2)
 	check(visual.attacks[-1] == 0, what + "after a pause the first attack again")
 	await seconds(timing.duration as float)
 	check(arena.slashes.size() == visual.attacks.size(), what + "every swing reaches the world")
+
+
+## Two attacks with different timings: each link starts at the "chain" moment of the one before.
+func _test_chain() -> void:
+	visual.second_timing = {"duration": 1.1, "hit_start": 0.35, "hit_end": 0.5, "chain": 0.7, "recover": 0.9}
+	await _start()
+	# The tick in which each swing starts, with a click soon after every cut.
+	var starts: Array[int] = []
+	attack()
+	for i: int in 200:
+		await ticks(1)
+		if visual.attacks.size() > starts.size():
+			starts.append(i)
+		if starts.size() < 4 and i - starts[-1] == 24:
+			attack()
+	check(visual.attacks == ([0, 1, 0, 1] as Array[int]), "four clicks alternate: %s" % [visual.attacks])
+	check(starts[1] - starts[0] == 30 and starts[2] - starts[1] == 42 and starts[3] - starts[2] == 30,
+		"links after 0.5, 0.7 and 0.5 s: ticks %s" % [starts])
+	check(arena.slashes.size() == 4, "and all four cut")
+	# Between chain and recover a click follows on at once; after recover it starts a new series.
+	await _start()
+	attack()
+	await seconds(0.54)
+	attack()
+	await ticks(2)
+	check(visual.attacks == ([0, 1] as Array[int]), "a late click still joins")
+	await seconds(0.93)
+	attack()
+	await ticks(2)
+	check(visual.attacks == ([0, 1, 0] as Array[int]), "one after the recovery begins again")
+	await seconds(1.2)
+	# Each link turns to the held side.
+	await _start()
+	attack()
+	await seconds(0.4)
+	attack()
+	intent.move = Vector2(1.0, 0.0)
+	await seconds(0.3)
+	release_all()
+	check(player.rules.attack_index == 1, "the second link runs")
+	check(absf(angle_difference(player.facing_yaw, -PI / 2.0)) < 0.1, "turned to the right: %.2f" % player.facing_yaw)
+	await seconds(1.2)
+	# A character with one attack repeats it.
+	visual.attack_count = 1
+	await _start()
+	attack()
+	await seconds(0.4)
+	attack()
+	await seconds(0.2)
+	check(visual.attacks == ([0, 0] as Array[int]), "one attack follows itself")
+	visual.attack_count = 2
+	visual.second_timing = {}
+	await seconds(1.2)
 
 
 func _test_cancel(timing: Dictionary) -> void:

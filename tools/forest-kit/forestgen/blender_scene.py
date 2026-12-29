@@ -207,8 +207,9 @@ class Scene:
         sc.cycles.device = "CPU"
         sc.cycles.samples = samples
         sc.cycles.use_denoising = True
-        sc.cycles.max_bounces = 4
-        sc.cycles.transparent_max_bounces = 8
+        sc.cycles.denoising_prefilter = "FAST"
+        sc.cycles.max_bounces = 3
+        sc.cycles.transparent_max_bounces = 48 if use_models else 8     # many leaf cards behind each other; too few show as black specks
         sc.cycles.seed = 1
         sc.render.threads_mode, sc.render.threads = "FIXED", THREADS
         sc.render.resolution_x, sc.render.resolution_y = size
@@ -239,6 +240,7 @@ class Scene:
         f = self.m["environment"]["fog"]
         g = bpy.data.node_groups.new("fog", "ShaderNodeTree")
         g.interface.new_socket("Shader", in_out="INPUT", socket_type="NodeSocketShader")
+        g.interface.new_socket("Alpha", in_out="INPUT", socket_type="NodeSocketFloat").default_value = 1.0
         g.interface.new_socket("Shader", in_out="OUTPUT", socket_type="NodeSocketShader")
         N, L = g.nodes, g.links
         i, o = N.new("NodeGroupInput"), N.new("NodeGroupOutput")
@@ -255,7 +257,11 @@ class Scene:
         L.new(ex.outputs[0], sub.inputs[1])
         L.new(sub.outputs[0], only.inputs[0])
         L.new(lp.outputs["Is Camera Ray"], only.inputs[1])
-        L.new(only.outputs[0], mix.inputs[0])
+        cut = N.new("ShaderNodeMath")                # no fog on the cut-out parts of leaf cards, or they show as a grey haze
+        cut.operation = "MULTIPLY"
+        L.new(only.outputs[0], cut.inputs[0])
+        L.new(i.outputs["Alpha"], cut.inputs[1])
+        L.new(cut.outputs[0], mix.inputs[0])
         L.new(i.outputs[0], mix.inputs[1])
         L.new(em.outputs[0], mix.inputs[2])
         L.new(mix.outputs[0], o.inputs[0])
@@ -268,6 +274,10 @@ class Scene:
         g = nt.nodes.new("ShaderNodeGroup")
         g.node_tree = self.fog
         nt.links.new(src, g.inputs[0])
+        g.inputs["Alpha"].default_value = 1.0
+        bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+        if bsdf and bsdf.inputs["Alpha"].links:
+            nt.links.new(bsdf.inputs["Alpha"].links[0].from_socket, g.inputs["Alpha"])
         nt.links.new(g.outputs[0], out.inputs["Surface"])
 
     def material(self, name, colour, rough):

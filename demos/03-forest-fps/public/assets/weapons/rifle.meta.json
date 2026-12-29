@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "placeholder": true,
+  "placeholder": false,
   "name": "FR-27 Kestrel",
-  "generator": "tools/weapon-pipeline/build.py --model blockout",
+  "generator": "tools/weapon-pipeline/build.py --model detailed",
   "axes": {
     "forward": "-Z",
     "up": "+Y",
@@ -37,46 +37,54 @@
       "loop": false,
       "events": {
         "shot": 0.0,
-        "eject": 0.0333
+        "eject": 0.03333
       }
     },
     "reload": {
-      "duration": 2.4,
+      "duration": 2.2,
       "loop": false,
       "events": {
-        "mag_out": 0.4,
-        "mag_in": 1.4167,
-        "charge": 1.85,
-        "ready": 2.2
+        "mag_out": 0.36666,
+        "mag_touch": 1.08333,
+        "mag_in": 1.18333,
+        "handle_pull": 1.43333,
+        "handle_back": 1.56666,
+        "charge": 1.61666,
+        "bolt_home": 1.66666,
+        "ready": 1.96666
       }
     },
     "draw": {
       "duration": 0.6,
       "loop": false,
       "events": {
+        "raise": 0.0,
+        "shoulder": 0.25,
         "ready": 0.45
       }
     },
     "inspect": {
-      "duration": 3.6,
+      "duration": 3.5,
       "loop": false,
       "events": {
-        "handle_back": 0.7833,
-        "charge": 1.1833,
-        "selector": 1.4167,
-        "selector_back": 1.7167
+        "handle_pull": 0.55,
+        "handle_back": 0.73333,
+        "charge": 1.1,
+        "bolt_home": 1.1,
+        "selector": 1.35,
+        "selector_back": 1.65
       }
     }
   },
   "viewModel": {
     "position": [
-      0.075,
-      -0.19,
-      -0.24
+      0.095,
+      -0.165,
+      -0.215
     ],
     "rotationEulerXYZDeg": [
-      1.0,
-      2.0,
+      1.5,
+      4.0,
       0.0
     ],
     "fovDeg": 50.0,

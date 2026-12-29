@@ -1,7 +1,9 @@
 """Build knight_a.glb: a full-plate knight whose mesh, skin weights and textures come from code only.
 
-usage: /opt/venvs/asset-pipeline/bin/python build_knight_a.py --out <dir> [--size 2048] [--blend]
-No network, no GUI, no third-party mesh. The only external input is rig_canonical.json (CC0 joint positions).
+usage: /opt/venvs/asset-pipeline/bin/python build_knight_a.py --out <dir> [--rig rigs/canonical_ual.json] [--palette crimson]
+           [--size 2048] [--name knight_a] [--blend]
+writes <name>.glb, <name>.json (statistics) and the three textures. No network, no GUI, no third-party mesh or image. The one
+input is a rig table (joint names, positions, axes) from tools/character-pipeline/rigs/.
 """
 from __future__ import annotations
 
@@ -107,7 +109,7 @@ def bake_ao(parts, topo, rays=48, dist=0.28):
                 ao[i, j] = 1 - occ / rays
         if p.closed:
             ao[-1] = ao[0]
-        p.ao = np.clip(ao, 0, 1)
+        p.ao = np.clip(ao, p.opts.get("ao_min", 0.0), 1)      # layers that part in motion must not carry a black contact shadow
 
 
 def make_armature():
@@ -128,7 +130,7 @@ def make_armature():
     return ob
 
 
-def make_mesh(parts, topo, arm):
+def make_mesh(parts, topo, arm, name):
     V, F, UV, W, sharp, stats = [], [], [], [], [], {}
     for p, (verts, idx, faces) in zip(parts, topo):
         for m in ((0, 1) if p.mirror else (0,)):
@@ -146,7 +148,7 @@ def make_mesh(parts, topo, arm):
                 UV += [tuple(p.uv[a]) for a in g]
                 sharp.append(p.sharp)
             stats[p.name] = stats.get(p.name, 0) + sum(len(f) - 2 for f in faces)
-    me = bpy.data.meshes.new("Knight")
+    me = bpy.data.meshes.new(name)
     me.from_pydata(V, [], F)
     uvl = me.uv_layers.new(name="UVMap")
     uvl.data.foreach_set("uv", np.array(UV, np.float32).ravel())
@@ -163,7 +165,7 @@ def make_mesh(parts, topo, arm):
         if len(fs) == 2:
             flags[e.index] = np.dot(fn[fs[0]], fn[fs[1]]) < np.cos(np.radians(sharp[fs[0]]))
     me.attributes.new("sharp_edge", "BOOLEAN", "EDGE").data.foreach_set("value", flags)
-    ob = bpy.data.objects.new("Knight", me)
+    ob = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(ob)
     for b in gp.RIG["bones"]:
         ob.vertex_groups.new(name=b["name"])
@@ -176,7 +178,7 @@ def make_mesh(parts, topo, arm):
     return ob, stats
 
 
-def save_images(tex, out):
+def save_images(tex, out, name):
     """origin bottom -> PNG/JPEG rows from the top. Occlusion is softened because the colour already carries dirt."""
     def u8(a):
         return (np.clip(a[::-1], 0, 1) * 255 + 0.5).astype(np.uint8)
@@ -184,13 +186,13 @@ def save_images(tex, out):
     orm[..., 0] = 0.35 + 0.65 * orm[..., 0]
     paths = {}
     for n, a, q in (("basecolor", tex["color"], 92), ("orm", orm, 90), ("normal", tex["normal"], 93)):
-        paths[n] = out / f"knight_a_{n}.jpg"
+        paths[n] = out / f"{name}_{n}.jpg"
         Image.fromarray(u8(a)).save(paths[n], quality=q, subsampling=0, optimize=True)
     return paths
 
 
-def make_material(paths):
-    m = bpy.data.materials.new("knight_atlas")
+def make_material(paths, name):
+    m = bpy.data.materials.new(name + "_atlas")
     m.use_nodes = True
     m.use_backface_culling = False
     nt = m.node_tree
@@ -223,8 +225,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
     ap.add_argument("--size", type=int, default=2048)
+    ap.add_argument("--rig", type=pathlib.Path, default=gp.RIGS / "canonical_ual.json", help="rig table the knight is fitted to")
+    ap.add_argument("--palette", default="crimson", choices=sorted(paint.PALETTES))
+    ap.add_argument("--name", default="knight_a", help="file name and prefix of object, material and textures")
     ap.add_argument("--blend", action="store_true")
     a = ap.parse_args()
+    gp.use_rig(a.rig)
+    paint.use_palette(a.palette)
     out = pathlib.Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
@@ -239,21 +246,21 @@ def main():
     bake_ao(parts, topo)
     t2 = time.time()
     tex = paint.paint_atlas(parts, a.size)
-    paths = save_images(tex, out)
+    paths = save_images(tex, out, a.name)
     t3 = time.time()
     arm = make_armature()
-    ob, stats = make_mesh(parts, topo, arm)
-    ob.data.materials.append(make_material(paths))
+    ob, stats = make_mesh(parts, topo, arm, a.name)
+    ob.data.materials.append(make_material(paths, a.name))
     if a.blend:
-        bpy.ops.wm.save_as_mainfile(filepath=str(out / "knight_a.blend"))
-    glb = out / "knight_a.glb"
+        bpy.ops.wm.save_as_mainfile(filepath=str(out / f"{a.name}.blend"))
+    glb = out / f"{a.name}.glb"
     bpy.ops.export_scene.gltf(filepath=str(glb), export_format="GLB", export_yup=True, export_animations=False, export_skins=True,
                               export_image_format="AUTO", export_influence_nb=4, export_def_bones=False,
                               export_draco_mesh_compression_enable=False)
-    info = {"triangles": sum(stats.values()), "vertices": len(ob.data.vertices), "parts": stats, "part_count": len(stats),
+    info = {"rig": a.rig.name, "palette": a.palette, "triangles": sum(stats.values()), "vertices": len(ob.data.vertices), "parts": stats, "part_count": len(stats),
             "atlas": a.size, "texels_per_metre": round(tex["density"]), "atlas_fill": round(tex["fill"], 3),
             "texture_bytes": {k: p.stat().st_size for k, p in paths.items()}, "glb_bytes": glb.stat().st_size}
-    (out / "knight_a.json").write_text(json.dumps(info, indent=1))
+    (out / f"{a.name}.json").write_text(json.dumps(info, indent=1))
     print("BUILD", {k: v for k, v in info.items() if k != "parts"})
     print("SECONDS geometry %.1f ao %.1f paint %.1f mesh+export %.1f" % (t1 - t0, t2 - t1, t3 - t2, time.time() - t3))
 

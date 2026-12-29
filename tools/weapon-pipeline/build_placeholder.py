@@ -1,4 +1,5 @@
-"""Probe/placeholder build: blockout + simple placeholder clips -> rifle.glb (+ rifle.meta.json)."""
+"""DEPRECATED - not used by anything. The manager's first probe (blockout + three crude clips). `build.py` replaced it;
+kept only because it could not be removed in the session that made it. Safe to delete."""
 import json, math, sys
 from pathlib import Path
 import bpy

@@ -61,12 +61,12 @@ export function createMasterChain(context: BaseAudioContext, destination: AudioN
   const intoCeiling = gain(1 / CEILING_RANGE, ceiling);
 
   const compressor = context.createDynamicsCompressor();
-  compressor.threshold.value = -14;
-  compressor.knee.value = 10;
-  compressor.ratio.value = 5;
+  compressor.threshold.value = -8;
+  compressor.knee.value = 8;
+  compressor.ratio.value = 4;
   compressor.attack.value = 0.002;
   compressor.release.value = 0.14;
-  // The browser adds its own make-up gain behind the compressor (about 5 dB here); take it back.
+  // The browser adds its own make-up gain behind the compressor (2 dB with these settings, measured); take it back.
   compressor.connect(gain(dbToGain(COMPRESSOR_TRIM_DB), intoCeiling));
 
   const effects = gain(1, compressor);
@@ -78,4 +78,4 @@ export function createMasterChain(context: BaseAudioContext, destination: AudioN
   return { effects, echo, ambience, fade, volume };
 }
 
-const COMPRESSOR_TRIM_DB = -5;
+const COMPRESSOR_TRIM_DB = -2;

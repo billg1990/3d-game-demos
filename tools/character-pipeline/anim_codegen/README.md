@@ -1,48 +1,42 @@
 # anim_codegen: a warrior's animation set written as code
 
-Every clip here is computed by a Python script: no animator, no motion capture, no animation library. It is the
-from-scratch alternative to the converted CC0 library in `../clips_ual/`, on the same skeleton, so either set (or single
-clips) can go on any mesh of this pipeline.
-
-Third-party input: the **skeleton** (joint positions, names) and the grey **preview mannequin** come from the CC0
-Quaternius Universal Animation Library. Its animations are deleted right after import and never read by the build. They were
-looked at as reference and are sampled by the comparison tools only.
+Every clip here is computed by a Python script: no animator, no motion capture, no animation library. The only input is a
+rig table (`../rigs/*.json`: names, parents, joint positions). Pure numpy/scipy, no Blender, no network, same bytes every time.
+The shipped files are built by `../clip_sets/build_clip_sets.py`, which calls the functions here.
 
 ## Run
 
 ```sh
-PY=/opt/venvs/asset-pipeline/bin/python        # Python 3.13 with bpy 5.3.1, numpy, scipy, Pillow
-$PY build_clips_codegen.py --out <dir>         # clips_codegen.glb, clips_codegen_rig_only.glb, clips_codegen.json
-$PY measure.py <dir>                           # table: our exported clips next to the library's
-$PY clearance.py                               # does the blade cut the body or the ground? (nothing listed = clear)
-$PY preview.py compare walk --out walk.png     # contact sheet, ours above, library below (Cycles)
-$PY preview.py pose idle 0 --views front,side,back --out idle.png
-$PY video.py --out <dir> [clip ...]            # side-by-side MP4s (needs ffmpeg)
+PY=/opt/venvs/asset-pipeline/bin/python
+$PY build_clips_codegen.py --out DIR [--rig ../rigs/agent_rig.json]      # clips_codegen.glb + .json, 2 s
+$PY preview.py KNIGHT.glb idle,walk+run --clips SET.glb --views gamezoom,side --out x.jpg     # contact sheet; a+b mixes two gaits
+$PY clearance.py KNIGHT.glb --clips SET.glb          # sword to legs, torso, ground on the real mesh; wrist angles; blade visibility
+$PY measure.py SET.glb --plot tip_path.jpg           # attacks: tip speed, sweep, planted feet, path from above
+$PY video.py KNIGHT.glb idle:1.5,walk:2,run:2,attack_1:0.6,attack_2 --clips SET.glb --out x.mp4      # needs ffmpeg
 ```
 
-`UAL_GLTF` points at the library's `AnimationLibrary_Godot_Standard.gltf`, `ANIM_CODEGEN_WORK` at a cache directory. The
-build is deterministic (two runs gave byte-identical files) and takes about 6 s of CPU time.
+Loop, slide and pop tests: `../qa/anim_metrics.py`.
 
 ## How it works
 
 1. `motion.py` describes each clip as about 60 named channels over time (pelvis offset and turn, chest and head aim, foot
-   position and roll, arm swing, hand position, sword direction...).
-   - Loops (`idle`, `walk`, `run`, `fall`) are functions of phase, so the last frame equals the first by construction.
-     In stance the foot moves back at exactly the stated ground speed; the swing is a spline that leaves and meets the
-     ground at that same velocity.
+   position and roll, free arm, hand position, sword direction...).
+   - Loops are functions of phase, so the last frame equals the first by construction. In stance the foot moves back at exactly
+     the stated ground speed; the swing is a spline that leaves and meets the ground at that same velocity. Stances last whole frames.
    - One-shots are key lists per channel with monotone cubic easing. Hips, chest, arm and sword have keys at different
-     times, which is what creates lead, drag and follow-through.
+     times, which creates lead, drag and follow-through. The right foot turns on its ball (`pivot_right`).
 2. `rigpose.py` turns channels into joint rotations: analytic two-bone IK for the legs (with heel, ball and toe-tip roll)
-   and the sword arm, plain angles for the free arm, a fixed fist for the right hand. It works in "rotation away from the
-   T-pose, in world axes", so bone roll never matters until the last step.
-3. `build_clips_codegen.py` bakes 30 samples/s into Blender actions, exports one glTF clip per action, and strips every
-   track except bone rotations and the `DEF-hips` translation.
+   and the sword arm, plain angles for the free arm, a fixed fist. It works in "rotation away from the T-pose, in world
+   axes", so bone roll does not matter. Lengths come from the rig table: longer legs take proportionally longer steps.
+3. `rig_cache.py` reads the rig table and writes the skeleton file; `build_clips_codegen.py` samples 30 keys per second.
+   With `idle=<another clip>` the one-shots start and end in that clip's first pose (`Rig.channels`, `ease_to`).
 
-To change a move, edit the numbers in `motion.py`, look at a contact sheet, run `clearance.py` and `measure.py`.
+The sword arm of both attacks (`arm(...)` in `motion.py`) was drafted by hand and then refined once by an optimizer that weighed
+wrist angles, forearm twist and roll speed, leading edge, distance to the body and closeness to the draft. The build does not run it;
+the refined numbers are the source now.
 
 ## Conventions
 
-Character faces glTF +Z (Blender -Y), T-pose rest, `root` never moves, 30 fps, keys start at 0 s. The sword grip axes match
-the pipeline's `weapon_r` bone. Clip lengths, loop flags, ground speeds and attack markers are in `clips_codegen.json`.
-`attack_2` starts in the pose `attack_1` has at its `chain_to_attack_2` marker. Every other one-shot ends in the first pose
-of `idle`, except `jump_start`, which ends in the first pose of `fall`.
+Character faces glTF +Z (Blender -Y), T-pose rest, `root` never moves, keys start at 0 s. The sword grip axes match the
+pipeline's `weapon_r` bone. `attack_2` starts in the pose `attack_1` has at `chain`. Every other one-shot ends in the first
+pose of `idle`, except `jump_start`, which ends in the first pose of `fall`.

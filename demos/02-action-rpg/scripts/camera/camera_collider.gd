@@ -108,6 +108,17 @@ func headroom(at: Vector3, wanted: float) -> float:
 	return wanted * _space.cast_motion(_ball)[0]
 
 
+## How far (metres, at most `wanted`) a ball of this radius can move from `centre` along `side`.
+func room_beside(centre: Vector3, side: Vector3, wanted: float, radius: float) -> float:
+	var sphere := _ball.shape as SphereShape3D
+	sphere.radius = radius
+	_ball.transform = Transform3D(Basis.IDENTITY, centre)
+	_ball.motion = side * wanted
+	var room: float = wanted * _space.cast_motion(_ball)[0]
+	sphere.radius = BALL_RADIUS
+	return room
+
+
 func _free_distance(pivot: Vector3, back: Vector3, wanted: float) -> float:
 	var free: float = wanted
 	_ball.transform = Transform3D(Basis.IDENTITY, pivot)

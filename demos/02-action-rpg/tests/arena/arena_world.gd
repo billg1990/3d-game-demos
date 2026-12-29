@@ -7,6 +7,7 @@ extends GameWorld
 ##   Floor: y = 0 from -40 to 40 in x and z. Bounds: -30 to 30. Free running lane: z = -4.
 ##   Trench: z -18 to -8, all along x. Banks of 26.6 degrees; water level -0.25.
 ##     deep part: bottom -1.5 (1.25 m of water)
+##     cliff:     x 18 to 26 on the south side: 71.6 degrees, from dry ground to the bottom in 0.5 m
 ##     ford:      x -12 to -6, bottom -0.5 (0.25 m); from there to the deep part 2 m of 26.6 degrees
 ##   Bridge: deck x 4 to 7, z -19 to -7, top at 0.15 (a step up from the floor).
 ##   Ramp of 20 degrees: x 12 to 16, rises along +z from z 2 to 18, then a platform to z 24.
@@ -16,7 +17,7 @@ extends GameWorld
 ##   High stairs: x -22 to -18, four steps of 0.3 (0.45 deep) from z 2, then level to z 10.
 ##   Wall: x -8 to 0, z 19.8 to 20.2, 4 high. Pillar: x 6, z 22, radius 0.3, 5 high.
 ##   Low roof: x -28 to -20, z 14 to 22, underside at 2.1.
-## The three training posts are set up by main.gd in front of the start.
+## The training posts are set up by main.gd: three in front of the start, one at x 27, z -27.
 
 const FLOOR_HALF := 40.0
 const CELL := 0.5
@@ -24,6 +25,7 @@ const WATER_LEVEL := -0.25
 const FORD_BOTTOM := -0.5
 const DEEP_BOTTOM := -1.5
 const RAMP_HEIGHT := 5.8235  # 16 m at 20 degrees
+const CLIFF := Vector2(18.0, 26.0)
 const STEEP_HEIGHT := 4.767  # 4 m at 50 degrees
 const PILLAR := Vector3(6.0, 0.0, 22.0)
 const BRIDGE_TOP := 0.15
@@ -115,6 +117,14 @@ func get_landmarks() -> Array[Dictionary]:
 	]
 
 
+## One spot that is good, one on ground that is too steep and one in the river.
+func get_targets() -> Array[Dictionary]:
+	return [
+		{"position": Vector3(27.0, 0.0, -27.0), "yaw": 1.0}, {"position": Vector3(20.0, 2.4, 4.0), "yaw": 0.0},
+		{"position": Vector3(0.0, -1.5, -13.0), "yaw": 0.0},
+	]
+
+
 func set_actor_position(actor: Vector3) -> void:
 	actor_position = actor
 
@@ -140,7 +150,8 @@ func get_stats() -> Dictionary:
 
 ## The floor with its trench: straight pieces that meet on grid points, except along the ford's edges.
 static func _floor_height(x: float, z: float) -> float:
-	var bank: float = maxf(-minf(-8.0 - z, z + 18.0) * 0.5, DEEP_BOTTOM)
+	var is_cliff: bool = x >= CLIFF.x and x <= CLIFF.y
+	var bank: float = maxf(-minf((-8.0 - z) * (6.0 if is_cliff else 1.0), z + 18.0) * 0.5, DEEP_BOTTOM)
 	var beside_ford: float = maxf(absf(x + 9.0) - 3.0, 0.0)
 	return minf(maxf(bank, FORD_BOTTOM - beside_ford * 0.5), 0.0)
 

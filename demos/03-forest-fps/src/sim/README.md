@@ -42,6 +42,7 @@ surface exactly, so a hit lies on `heightAt`.
 - After a step up or down `position.y` jumps at once and `eyeHeight` makes up for it and fades back. Place the camera at
   `position.y + eyeHeight` and interpolate the sum, never the two separately.
 - `footstep.surface` is the ground layer or the collider under the feet; `wading` says whether there is water.
+- `land.surface` comes from the same source: on the river bed it is the bed, not 'water' (ask `waterDepth` for that).
 
 ### Targets
 

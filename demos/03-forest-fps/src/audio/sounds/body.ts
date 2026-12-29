@@ -5,20 +5,31 @@ import type { SoundDef, SoundParams } from './types';
 /** The two boots differ by a few percent, as they do on every real walker. */
 const side = (foot: 0 | 1) => (foot === 0 ? 1 : 0.92);
 
-/** The weight arriving: a very low, very short tone plus soft noise. */
-function thud(p: Patch, foot: 0 | 1, level: number, { frequency = 105, soft = 420 } = {}): void {
+/** The weight arriving: a low, very short tone plus soft noise. Laptop speakers play little of the
+ *  tone, so the noise has to carry the step on its own. */
+function thud(p: Patch, foot: 0 | 1, level: number, { frequency = 105, soft = 420, boom = 1 } = {}): void {
   const s = side(foot);
-  p.tone({ frequency: frequency * s, to: frequency * 0.6 * s, attack: 0.006, decay: 0.09, level });
+  p.tone({
+    frequency: frequency * s,
+    to: frequency * 0.6 * s,
+    attack: 0.006,
+    decay: 0.09,
+    level: level * boom,
+  });
   p.noise({
     colour: 'pink',
     attack: 0.005,
     decay: 0.075,
-    level: level * 1.1,
+    level: level * (2.1 - boom),
     filters: [{ type: 'lowpass', frequency: soft * s }],
   });
 }
 
-const step = (db: number, render: (p: Patch, params: SoundParams, s: number) => void, echo = 0): SoundDef => ({
+const step = (
+  db: number,
+  render: (p: Patch, params: SoundParams, s: number) => void,
+  echo = 0,
+): SoundDef => ({
   category: 'footstep',
   db,
   echo,
@@ -26,8 +37,8 @@ const step = (db: number, render: (p: Patch, params: SoundParams, s: number) => 
 });
 
 export const BODY_SOUNDS = {
-  'step.grass': step(-11, (p, { foot, intensity }, s) => {
-    thud(p, foot, 0.55 + 0.25 * intensity);
+  'step.grass': step(-7, (p, { foot, intensity }, s) => {
+    thud(p, foot, 0.22 + 0.12 * intensity, { frequency: 120, soft: 600 });
     // Blades brushing the boot: starts before the weight is down and ends after it.
     p.noise({
       colour: 'pink',
@@ -48,8 +59,8 @@ export const BODY_SOUNDS = {
       filters: [{ type: 'bandpass', frequency: 1900 * s, q: 0.7 }],
     });
   }),
-  'step.dirt': step(-10, (p, { foot, intensity }, s) => {
-    thud(p, foot, 0.7 + 0.25 * intensity, { frequency: 115, soft: 520 });
+  'step.dirt': step(-2, (p, { foot, intensity }, s) => {
+    thud(p, foot, 0.26 + 0.14 * intensity, { frequency: 130, soft: 1700, boom: 0.55 });
     p.noise({
       colour: 'crackle',
       at: 0.008,
@@ -60,7 +71,7 @@ export const BODY_SOUNDS = {
     });
   }),
   'step.rock': step(
-    -11,
+    -5,
     (p, { intensity }, s) => {
       // A hard sole on stone: heel, then toe.
       const level = 0.7 + 0.3 * intensity;
@@ -76,7 +87,14 @@ export const BODY_SOUNDS = {
           level: level * part,
           filters: [{ type: 'bandpass', frequency: 1500 * s, q: 0.8 }],
         });
-        p.tone({ frequency: 330 * s, to: 210 * s, at, attack: 0.001, decay: 0.04, level: 0.5 * level * part });
+        p.tone({
+          frequency: 330 * s,
+          to: 210 * s,
+          at,
+          attack: 0.001,
+          decay: 0.04,
+          level: 0.5 * level * part,
+        });
       }
       p.noise({
         colour: 'crackle',
@@ -89,8 +107,8 @@ export const BODY_SOUNDS = {
     },
     0.05,
   ),
-  'step.sand': step(-11, (p, { foot, intensity }, s) => {
-    thud(p, foot, 0.4 + 0.2 * intensity, { frequency: 95, soft: 350 });
+  'step.sand': step(-6, (p, { foot, intensity }, s) => {
+    thud(p, foot, 0.2 + 0.1 * intensity, { frequency: 105, soft: 450 });
     p.noise({
       colour: 'crackle',
       speed: 1.6,
@@ -98,7 +116,10 @@ export const BODY_SOUNDS = {
       hold: 0.03,
       decay: 0.16,
       level: 0.75,
-      filters: [{ type: 'bandpass', frequency: 2300 * s, to: 1500 * s, q: 0.5 }],
+      filters: [
+        { type: 'bandpass', frequency: 2300 * s, to: 1500 * s, q: 0.5 },
+        { type: 'lowpass', frequency: 4200 },
+      ],
     });
     p.noise({
       colour: 'pink',
@@ -109,7 +130,7 @@ export const BODY_SOUNDS = {
     });
   }),
   'step.wood': step(
-    -10,
+    -11,
     (p, { intensity }, s) => {
       // Planks over a hollow: two low tones that ring for a tenth of a second.
       const level = 0.75 + 0.25 * intensity;
@@ -131,7 +152,7 @@ export const BODY_SOUNDS = {
     },
     0.08,
   ),
-  'step.wade': step(-9, (p, { intensity }, s) => {
+  'step.wade': step(-5, (p, { intensity }, s) => {
     const level = 0.7 + 0.3 * intensity;
     p.noise({
       colour: 'pink',
@@ -160,7 +181,7 @@ export const BODY_SOUNDS = {
   }),
   jump: {
     category: 'body',
-    db: -15,
+    db: -9,
     echo: 0,
     render(p) {
       p.noise({
@@ -187,13 +208,13 @@ export const BODY_SOUNDS = {
     echo: 0.05,
     render(p, { intensity }) {
       const level = 0.4 + 0.6 * intensity;
-      p.tone({ frequency: 98, to: 48, attack: 0.004, decay: 0.16, level });
+      p.tone({ frequency: 104, to: 52, attack: 0.004, decay: 0.16, level: level * 0.8 });
       p.noise({
         colour: 'pink',
         attack: 0.003,
         decay: 0.12,
-        level: level * 1.1,
-        filters: [{ type: 'lowpass', frequency: 700, to: 240 }],
+        level: level * 1.7,
+        filters: [{ type: 'lowpass', frequency: 1500, to: 320 }],
       });
       p.noise({
         colour: 'crackle',
@@ -207,7 +228,7 @@ export const BODY_SOUNDS = {
   },
   splash: {
     category: 'body',
-    db: -7,
+    db: -5,
     echo: 0.08,
     render(p, { intensity }) {
       const level = 0.45 + 0.55 * intensity;

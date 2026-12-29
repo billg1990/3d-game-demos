@@ -72,7 +72,9 @@ export function riverSurround(distance: number): number {
 /** Slow gusts between 0 and 1, made of a few sines that never line up the same way twice. */
 export function gust(seconds: number): number {
   const wave =
-    Math.sin(seconds * 0.23) * 0.5 + Math.sin(seconds * 0.61 + 1.7) * 0.3 + Math.sin(seconds * 1.37 + 0.4) * 0.2;
+    Math.sin(seconds * 0.23) * 0.5 +
+    Math.sin(seconds * 0.61 + 1.7) * 0.3 +
+    Math.sin(seconds * 1.37 + 0.4) * 0.2;
   return 0.5 + 0.5 * wave;
 }
 

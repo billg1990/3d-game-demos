@@ -511,7 +511,8 @@ export function createBuiltinLevel(): LevelData {
       textureUrl: null,
       sunDiscDeg: 1.2,
     },
-    fog: { color: hex('#b9cfdc'), density: 0.012, start: 30, end: 170 },
+    // Plain exponential fog: 28 % at 50 m, 48 % at 100 m, as in the kit's map.
+    fog: { color: hex('#b9cfdc'), density: 0.0065, start: 35, end: 260 },
     wind: { direction: { x: 0.8, z: 0.6 }, strength: 1 },
     exposure: 1,
     views: [

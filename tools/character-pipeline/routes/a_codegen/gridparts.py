@@ -12,9 +12,29 @@ import pathlib
 import numpy as np
 from scipy.interpolate import PchipInterpolator
 
-RIG = json.loads(pathlib.Path(__file__).with_name("rig_canonical.json").read_text())
-HEAD = {b["name"]: np.array(b["head"]) for b in RIG["bones"]}
-TAIL = {b["name"]: np.array(b["tail"]) for b in RIG["bones"]}
+RIGS = pathlib.Path(__file__).resolve().parents[2] / "rigs"
+
+
+def load_rig(path):
+    rig = json.loads(pathlib.Path(path).read_text())
+    return rig, {b["name"]: np.array(b["head"]) for b in rig["bones"]}, {b["name"]: np.array(b["tail"]) for b in rig["bones"]}
+
+
+# The knight is DRAWN around our own skeleton table; every finished part is then fitted to the table given with --rig.
+_, HEAD, TAIL = load_rig(RIGS / "agent_rig.json")
+RIG, RIG_HEAD, RIG_TAIL = load_rig(RIGS / "agent_rig.json")
+
+
+def use_rig(path):
+    """choose the skeleton to build for (call before knight_design is imported)"""
+    global RIG, RIG_HEAD, RIG_TAIL, POSE_T
+    RIG, RIG_HEAD, RIG_TAIL = load_rig(path)
+    for n in HEAD:
+        if n.endswith(".L"):
+            d = RIG_HEAD[n] * [-1, 1, 1] - RIG_HEAD[n[:-2] + ".R"]
+            if np.abs(d).max() > 1e-4:
+                raise SystemExit(f"{path}: {n} and its right twin are not mirror images; the builder mirrors the left side")
+    POSE_T = arm_pose(RIG_HEAD)
 
 
 # ---------------------------------------------------------------- small maths
@@ -54,11 +74,73 @@ def rot(axis, deg):
 
 
 ARM_DOWN = 58.0  # degrees; the shoulder armour is modelled with the arm hanging like this, then un-posed
-_J = HEAD["DEF-upper_arm.L"]
-_R = rot((0, 1, 0), ARM_DOWN)
-_ARM_BONES = [b["name"] for b in RIG["bones"] if b["name"].endswith(".L") and any(
-    k in b["name"] for k in ("upper_arm", "forearm", "hand", "f_", "thumb"))]
-POSE_A = {n: (_R, _J - _R @ _J) for n in _ARM_BONES}
+
+
+def arm_pose(head):
+    J, R = head["DEF-upper_arm.L"], rot((0, 1, 0), ARM_DOWN)
+    return {n: (R, J - R @ J) for n in head if n.endswith(".L") and any(k in n for k in ("upper_arm", "forearm", "hand", "f_", "thumb"))}
+
+
+POSE_A = arm_pose(HEAD)          # on the drawing skeleton
+POSE_T = arm_pose(RIG_HEAD)      # on the target skeleton
+
+
+# ---------------------------------------------------------------- fitting to another skeleton
+# Every bone carries a displacement field: the joint moves from its drawn to its target place, points along the bone move by
+# the mix of both ends, points past an end move with that end (so balls, rims and plate thickness keep their shape). A part
+# moves by the skin-weighted mean of its bones' fields, so neighbours that touch keep touching.
+_NEXT = {"DEF-thigh.L": "DEF-shin.L", "DEF-shin.L": "DEF-foot.L", "DEF-foot.L": "DEF-toe.L", "DEF-upper_arm.L": "DEF-forearm.L",
+         "DEF-forearm.L": "DEF-hand.L"}
+_NEXT |= {f"DEF-{f}.0{k}.L": f"DEF-{f}.0{k + 1}.L" for f in ("f_index", "f_middle", "f_ring", "f_pinky", "thumb") for k in (1, 2)}
+_CENTRE = ("DEF-thigh.L", "DEF-spine.001", "DEF-spine.002", "DEF-spine.003", "DEF-neck", "DEF-head")
+
+
+def _shift(n):
+    return RIG_HEAD[n] - HEAD[n]
+
+
+def displacement(bone, P):
+    if bone.startswith("DEF-toe"):
+        d = _shift(bone)
+        return np.stack([d[0] + 0 * P[..., 0], d[1] + 0 * P[..., 0], d[2] * np.clip(P[..., 2] / HEAD[bone][2], 0, 1)], -1)
+    if bone.startswith("DEF-shoulder"):
+        return np.broadcast_to(_shift("DEF-upper_arm" + bone[-2:]), P.shape)
+    if bone in ("DEF-hips", "DEF-spine.001", "DEF-spine.002", "DEF-spine.003", "DEF-neck", "DEF-head"):
+        # heights follow the spine joints. Widths follow hip and shoulder joints, and the chest moves forward or back by half
+        # of what the shoulders do: the depth of the spine joints inside the body says nothing about its surface.
+        z = P[..., 2]
+        dz = np.interp(z, [HEAD[n][2] for n in _CENTRE], [_shift(n)[2] for n in _CENTRE])
+        hip, sho = "DEF-thigh.L", "DEF-upper_arm.L"
+        up = np.clip((z - HEAD[hip][2]) / (HEAD[sho][2] - HEAD[hip][2]), 0, 1)
+        dx = (1 - up) * _shift(hip)[0] + up * _shift(sho)[0]
+        wide = (1 - up) * HEAD[hip][0] + up * HEAD[sho][0]
+        return np.stack([dx * np.clip(P[..., 0] / wide, -1, 1), (1 - up) * _shift(hip)[1] + up * 0.5 * _shift(sho)[1], dz], -1)
+    if bone == "DEF-hand.L":  # the palm follows the wrist and the five knuckles, each more the nearer it is
+        near = [bone] + [f"DEF-{f}.01.L" for f in ("f_index", "f_middle", "f_ring", "f_pinky", "thumb")]
+        w = np.stack([1 / (np.sum((P - HEAD[n]) ** 2, -1) + 1e-4) for n in near], -1)
+        return (w / w.sum(-1, keepdims=True)) @ np.array([_shift(n) for n in near])
+    a, da = HEAD[bone], _shift(bone)
+    if bone in _NEXT:
+        b, db = HEAD[_NEXT[bone]], _shift(_NEXT[bone])
+    else:
+        b, db = TAIL[bone], RIG_TAIL[bone] - TAIL[bone]
+    t = np.clip((P - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)[..., None]
+    d = da * (1 - t) + db * t
+    if bone.startswith("DEF-foot"):  # the sole stays on the ground whatever the ankle height
+        d = d * np.stack([np.ones(P.shape[:-1])] * 2 + [np.clip(P[..., 2] / HEAD[bone][2], 0, 1)], -1)
+    return d
+
+
+def fit(P, W):
+    swap = lambda n: n[:-2] + ".L" if n.endswith(".R") else n
+    out = P.copy()
+    for bone, w in W.items():
+        if bone.endswith(".R"):
+            Q = P * [-1, 1, 1]
+            out = out + w[..., None] * displacement(swap(bone), Q) * [-1, 1, 1]
+        else:
+            out = out + w[..., None] * displacement(bone, P)
+    return out
 
 
 def blend_matrices(W, shape, pose):
@@ -77,7 +159,8 @@ def unpose(P, W, pose=POSE_A):
     return np.linalg.solve(A, (P - b)[..., None])[..., 0]
 
 
-def repose(P, W, pose=POSE_A):
+def repose(P, W, pose=None):
+    pose = POSE_T if pose is None else pose
     A, b = blend_matrices(W, P.shape[:-1], pose)
     return np.einsum("...ij,...j->...i", A, P) + b
 
@@ -103,7 +186,7 @@ def chain(axis, bones, joints):
 
 
 TORSO = chain(2, ["DEF-hips", "DEF-spine.002", "DEF-spine.003", "DEF-neck", "DEF-head"],
-              [(1.150, 0.055), (1.290, 0.090), (1.495, 0.022), (1.570, 0.030)])
+              [(1.167, 0.055), (1.306, 0.090), (1.502, 0.022), (1.585, 0.030)])
 
 
 def normalise(W, limit=4):
@@ -143,7 +226,8 @@ class Part:
         if rim is not None:
             P, N, W, ed, rimflag = add_rims(P, N, W, ed, closed, rim, lip, thick, rim_ends)
             rim_rows = 1
-        self.P, self.W, self.ed, self.rimflag = P, W, ed, rimflag
+        self.drawn = P                       # the painter works in drawing space, so a texture is the same on every skeleton
+        self.P, self.W, self.ed, self.rimflag = fit(P, W), W, ed, rimflag
         self.has_rim = bool(rim_rows)
         nu, nv = P.shape[:2]
         du = np.linalg.norm(np.diff(P, axis=0), axis=-1)

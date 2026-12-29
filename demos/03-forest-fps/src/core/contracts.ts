@@ -439,7 +439,8 @@ export interface PlayerState {
 
 export type PlayerEvent =
   | { type: 'jump' }
-  | { type: 'land'; speed: number }
+  /** `surface`: what the feet came down on (the river bed under water).  // added by brief 08 */
+  | { type: 'land'; speed: number; surface?: SurfaceKind }
   | { type: 'footstep'; surface: SurfaceKind; wading: boolean; foot: 0 | 1 };
 
 /** Timings and capacities of the weapon logic. Built from the rifle manifest plus game tuning. */
@@ -581,6 +582,9 @@ export interface QualityProfile {
   readonly name: QualityName;
   /** Upper limit for the renderer pixel ratio (the device's ratio is used when lower). */
   readonly maxPixelRatio: number;
+  /** Upper limit for the number of pixels drawn; the ratio is lowered until the picture fits, but never
+   *  below 0.5.  // added by brief 08 */
+  readonly maxPixels: number;
   /** Shadow map side in pixels; 0 disables shadows. */
   readonly shadowMapSize: number;
   /** Radius around the camera covered by the shadow map, metres. */
@@ -672,7 +676,8 @@ export interface GameEvents {
   resize: { width: number; height: number; pixelRatio: number };
   settings: { settings: Readonly<Settings>; changed: Partial<Settings> };
   'player:jump': Record<string, never>;
-  'player:land': { speed: number };
+  /** `surface`: what the feet came down on (absent when the emitter does not know).  // manager, round 3 */
+  'player:land': { speed: number; surface?: SurfaceKind };
   'player:footstep': { surface: SurfaceKind; wading: boolean; foot: 0 | 1 };
   /** A shot left the barrel. `hit` is what it struck, if anything (targets included: then
    *  `targetId` is set and `hit.kind` is 'collider' with `hit.surface` 'metal' or 'wood'). */
@@ -685,7 +690,9 @@ export interface GameEvents {
     ammo: number;
   };
   'weapon:dryfire': Record<string, never>;
-  'weapon:reload': { stage: ReloadStage; ammo: number };
+  /** `cues`: names of all events of the reload clip in this rifle's file, so that a listener knows at
+   *  'charge' whether a 'bolt_home' of its own will follow.  // added by brief 09 */
+  'weapon:reload': { stage: ReloadStage; ammo: number; cues?: readonly string[] };
   /** A target was struck. `energy` is 0..1 and scales the reaction and the sound. */
   'target:hit': {
     id: string;
@@ -698,8 +705,21 @@ export interface GameEvents {
   'weapon:draw': Record<string, never>;
   /** The fire selector was switched.  // manager, round 2 */
   'weapon:firemode': { automatic: boolean };
+  /** A named moment of a rifle clip, exactly as listed under `clips.<clip>.events` in rifle.meta.json
+   *  (for example reload: 'mag_touch', 'handle_pull', 'bolt_home'; inspect: 'selector'). Sent for EVERY
+   *  listed event, also those that already have an event of their own, at the simulated time it falls
+   *  on. Sound and effects may react to names they know and must ignore the rest.  // manager, round 3 */
+  'weapon:cue': {
+    clip: string;
+    name: string;
+    /** Names of all events of that clip.  // added by brief 09 */
+    cues?: readonly string[];
+  };
   /** A spent casing hit the ground for the first time.  // manager, round 2 */
   'weapon:casing': { point: Vec3Like; surface: SurfaceKind };
+  /** The old magazine hit the ground for the first time (only with a spare magazine model).
+   *  // added by brief 09 */
+  'weapon:magazine': { point: Vec3Like; surface: SurfaceKind };
   /** The player was moved from outside the simulation (test hook `setPose`). Whoever interpolates
    *  between fixed steps must drop the old position and look angles now.  // added by brief 01 */
   'player:teleport': Record<string, never>;
@@ -712,6 +732,9 @@ export interface GameEvents {
    *  of render targets (PMREM environment maps, reflections) is gone: rebuild it here.
    *  // added by brief 01 */
   'graphics:restored': Record<string, never>;
+  /** The game has been drawing slowly for some seconds although a lower quality level exists. Sent at
+   *  most once per visit; `fps` is the measured average.  // added by brief 08 */
+  'performance:slow': { fps: number };
 }
 
 export interface EventBus<Events> {
@@ -785,6 +808,10 @@ export interface Diagnostics {
   /** True when the chosen quality wants another antialiasing mode than the one that was fixed at
    *  start-up; it takes effect after reloading the page. */
   readonly antialiasNeedsReload: boolean;
+  /** Milliseconds each stage of starting the game took, in order.  // added by brief 08 */
+  readonly startup: Readonly<Record<string, number>>;
+  /** Records and prints a warning, each text once. Optional like the whole object.  // added by brief 09 */
+  warn?(text: string): void;
   /** `debugInfo()` of every system that has one, plus the shell's own lines. */
   debugInfo(): Array<{ system: string; info: Record<string, string | number> }>;
 }

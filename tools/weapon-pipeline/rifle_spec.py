@@ -32,6 +32,10 @@ CLIP_IDLE, CLIP_FIRE, CLIP_RELOAD = "idle", "fire", "reload"
 CLIP_OPTIONAL = ("draw", "inspect")
 FPS = 60
 
+# ---------------------------------------------------------------- gameplay numbers the clips are authored for
+MAGAZINE_CAPACITY = 30
+ROUNDS_PER_MINUTE = 600            # one shot every 0.1 s; `fire` completes its mechanism within that time
+
 # ---------------------------------------------------------------- overall layout
 BORE_Z = 0.058                    # height of the bore axis
 HALF_W = 0.021                    # half width of the receiver

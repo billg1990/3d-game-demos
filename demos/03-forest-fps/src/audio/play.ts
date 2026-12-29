@@ -10,12 +10,13 @@ import type { VoiceCategory } from './voices';
 
 /** Up to `reference` metres a sound is at full level; `rolloff` below 1 makes it carry further
  *  than in reality, so that a gong at 60 m is still a reward. */
-const REACH: Readonly<Partial<Record<VoiceCategory, { reference: number; rolloff: number; hrtf: boolean }>>> = {
-  target: { reference: 8, rolloff: 0.6, hrtf: true },
-  bird: { reference: 10, rolloff: 0.8, hrtf: true },
-  impact: { reference: 5, rolloff: 0.8, hrtf: false },
-  casing: { reference: 2, rolloff: 1, hrtf: false },
-};
+const REACH: Readonly<Partial<Record<VoiceCategory, { reference: number; rolloff: number; hrtf: boolean }>>> =
+  {
+    target: { reference: 8, rolloff: 0.6, hrtf: true },
+    bird: { reference: 10, rolloff: 0.8, hrtf: true },
+    impact: { reference: 5, rolloff: 0.7, hrtf: false },
+    casing: { reference: 2, rolloff: 1, hrtf: false },
+  };
 const DEFAULT_REACH = { reference: 5, rolloff: 1, hrtf: false };
 
 export interface PlayOptions {
@@ -76,7 +77,12 @@ export function setPosition(panner: PannerNode, x: number, y: number, z: number)
   }
 }
 
-export function setListener(listener: AudioListener, position: Vec3Like, forward: Vec3Like, up: Vec3Like): void {
+export function setListener(
+  listener: AudioListener,
+  position: Vec3Like,
+  forward: Vec3Like,
+  up: Vec3Like,
+): void {
   if (listener.positionX) {
     listener.positionX.value = position.x;
     listener.positionY.value = position.y;

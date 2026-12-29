@@ -122,8 +122,9 @@ export function createPlayerSystem(ctx: GameContext): GameSystem {
     },
     debugInfo: () => ({
       position: [player.position.x, player.position.y, player.position.z].map((v) => v.toFixed(2)).join(' '),
-      yaw: `${radToDeg(player.yaw).toFixed(0)} deg`,
-      pitch: `${radToDeg(player.pitch).toFixed(0)} deg`,
+      // `|| 0` turns "-0" into "0".
+      yaw: `${Math.round(radToDeg(player.yaw)) || 0} deg`,
+      pitch: `${Math.round(radToDeg(player.pitch)) || 0} deg`,
       speed: `${player.speed.toFixed(1)} m/s`,
       ground: player.grounded ? ctx.world.surfaceAt(player.position.x, player.position.z) : 'in the air',
     }),

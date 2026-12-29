@@ -6,6 +6,10 @@ extends CanvasLayer
 ## Seconds a message stays, and how long it takes to fade after that.
 const TOAST_TIME := 2.0
 const TOAST_FADE := 0.4
+## The banner of a new character says who made it, which takes longer to read.
+const BANNER_TIME := 5.0
+## Longest line of the small print before it wraps, in points.
+const NOTE_WIDTH := 480.0
 
 var _root := Control.new()
 var _hint := ControlsHint.new()
@@ -13,7 +17,9 @@ var _overlay := DebugOverlay.new()
 var _click_to_play: PanelContainer = UiStyle.panel()
 var _toast: PanelContainer = UiStyle.panel()
 var _toast_label: Label = UiStyle.label()
+var _toast_note: Label = UiStyle.label("", UiStyle.DIM)
 var _toast_left: float = 0.0
+var _player: Player
 
 
 func _ready() -> void:
@@ -36,13 +42,20 @@ func _ready() -> void:
 	# Below the character, who stands in the middle.
 	UiStyle.pin(_click_to_play, Vector2(0.5, 0.97))
 
-	_toast.add_child(_toast_label)
+	var lines := VBoxContainer.new()
+	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lines.add_theme_constant_override("separation", 2)
+	for label: Label in [_toast_label, _toast_note] as Array[Label]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lines.add_child(label)
+	_toast.add_child(lines)
 	_root.add_child(_toast)
-	UiStyle.pin(_toast, Vector2(0.5, 0.0), Vector2(0.0, 48.0))
+	UiStyle.pin(_toast, Vector2(0.5, 0.0), Vector2(0.0, 28.0))
 	_toast.visible = false
 
 
 func setup(player: Player, camera_rig: FollowCamera, world: GameWorld) -> void:
+	_player = player
 	_overlay.setup(player, camera_rig, world)
 	_click_to_play.visible = not camera_rig.pointer_captured
 	camera_rig.pointer_capture_changed.connect(
@@ -51,7 +64,10 @@ func setup(player: Player, camera_rig: FollowCamera, world: GameWorld) -> void:
 	camera_rig.sensitivity_changed.connect(
 		func(degrees: float) -> void: show_toast("Look sensitivity %.2f" % degrees)
 	)
-	player.visual.character_changed.connect(show_toast)
+	camera_rig.shoulder_view_changed.connect(
+		func(over: bool) -> void: show_toast("View: over the shoulder" if over else "View: centred")
+	)
+	player.visual.character_changed.connect(_show_character)
 
 
 ## Hides everything, for clean screenshots.
@@ -59,14 +75,38 @@ func set_hud_visible(shown: bool) -> void:
 	visible = shown
 
 
-## Shows a short message near the top; a new one replaces the old one.
-func show_toast(text: String) -> void:
+## Shows a short message near the top; a new one replaces the old one. `note` is small print below it.
+func show_toast(text: String, note := "", time := TOAST_TIME) -> void:
 	_toast_label.text = text
+	_toast_label.theme_type_variation = &"" if note.is_empty() else UiStyle.HEADING
+	_toast_note.text = _wrap(note)
+	_toast_note.visible = not note.is_empty()
 	# Shrink back to the new text; a container only ever grows by itself.
 	_toast.reset_size()
 	_toast.visible = true
 	_toast.modulate.a = 1.0
-	_toast_left = TOAST_TIME + TOAST_FADE
+	_toast_left = time + TOAST_FADE
+
+
+## Breaks a text into lines of at most NOTE_WIDTH. (A label that wraps by itself does not know its height
+## until the next layout, and the panel around it would flash up as tall as the window.)
+func _wrap(text: String) -> String:
+	var font: Font = _toast_note.get_theme_font(&"font")
+	var lines: PackedStringArray = [""]
+	for word: String in text.split(" ", false):
+		var longer: String = (lines[-1] + " " + word).strip_edges()
+		var width: float = font.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1, UiStyle.FONT_SIZE).x
+		if width <= NOTE_WIDTH or lines[-1].is_empty():
+			lines[-1] = longer
+		else:
+			lines.append(word)
+	return "\n".join(lines)
+
+
+## This project studies who (or what) made which character, so the moment of switching says it.
+func _show_character(display_name: String) -> void:
+	var made_by: String = _player.visual.get_character_info().get("made_by", "")
+	show_toast(display_name, made_by, TOAST_TIME if made_by.is_empty() else BANNER_TIME)
 
 
 func set_overlay_visible(shown: bool) -> void:

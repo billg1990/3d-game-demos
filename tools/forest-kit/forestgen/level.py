@@ -21,8 +21,10 @@ def R3(v):
     return round(float(v), 3)
 
 
-def models_section(used):
-    """Catalogue entry -> schema form. Round 2 replaces `triangles` and `bounds` with measured values: do it here only."""
+def models_section(used, kit=None):
+    """Catalogue entry -> schema form. `triangles` and `bounds` are MEASURED from the model files in `kit` (the folder that
+    holds models/); a model whose file is not there yet keeps the catalogue's planned numbers and gets "planned": true."""
+    from .measure import measure_file
     out = {}
     for mid, c in load_catalogue().items():
         if mid not in used:
@@ -34,13 +36,27 @@ def models_section(used):
             radius, height = n["length_m"] / 2, 2 * n["radius_m"]
         if mid == "bridge_a":
             radius, height = R3(math.hypot(n["length_m"] / 2, n["width_m"] / 2)), n["rail_height_m"]
+        lods = [{"node": a, "triangles": b} for a, b in zip(c["lods"], c["tri_budget"])]
+        bounds = {"radius_m": radius, "height_m": height}
+        f = Path(kit) / c["file"] if kit else None
+        planned = True
+        if f is not None and f.is_file():
+            nodes = measure_file(f)
+            if all(a in nodes for a in c["lods"]):
+                got = [nodes[a] for a in c["lods"]]
+                lods = [{"node": a, "triangles": g["triangles"], "materials": g["materials"]} for a, g in zip(c["lods"], got)]
+                bounds = {"radius_m": max(g["radius_m"] for g in got), "height_m": max(g["height_m"] for g in got),
+                          "min_y_m": min(g["min_y_m"] for g in got)}
+                planned = False
         out[mid] = {
             "category": c["category"], "file": c["file"],
-            "lods": [{"node": a, "triangles": b} for a, b in zip(c["lods"], c["tri_budget"])],
+            "lods": lods,
             "lod_distances_m": c["lod_distances_m"], "cull_distance_m": c["cull_distance_m"],
-            "bounds": {"radius_m": radius, "height_m": height},
+            "bounds": bounds,
             "colliders": c["colliders"], "wind": c["wind"], "cast_shadow": c["cast_shadow"],
         }
+        if planned:
+            out[mid]["planned"] = True
     return out
 
 
@@ -64,8 +80,9 @@ def environment_section():
 
 
 class Level:
-    def __init__(self, seed):
+    def __init__(self, seed, kit=None):
         self.seed = seed
+        self.kit = kit
         self.T = Terrain(seed)
         self.P = Placer(self.T, seed)
         self.splat = make_splat(self.T, self.P, seed)
@@ -164,11 +181,11 @@ class Level:
                     "normal_map": "textures/water_normal.jpg", "normal_tile_m": 3.0,
                 },
             },
-            "models": models_section({e["model"] for e in inst}),
+            "models": models_section({e["model"] for e in inst}, self.kit),
             "instances": inst,
             "gameplay": {
                 "spawn": {"position": g(*D.SPAWN), "yaw": round(math.pi, 5)},
-                "targets": [{"position": g(x, z), "yaw": R3(yaw)} for x, z, yaw in P.target_list],
+                "targets": [{"position": g(x, z), "yaw": R3(yaw), "visible_from_spawn": bool(vis)} for x, z, yaw, vis in P.target_list],
                 "max_wade_depth_m": 0.4,
                 "landmarks": [
                     {"name": "clearing_spawn", "type": "clearing", "position": g(*D.SPAWN), "radius_m": D.SPAWN_RADIUS},
