@@ -93,7 +93,11 @@ fetch() {
 # check_sum <file> <expected SHA-256> <name for the message>
 check_sum() {
   local got
-  got=$(shasum -a 256 < "$1" | cut -d ' ' -f 1)
+  got=$(shasum -a 256 < "$1" 2>/dev/null | cut -d ' ' -f 1)
+  if [ -z "$got" ]; then got=$(openssl dgst -sha256 -r < "$1" 2>/dev/null | cut -d ' ' -f 1); fi
+  if [ -z "$got" ]; then
+    die "This Mac has neither of the two programs that can check a download (shasum, openssl)."
+  fi
   if [ "$got" != "$2" ]; then
     say "  expected $2" >&2
     say "  got      $got" >&2
@@ -149,6 +153,45 @@ check_space() {
   fi
 }
 
+# app_processes <helpers|others>: what is running from inside the app at $TARGET, one per line.
+# "helpers" prints the process numbers of background servers that an app of ours leaves running on purpose
+# (the browser version starts itself again with -serve). "others" prints every other command line.
+app_processes() {
+  local pid cmd
+  ps -axww -o pid= -o command= 2>/dev/null | while read -r pid cmd; do
+    case "$cmd" in
+      "$TARGET/Contents/MacOS/"*" -serve" | "$TARGET/Contents/MacOS/"*" -serve "*)
+        if [ "$1" = helpers ]; then say "$pid"; fi ;;
+      "$TARGET/Contents/"*)
+        if [ "$1" = others ]; then say "$cmd"; fi ;;
+    esac
+  done
+}
+
+refuse_if_running() {
+  if [ -n "$(app_processes others)" ]; then
+    die "$APP is running. Quit it (click its window, then press Command-Q) and try again."
+  fi
+}
+
+# Ends the background server of the older copy, which would otherwise go on showing the old game.
+# Only processes whose program lies inside the app that is being replaced, and only by their number.
+stop_helpers() {
+  local pid pids
+  pids=$(app_processes helpers)
+  if [ -z "$pids" ]; then return 0; fi
+  say "Stopping the background part of the older $APP"
+  for pid in $pids; do
+    case "$pid" in '' | *[!0-9]*) continue ;; esac
+    kill "$pid" 2>/dev/null
+  done
+  sleep 1
+  if [ -n "$(app_processes helpers)" ]; then
+    die "The older $APP is still running in the background. Restart the Mac, or open the app" \
+      "Activity Monitor, search for \"Forest\", quit what it finds, and try again."
+  fi
+}
+
 # Puts the finished app $1 in place of an older one. The old app is only moved aside once the new one lies
 # complete on the same disk, and it is deleted last.
 swap_in() {
@@ -160,12 +203,20 @@ swap_in() {
       die "macOS did not let Terminal replace the older $APP. Drag it from $DEST to the Trash, then try again."
   fi
   mv "$HOLD/new/$APP" "$TARGET" || die "Could not move the app to $DEST."
-  rm -rf "${HOLD:?}" || say "Note: could not delete the older copy in $HOLD. You can delete that folder."
+  if ! rm -rf "${HOLD:?}"; then
+    # A folder whose name starts with a dot is invisible in Finder, so give the leftover a visible name.
+    if mv "$HOLD" "$DEST/Old copy, please delete ($$)" 2>/dev/null; then
+      say "Note: macOS did not let Terminal delete the older copy. It is now in the folder"
+      say "  \"Old copy, please delete ($$)\" inside \"$DEST\". Drag that folder to the Trash."
+    else
+      say "Note: could not delete the older copy in the hidden folder $HOLD"
+    fi
+  fi
   HOLD=''
 }
 
 install_demo() {
-  local kind key a b c d e f g need program running new
+  local kind key a b c d e f g need program new
   local title='' file='' sha='' bytes=0 unpacked=0 links=0
   local base_file='' base_url='' base_sha='' base_bytes=0 base_unpacked=0 base_links=0 base_app=''
   KEY=$1
@@ -185,12 +236,7 @@ install_demo() {
 
   say ""
   say "== $title =="
-  running=$(ps -axww -o command= 2>/dev/null)
-  case "$running" in
-    *"$TARGET/Contents/MacOS/"*)
-      die "$APP is running. Quit it (click its window, press Command-Q; if it has no window," \
-        "use the app Activity Monitor), then try again." ;;
-  esac
+  refuse_if_running
   need=$(((bytes * 2 + base_bytes + unpacked + base_unpacked) / 1024 + 200000))
   check_space "$WORK" "$need"
   check_space "$DEST" "$need"
@@ -243,6 +289,8 @@ install_demo() {
   # Files fetched by a browser carry a "downloaded" mark that makes macOS refuse the app. Usually there is none.
   xattr -dr com.apple.quarantine "$new" > /dev/null 2>&1 || true
 
+  refuse_if_running
+  stop_helpers
   swap_in "$new"
   rm -rf "${WORK:?}/app.zip" "${WORK:?}/base.zip" "${WORK:?}/unpacked" "${WORK:?}/base"
   DONE_APPS="$DONE_APPS $APP;"
@@ -307,7 +355,7 @@ main() {
   for demo in $demos; do install_demo "$demo"; done
 
   say ""
-  say "Done. To start a game later: in Finder choose Go > Home, open the folder \"$FOLDER_NAME\", double-click it."
+  say "Done. To start a game later: in Finder choose Go > Home, open the folder \"$FOLDER_NAME\" and double-click the game."
   if [ "$DEST" != "${HOME:-}/$FOLDER_NAME" ]; then say "(You chose another folder: $DEST)"; fi
   say "To remove a game, drag it from that folder to the Trash."
   if [ "$open_it" = 1 ] && [ "$want" = all ]; then

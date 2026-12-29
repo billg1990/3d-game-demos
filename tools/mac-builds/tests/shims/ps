@@ -1,5 +1,11 @@
 #!/bin/bash
-if [ "$*" != "-axww -o command=" ]; then echo "ps: unexpected arguments: $*" >&2; exit 1; fi
-echo "/sbin/launchd"
-echo "/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal"
-if [ -n "${SHIM_RUNNING:-}" ]; then echo "$SHIM_RUNNING"; fi
+# Output in the form of macOS "ps -axww -o pid= -o command=": process number, then the whole command line.
+# SHIM_RUNNING adds one command line. SHIM_HELPER_PID adds the line of a background server of the browser
+# version for as long as that process lives (the installer is expected to end it).
+if [ "$*" != "-axww -o pid= -o command=" ]; then echo "ps: unexpected arguments: $*" >&2; exit 1; fi
+echo "    1 /sbin/launchd"
+echo "  612 /System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal"
+if [ -n "${SHIM_RUNNING:-}" ]; then echo " 4242 $SHIM_RUNNING"; fi
+if [ -n "${SHIM_HELPER_PID:-}" ] && kill -0 "$SHIM_HELPER_PID" 2>/dev/null; then
+  printf '%5s %s\n' "$SHIM_HELPER_PID" "$HOME/3D Game Demos/Forest FPS (Browser).app/Contents/MacOS/ForestFPSBrowser -serve -port 8030 -idle 2h0m0s"
+fi

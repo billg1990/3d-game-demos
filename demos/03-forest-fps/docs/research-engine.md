@@ -172,7 +172,7 @@ browser reads the same `.glb` model and `.jpg` files that the art teams wrote.
 - **HTML for displays.** Text is sharp at any screen scale, sliders and buttons exist, and a test can ask
   whether two boxes overlap.
 - **One bundle to hand over.** The built game is a folder of static files: 939 kB of code (270 kB
-  compressed), 10.7 MB of forest and 4.2 MB of rifle (measured). Source maps would add 4.6 MB; they are left out
+  compressed), 10.7 MB of forest and 4.8 MB of rifle (measured). Source maps would add 4.6 MB; they are left out
   unless asked for.
 
 **Names in the model file are the contract with the art team.** The game looks for `muzzle`, `eject`, `aim`
@@ -313,9 +313,9 @@ with `scripts/shot.mjs`; they do not depend on the machine).
 
 |                                     | Low          | Medium (default) | High           |
 | ----------------------------------- | ------------ | ---------------- | -------------- |
-| Start point: draw calls / triangles | 77 / 564,000 | 97 / 853,000     | 97 / 1,001,000 |
-| Dense forest                        | 38 / 242,000 | 53 / 404,000     | 55 / 464,000   |
-| River                               | 64 / 384,000 | 83 / 599,000     | 83 / 728,000   |
+| Start point: draw calls / triangles | 77 / 567,000 | 97 / 856,000     | 97 / 1,005,000 |
+| Dense forest                        | 38 / 245,000 | 53 / 408,000     | 55 / 467,000   |
+| River                               | 64 / 387,000 | 83 / 602,000     | 83 / 731,000   |
 | Shadows                             | none         | up to 40 m       | up to 55 m     |
 | Grass: share, distance              | 45 %, 25 m   | 90 %, 45 m       | all, 55 m      |
 | Ground, water, bark                 | simple       | full             | full           |

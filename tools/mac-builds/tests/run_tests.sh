@@ -296,6 +296,51 @@ test_installer() {
   old_app "Forest Warrior.app"
   piped SHIM_RUNNING="$apps/Forest Warrior.app/Contents/MacOS/Forest Warrior" -- 02 && status=0 || status=$?
   refuses "app is running" "Forest Warrior.app is running"
+  fresh "helper process"
+  old_app "Forest Warrior.app"
+  piped SHIM_RUNNING="$apps/Forest Warrior.app/Contents/Frameworks/Helper.app/Contents/MacOS/Helper --type=gpu" -- 02 && status=0 || status=$?
+  refuses "a helper of the app is running" "Forest Warrior.app is running"
+  # The browser version leaves a server running on purpose: the installer ends exactly that process.
+  fresh "background server"
+  piped -- 03-browser --no-open && status=0 || status=$?
+  sleep 300 & n=$!
+  sleep 301 & bystander=$!
+  piped SHIM_HELPER_PID="$n" -- 03-browser --no-open && status=0 || status=$?
+  check "background server of the older copy: installation ends well" [ "$status" = 0 ]
+  check "background server of the older copy: says that it stops it" says "Stopping the background part"
+  check "background server of the older copy: that process is gone, another one is not" \
+    bash -c '! kill -0 "$1" 2>/dev/null && kill -0 "$2"' _ "$n" "$bystander"
+  check "background server of the older copy: new app complete" same_as_zips 03-browser
+  kill "$bystander" 2>/dev/null || true
+  wait "$n" "$bystander" 2>/dev/null || true
+  (trap '' TERM; exec sleep 300) & n=$!
+  piped SHIM_HELPER_PID="$n" -- 03-browser --no-open && status=0 || status=$?
+  check "background server that does not end: refused, says what to do" \
+    [ "$status" != 0 -a -n "$(grep 'still running in the background' "$output")" -a -n "$(grep 'Activity Monitor' "$output")" ]
+  check "background server that does not end: app still complete, nothing left behind" \
+    bash -c 'exit "$1"' _ "$(same_as_zips 03-browser > /dev/null && tidy && echo 0 || echo 1)"
+  kill -KILL "$n" 2>/dev/null || true
+  wait "$n" 2>/dev/null || true
+  # Without shasum the installer uses openssl; without both it stops before unpacking anything.
+  mv "$path/shasum" "$scratch/shasum.away"
+  ln -s "$(command -v openssl)" "$path/openssl"
+  fresh "openssl"
+  piped -- 01 --no-open && status=0 || status=$?
+  check "no shasum: openssl checks the download, app complete" same_as_zips 01
+  cp -R "$good" "$scratch/damaged-openssl"
+  printf 'X' | dd of="$scratch/damaged-openssl/SolarSystem-macos-arm64.zip" bs=1 seek=1000 conv=notrunc status=none
+  use "$scratch/damaged-openssl"
+  fresh "openssl damaged"
+  piped -- 01 --no-open && status=0 || status=$?
+  check "no shasum: openssl notices a damaged download" [ "$status" != 0 -a -n "$(grep 'checksum differs' "$output")" -a ! -e "$apps/Solar System.app" ]
+  use "$good"
+  rm "$path/openssl"
+  fresh "no checksum tool"
+  piped -- 01 --no-open && status=0 || status=$?
+  check "neither shasum nor openssl: refused, nothing installed" \
+    [ "$status" != 0 -a -n "$(grep 'neither of the two programs' "$output")" -a ! -e "$apps/Solar System.app" ]
+  mv "$scratch/shasum.away" "$path/shasum"
+  sed -i '/shasum: command not found/d; /openssl: command not found/d' "$complaints"
   fresh "rosetta"
   piped SHIM_MACHINE=x86_64 -- 01 && status=0 || status=$?
   check "Terminal in Intel mode on Apple Silicon: installs" same_as_zips 01

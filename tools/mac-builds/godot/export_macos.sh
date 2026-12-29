@@ -17,6 +17,8 @@
 #                            none: no drawn run
 #   --drawn-frames <n>       frames to draw (default 30)
 #   --first-frame-text <t>   line start that the game prints after its first drawn frame; must appear
+#   --require-text <t>       text that the game must print in the headless run (may be given several times),
+#                            for example the line that says which level files it found
 #   --min-picture-kb <n>     the last picture must be bigger than this (default 50; an empty picture has
 #                            a few KB, a picture of a game several hundred or more)
 #   --picture <file.png>     keep the last picture
@@ -52,6 +54,7 @@ GAME_ARGS=()
 DRAWN_CHECK=movie
 DRAWN_FRAMES=30
 FIRST_FRAME_TEXT=""
+REQUIRE_TEXT=()
 MIN_PICTURE_KB=50
 PICTURE=""
 JSON=""
@@ -76,6 +79,7 @@ while [[ $# -gt 0 ]]; do
 		--drawn-check) DRAWN_CHECK="$2" ;;
 		--drawn-frames) DRAWN_FRAMES="$2" ;;
 		--first-frame-text) FIRST_FRAME_TEXT="$2" ;;
+		--require-text) REQUIRE_TEXT+=("$2") ;;
 		--min-picture-kb) MIN_PICTURE_KB="$2" ;;
 		--picture) PICTURE="$2" ;;
 		--json) JSON="$2" ;;
@@ -222,6 +226,11 @@ else
 	PYTHON
 	AFTER=(); [[ ${#GAME_ARGS[@]} -eq 0 ]] || AFTER=(-- "${GAME_ARGS[@]}")
 	run_game "120 frames headless" "$WORK/game" --headless --quit-after 120
+	for TEXT in ${REQUIRE_TEXT[@]+"${REQUIRE_TEXT[@]}"}; do
+		grep -qF -- "$TEXT" <<<"$(plain "$WORK/game.log")" ||
+			{ tail -n 20 "$WORK/game.log" >&2; die "the exported game did not print '$TEXT' (headless run)"; }
+		echo "ok      runtime: the game says '$TEXT'"
+	done
 	DRAW=(xvfb-run -a -s "-screen 0 640x360x24" "$WORK/game" --rendering-driver vulkan
 		--audio-driver Dummy --resolution 640x360 --fixed-fps 30)
 	case "$DRAWN_CHECK" in

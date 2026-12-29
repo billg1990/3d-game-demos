@@ -71,12 +71,17 @@ To use another branch, change `BUILDS_REF` in `config.sh` and rebuild (the addre
    Demo 03 downloads the official Electron program in both cases (its address and checksum are in the catalog).
 5. It unpacks in a temporary folder and moves the finished app to `~/3D Game Demos/`. An older copy is moved aside
    first, put back if anything goes wrong, and deleted last.
+6. It refuses to replace an app that is running. One exception: the browser version of demo 03 leaves a small
+   server running for two hours on purpose (its own program, started with `-serve`). The installer ends that
+   process, and only that one, by its process number, so that a reinstall is not blocked for two hours.
+7. Checksums are computed with `shasum`; if a Mac has none, with `openssl`; with neither it stops.
 
 ## Rules for changing `install.sh`
 
 - Only what a fresh macOS has: bash 3.2 and BSD tools. No arrays, no `[[ ]]`, no `case` inside `$( )`, plain ASCII.
 - A new tool must be added to the list in `tests/run_tests.sh`, which is a decision: does every Mac have it, and does
-  the BSD version understand the options?
+  the BSD version understand the options? (`kill` is part of bash. `openssl` is linked only in the one test that
+  takes `shasum` away.)
 - Everything stays inside functions, with `main` on the last line. A script cut off on its way must do nothing.
 - After a change run the tests, then break the changed line on purpose and see that a test fails.
 - Variables for tests only: `DEMOS_BASE_URL`, `DEMOS_BASE_ZIP_URL`, `DEMOS_FREE_KB`, `DEMOS_PATH`.
@@ -91,7 +96,8 @@ To use another branch, change `BUILDS_REF` in `config.sh` and rebuild (the addre
 
 ## Known limits
 
-- **Not run with bash 3.2.** None was available here; the rules above, a text check and `shellcheck` stand in for it.
+- **Not run with bash 3.2.** None was available here; the rules above, a text check and `shellcheck` stand in for it,
+  and the Build manager read the script line by line against bash 3.2 and the BSD tools (29 Dec 2026).
   With one at hand: `INSTALL_BASH=/path/to/bash-3.2 tools/mac-builds/tests/run_tests.sh`. On a Mac `/bin/bash` is one.
 - The tests use stand-ins for `ditto`, `xattr`, `open`, `uname`, `sysctl`, `sw_vers`, `id`, `df`, `ps`, `wc`, `mktemp`,
   `cp`, `mv` and `sleep`, written from knowledge of the real ones. How the real ones behave shows only on a Mac.

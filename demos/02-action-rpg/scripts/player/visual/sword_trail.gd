@@ -20,10 +20,12 @@ const BAND_OLD_M: float = 0.16
 ## The band runs out to a point over this many metres at the blade and at the old end.
 const POINT_NEW_M: float = 0.2
 const POINT_OLD_M: float = 0.35
-## The band reaches its full width and brightness when the tip has travelled this many metres. At the
-## start of a cut the path is short and often points at the camera: a full-width band on it looked like
-## a small upright flag on the sword.
-const GROWN_M: float = 1.0
+## Until the tip has travelled this many metres, pieces of the band whose path points at the camera stay
+## narrow. A full-width band on such a short path looked like a small upright flag on the sword. A long
+## sweep keeps its full width everywhere, or cuts made towards the camera would hardly show.
+const GROWN_M: float = 0.9
+## Sine of the angle between path and view at which a young band begins, and has its full width.
+const TURNED: Vector2 = Vector2(0.2, 0.7)
 ## The middle of the band lies this far below the tip of the blade.
 const BAND_INSET_M: float = 0.14
 ## The soft edges of the band take up this share of its width: what is left counts as visible.
@@ -59,6 +61,7 @@ func _init() -> void:
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://shaders/sword_trail.gdshader")
 	material.set_shader_parameter(&"band_width", Vector2(BAND_NEW_M, BAND_OLD_M))
+	material.set_shader_parameter(&"turned", TURNED)
 	material_override = material
 	# An invisible sweep from the start lets the engine compile the shader now and not in the
 	# middle of the first swing.
@@ -107,7 +110,7 @@ class Section:
 		return tip + (guard - tip).normalized() * BAND_INSET_M
 
 	func band_width() -> float:
-		return lerpf(BAND_NEW_M, BAND_OLD_M, age) * taper * growth
+		return lerpf(BAND_NEW_M, BAND_OLD_M, age) * taper
 
 
 ## The cross-sections of the sweep, oldest first.
@@ -164,11 +167,11 @@ static func build_mesh(all: Array[Section]) -> Array:
 		var section: Section = all[i]
 		vertices.append_array([section.guard, section.tip, section.band_middle(), section.band_middle()])
 		uvs.append_array([Vector2(section.age, 0.0), Vector2(section.age, 1.0), Vector2(section.age, 0.0), Vector2(section.age, 1.0)])
-		var spread: float = section.taper * section.growth
+		var spread: float = section.taper
 		parts.append_array([Vector2.ZERO, Vector2.ZERO, Vector2(-spread, 1.0), Vector2(spread, 1.0)])
 		for corner: int in 4:
 			normals.append(section.way)
-			colors.append(Color(1.0, 1.0, 1.0, section.strength * (section.growth if corner > 1 else 1.0)))
+			colors.append(Color(section.growth, 1.0, 1.0, section.strength))
 		if i > 0:
 			for first: int in [i * 4 - 4, i * 4 - 2]:
 				indices.append_array([first, first + 1, first + 4, first + 1, first + 5, first + 4])
@@ -188,7 +191,8 @@ static func build_mesh(all: Array[Section]) -> Array:
 ## tests; it repeats what the shader does with the band.
 static func seen_width(section: Section, camera: Transform3D, fov_deg: float) -> float:
 	var middle: Vector3 = section.band_middle()
-	var side: Vector3 = section.way.cross(camera.origin - middle).normalized() * section.band_width() * 0.5 * BAND_VISIBLE
+	var side: Vector3 = section.way.cross((camera.origin - middle).normalized())
+	side = side.normalized() * lerpf(smoothstep(TURNED.x, TURNED.y, side.length()), 1.0, section.growth) * section.band_width() * 0.5 * BAND_VISIBLE
 	var across: Vector2 = _on_screen(middle + side, camera, fov_deg) - _on_screen(middle - side, camera, fov_deg)
 	var band: float = across.length()
 	if band < 0.00001:

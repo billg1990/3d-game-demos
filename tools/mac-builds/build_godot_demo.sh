@@ -42,7 +42,10 @@ demo_settings() {
 		FIRST_FRAME="Forest Warrior: first frame rendered"
 		FRAMES=10                                # two to three seconds each in software
 		MIN_PICTURE_KB=1000                      # about 2,700 KB
-		EXTRA=()                                 # without arguments the game starts as for a player
+		# Without game arguments the game starts as for a player. The two texts prove that the exported game
+		# found and read its level files: map.json and terrain_height.bin are opened as plain files
+		# (FileAccess), which works in an export only if they lie in the pack under their own names.
+		EXTRA=(--require-text "Forest: kit res://assets/forest/" --require-text ", 0 model files missing")
 		;;
 	*) return 1 ;;
 	esac
