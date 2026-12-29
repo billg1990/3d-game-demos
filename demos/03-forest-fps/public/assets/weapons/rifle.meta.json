@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "placeholder": true,
+  "name": "FR-27 Kestrel",
+  "generator": "tools/weapon-pipeline/build.py --model blockout",
+  "axes": {
+    "forward": "-Z",
+    "up": "+Y",
+    "right": "+X",
+    "units": "metres",
+    "origin": "top of the pistol grip, centre plane"
+  },
+  "nodes": {
+    "root": "rifle",
+    "animated": [
+      "body",
+      "magazine",
+      "bolt",
+      "charging_handle",
+      "trigger",
+      "selector"
+    ],
+    "empties": [
+      "muzzle",
+      "eject",
+      "aim"
+    ]
+  },
+  "fps": 60,
+  "clips": {
+    "idle": {
+      "duration": 4,
+      "loop": true
+    },
+    "fire": {
+      "duration": 0.25,
+      "loop": false,
+      "events": {
+        "shot": 0.0,
+        "eject": 0.0333
+      }
+    },
+    "reload": {
+      "duration": 2.4,
+      "loop": false,
+      "events": {
+        "mag_out": 0.4,
+        "mag_in": 1.4167,
+        "charge": 1.85,
+        "ready": 2.2
+      }
+    },
+    "draw": {
+      "duration": 0.6,
+      "loop": false,
+      "events": {
+        "ready": 0.45
+      }
+    },
+    "inspect": {
+      "duration": 3.6,
+      "loop": false,
+      "events": {
+        "handle_back": 0.7833,
+        "charge": 1.1833,
+        "selector": 1.4167,
+        "selector_back": 1.7167
+      }
+    }
+  },
+  "viewModel": {
+    "position": [
+      0.075,
+      -0.19,
+      -0.24
+    ],
+    "rotationEulerXYZDeg": [
+      1.0,
+      2.0,
+      0.0
+    ],
+    "fovDeg": 50.0,
+    "near": 0.01
+  },
+  "ejectDirection": [
+    0.86,
+    0.43,
+    0.26
+  ],
+  "hands": false,
+  "magazineCapacity": 30,
+  "roundsPerMinute": 600,
+  "extras": {
+    "casing": null,
+    "spareMagazine": null,
+    "muzzleFlash": null
+  }
+}

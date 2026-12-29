@@ -1,0 +1,13 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/world_view.gd" id="1_view"]
+[ext_resource type="Script" path="res://scripts/world/forest_level.gd" id="2_world"]
+
+[node name="WorldView" type="Node3D"]
+script = ExtResource("1_view")
+
+[node name="World" type="Node3D" parent="."]
+script = ExtResource("2_world")
+
+[node name="Camera" type="Camera3D" parent="."]
+far = 400.0

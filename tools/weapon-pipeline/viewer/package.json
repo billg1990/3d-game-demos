@@ -1,0 +1,13 @@
+{
+  "name": "weapon-viewer",
+  "private": true,
+  "description": "Three.js verification and preview renderer for tools/weapon-pipeline",
+  "scripts": {
+    "verify": "node verify.js"
+  },
+  "dependencies": {
+    "gltf-validator": "2.0.0-dev.3.10",
+    "playwright": "1.63.0",
+    "three": "0.188.0"
+  }
+}

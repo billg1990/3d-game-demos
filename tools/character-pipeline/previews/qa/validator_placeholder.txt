@@ -1,0 +1,70 @@
+warrior.glb
+[container]
+  PASS  glTF 2.0                               3d-game-demos character-pipeline/assemble_character.py
+  PASS  one self-contained .glb
+  PASS  no Draco / meshopt / quantization
+  PASS  no required extensions
+  PASS  float positions
+  PASS  images embedded as PNG/JPEG            no images
+  PASS  file size <= 10 MB                     0.70 MB + sword 0.20 MB
+[materials]
+  INFO  M_Main                                 metal 0.00, rough 0.50, OPAQUE, double-sided; no maps
+  INFO  M_Joints                               metal 0.00, rough 0.50, OPAQUE, double-sided; no maps
+[skeleton]
+  PASS  has a skin                             1 skin(s)
+  PASS  one joint list                         1 skin(s), 54 joints
+  PASS  all 53 canonical bones
+  PASS  weapon_r on DEF-hand.R                 parent is DEF-hand.R
+  PASS  canonical hierarchy
+  PASS  unit scale                             joint scale 1.000 to 1.000
+  PASS  joints within 1 cm of canonical        largest 0.00 cm
+  PASS  canonical rest orientations            largest 0.00 deg
+  PASS  node rest pose = bind pose             largest gap 0.00 cm
+  PASS  faces +Z                               ankle to toe is (+0.00, -0.09, +0.15) m
+  PASS  left side at +X                        left foot is +0.18 m from the right one
+[skinning]
+  PASS  joints and weights on every primitive
+  PASS  joint indices and weights valid
+  PASS  at most 4 influences                   vertices with 1: 44%, 2: 44%, 3: 5%, 4: 7%
+  PASS  weights sum to 1                       worst error 1.0e-07
+  PASS  no vertices without weights
+  PASS  every major bone moves vertices
+  PASS  every other bone moves vertices
+  INFO  vertices per bone (weight > 0.05)      hips 474, spine.001 560, spine.002 475, spine.003 361, neck 257, head 291, shoulder.L 294, upper_arm.L 238, forearm.L 218, hand.L 141, f_index.01.L 386, f_index.02.L 344, f_index.03.L 211, f_middle.01.L 368, f_middle.02.L 310, f_middle.03.L 211, f_pinky.01.L 387, f_pinky.02.L 303, f_pinky.03.L 211, f_ring.01.L 368, f_ring.02.L 308, f_ring.03.L 211, thumb.01.L 97, thumb.02.L 263, thumb.03.L 211, shoulder.R 294, upper_arm.R 238, forearm.R 218, hand.R 141, f_index.01.R 386, f_index.02.R 344, f_index.03.R 211, f_middle.01.R 368, f_middle.02.R 310, f_middle.03.R 211, f_pinky.01.R 387, f_pinky.02.R 303, f_pinky.03.R 211, f_ring.01.R 368, f_ring.02.R 308, f_ring.03.R 211, thumb.01.R 97, thumb.02.R 263, thumb.03.R 211, thigh.L 307, shin.L 249, foot.L 145, toe.L 39, thigh.R 307, shin.R 249, foot.R 145, toe.R 39
+[geometry]
+  PASS  finite positions
+  PASS  triangle indices valid
+  PASS  height 1.7 to 2 m                      1.829 m
+  PASS  feet on y = 0 (+-2 cm)                 lowest point +0.0 cm
+  PASS  centred in X                           X -0.972 to +0.972, Z -0.164 to +0.205
+  PASS  10000 to 40000 triangles               13743 triangles, 8547 vertices
+  PASS  normals present
+  PASS  normals have unit length
+  PASS  UVs where textures are used
+  PASS  degenerate triangles                   0
+[animation]
+  PASS  required clips                         idle, walk, run, jump_start, fall, land, attack_1
+  PASS  unique clip names
+  INFO  extra clips                            sword_idle
+  PASS  idle                                   2.500 s, 30 fps, 76 frames, tracks R 53 T 2 S 0
+  PASS  walk                                   1.333 s, 30 fps, 41 frames, tracks R 53 T 2 S 0
+  PASS  run                                    0.933 s, 30 fps, 29 frames, tracks R 53 T 2 S 0
+  PASS  jump_start                             0.300 s, 30 fps, 10 frames, tracks R 53 T 2 S 0
+  PASS  fall                                   2.500 s, 30 fps, 76 frames, tracks R 53 T 2 S 0
+  PASS  land                                   0.500 s, 30 fps, 16 frames, tracks R 53 T 2 S 0
+  PASS  attack_1                               1.000 s, 30 fps, 31 frames, tracks R 53 T 2 S 0
+  PASS  sword_idle                             1.667 s, 30 fps, 51 frames, tracks R 53 T 2 S 0
+[sword]
+  PASS  glTF 2.0                               3d-game-demos character-pipeline
+  PASS  one self-contained .glb
+  PASS  no Draco / meshopt / quantization
+  PASS  no required extensions
+  PASS  float positions
+  PASS  images embedded as PNG/JPEG            sword_basecolor 512x1024 JPEG 31 KB, sword_orm 512x1024 JPEG 50 KB, sword_normal 512x1024 JPEG 56 KB
+  PASS  file size <= 10 MB                     0.20 MB
+  PASS  blade along +Y                         longest axis is Y; Y runs -0.113 to +0.833 m
+  PASS  origin in the grip                     11 cm below the origin, 83 cm above
+  PASS  centred on the grip axis               X -0.103 to +0.103, Z -0.015 to +0.015 m
+  PASS  length 0.8 to 1.1 m                    0.947 m, 1724 triangles
+  INFO  edges face                             X (judged by the wider of X and Z, usually the crossguard)
+RESULT: PASS - 56 passed, 0 warnings, 0 failed

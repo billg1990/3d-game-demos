@@ -1,0 +1,5 @@
+# Blender as a Python module: needs Python 3.13 exactly; the wheel is about 430 MB.
+bpy==5.3.1
+numpy==2.6.0
+scipy==1.18.1
+Pillow==13.0.0

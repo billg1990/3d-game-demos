@@ -1,0 +1,46 @@
+/* Page frame: full-window canvas, a click-through overlay on top, no scrolling, no selection. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#game {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  outline: none;
+}
+
+/* HUD and menus. Clicks pass through to the canvas except on elements that opt in. */
+#overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+#overlay .interactive {
+  pointer-events: auto;
+}
+
+/* Loading, "graphics lost" and fatal errors; above everything else. */
+#boot {
+  z-index: 10;
+  background: rgb(16 22 15 / 92%);
+}
+
+body[data-state='error'] #boot {
+  background: #2a1512;
+}

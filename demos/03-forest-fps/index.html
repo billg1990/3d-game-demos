@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Forest FPS - demo 03</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="color-scheme" content="dark" />
+    <!-- Keeps browsers from asking the server for /favicon.ico. -->
+    <link rel="icon" href="data:," />
+    <!-- Only what the loading message needs before the stylesheet arrives. -->
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #10160f;
+        color: #dfe6d5;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      #boot {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding: 2rem;
+        text-align: center;
+        white-space: pre-line;
+      }
+      #boot[hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body data-state="loading" data-frame="0">
+    <canvas id="game"></canvas>
+    <div id="overlay"></div>
+    <!-- The shell writes loading, "graphics lost" and fatal error messages here. -->
+    <div id="boot" role="status">Loading the forest...</div>
+    <noscript>This game needs JavaScript.</noscript>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

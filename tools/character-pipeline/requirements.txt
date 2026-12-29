@@ -1,0 +1,2 @@
+# Same environment as the other Blender-based tools:
+-r ../asset-pipeline/requirements-blender.txt

@@ -1,0 +1,38 @@
+{
+  "name": "forest-fps",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Demo 03: first-person shooter slice in a small forest (Three.js + TypeScript + Vite).",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.node.json --noEmit",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "check": "node scripts/check.mjs"
+  },
+  "dependencies": {
+    "fast-png": "8.0.0",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.63.0",
+    "@types/node": "22.20.8",
+    "@types/three": "0.188.0",
+    "eslint": "10.17.0",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.79.0",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}

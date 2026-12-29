@@ -1,0 +1,103 @@
+/** Shared helpers for the browser tests. */
+import { inflateSync } from 'node:zlib';
+import { expect, type Page } from '@playwright/test';
+import type { TestApi } from '../../src/core/contracts';
+
+declare global {
+  interface Window {
+    __fps?: TestApi;
+  }
+}
+
+/**
+ * Collects console errors and uncaught exceptions. Exactly one kind of message is let through:
+ * the browser's own "404" line for a file below assets/, because art files are optional (the
+ * game replaces them and lists them in `snapshot().warnings`).
+ */
+export function watchErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(`page error: ${error.message}`));
+  page.on('console', (message) => {
+    if (message.type() !== 'error') return;
+    const { url } = message.location();
+    if (/status of 404/.test(message.text()) && url.includes('/assets/')) return;
+    errors.push(`${message.text()} (${url})`);
+  });
+  return errors;
+}
+
+/** Opens the game with the test hook and waits until it is ready to play. */
+export async function openGame(page: Page, params = 'quality=low'): Promise<void> {
+  await page.goto(`?test=1&${params}`);
+  await page.waitForFunction(() => window.__fps !== undefined);
+  const state = await page.evaluate(() => window.__fps!.whenReady());
+  const { errors } = await page.evaluate(() => window.__fps!.problems());
+  expect(errors, 'errors while loading').toEqual([]);
+  expect(state).toBe('ready');
+}
+
+/** Number of different colours in the game picture itself, without HUD and panels. */
+export async function canvasColours(page: Page): Promise<number> {
+  const style = await page.addStyleTag({ content: '#overlay { visibility: hidden; }' });
+  const png = await page.locator('#game').screenshot();
+  await style.evaluate((element) => (element as Element).remove());
+  return countColours(png);
+}
+
+export const snapshot = (page: Page) => page.evaluate(() => window.__fps!.snapshot());
+
+/** Decodes the 8-bit RGB or RGBA PNGs that Playwright writes; avoids a dependency for one check. */
+function decodePng(png: Buffer): { channels: number; width: number; rows: Buffer[] } {
+  let width = 0;
+  let channels = 0;
+  const data: Buffer[] = [];
+  for (let at = 8; at < png.length;) {
+    const length = png.readUInt32BE(at);
+    const type = png.toString('latin1', at + 4, at + 8);
+    const body = png.subarray(at + 8, at + 8 + length);
+    if (type === 'IHDR') {
+      width = body.readUInt32BE(0);
+      channels = body[9] === 6 ? 4 : 3;
+    } else if (type === 'IDAT') data.push(body);
+    at += length + 12;
+  }
+  const raw = inflateSync(Buffer.concat(data));
+  const stride = width * channels;
+  const rows: Buffer[] = [];
+  let above = Buffer.alloc(stride);
+  for (let at = 0; at < raw.length; at += stride + 1) {
+    const filter = raw[at];
+    const row = Buffer.from(raw.subarray(at + 1, at + 1 + stride));
+    for (let i = 0; i < stride; i++) {
+      const left = i >= channels ? row[i - channels]! : 0;
+      const up = above[i]!;
+      const corner = i >= channels ? above[i - channels]! : 0;
+      let guess = 0;
+      if (filter === 1) guess = left;
+      else if (filter === 2) guess = up;
+      else if (filter === 3) guess = (left + up) >> 1;
+      else if (filter === 4) {
+        const p = left + up - corner;
+        const [a, b, c] = [Math.abs(p - left), Math.abs(p - up), Math.abs(p - corner)];
+        guess = a <= b && a <= c ? left : b <= c ? up : corner;
+      }
+      row[i] = (row[i]! + guess) & 255;
+    }
+    rows.push(row);
+    above = row;
+  }
+  return { channels, width, rows };
+}
+
+/** Number of clearly different colours in a picture (4 bits per channel, every 4th pixel). */
+function countColours(png: Buffer): number {
+  const { channels, width, rows } = decodePng(png);
+  const seen = new Set<number>();
+  for (let y = 0; y < rows.length; y += 4) {
+    for (let x = 0; x < width; x += 4) {
+      const [r = 0, g = 0, b = 0] = rows[y]!.subarray(x * channels);
+      seen.add(((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4));
+    }
+  }
+  return seen.size;
+}

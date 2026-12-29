@@ -1,0 +1,44 @@
+[
+ {"repo": "KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0", "commit": "672074b73ba276876a19e8816ecdc5241817ab47", "dir": "", "files": [
+  ["addons/kaykit_character_pack_adventures/Characters/gltf/Knight.glb", "Knight.glb", "60428e3abc09ba83e595d256e3af8c5c976b46cdae599f0802fc82b4a3445168"],
+  ["LICENSE.txt", "License_KayKit.txt", "ae322141814056dda0deea7540d74c41d87aee1da319977cd1bd84ee5a923629"]
+ ]},
+ {"repo": "Mesh2Motion/mesh2motion-assets", "commit": "5f5b23426cca0de00093cd6ac81797cf95644278", "dir": "CC0-packs/Quaternius/", "files": [
+  ["Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Male_Ranger.gltf", "Male_Ranger.gltf", "e1033a212332d84d98c19bc4927c621635478d0aa15d13c79da68d3ba9e0196f"],
+  ["Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Male_Ranger.bin", "Male_Ranger.bin", "5bbb0d42cb324c6c27ce00417e68a876d92978f07d161f83590f0d7c0570eff6"],
+  ["Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/T_Ranger_BaseColor.png", "T_Ranger_BaseColor.png", "846ef2170b04ee584ad83bb8a1e86dab57a9a43b1193204505912c274d949925"],
+  ["Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/T_Ranger_Normal.png", "T_Ranger_Normal.png", "dd64da2af3180f0c8f0b721cfc5f0d2720c351b97da8285c6cf49e7717c84147"],
+  ["Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/T_Ranger_ORM.png", "T_Ranger_ORM.png", "aca03d2fba12508ef07d5968ca22267fb207ea26ae898b6b2def8a296bd44f1c"],
+  ["Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/T_Regular_Male_Dark_BaseColor.png", "T_Regular_Male_Dark_BaseColor.png", "b4dcc0f4139aab548d7c070c4655bd2080ef16caeaaabee6c4aeb693c524e802"],
+  ["Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/T_Regular_Male_Normal.png", "T_Regular_Male_Normal.png", "10cd71e2453e577fdd43e912b6016a99baf64964f0593e524bdd304855e15e2a"],
+  ["Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/T_Regular_Male_Roughness.png", "T_Regular_Male_Roughness.png", "086c2eb25bddfdb77d8e639ccbffb8df723ef4a1910d8e1b217e852f8668bfe5"],
+  ["Modular Character Outfits - Fantasy[Standard]/License_Standard.txt", "License_Outfits.txt", "9eddea33ca29a6d3918a2a6fa62e0441e6ecc4626c73a18d752e2a35ae4bb22f"]
+ ]},
+ {"repo": "BoQsc/gpu-marching-cubes", "commit": "54368c0875c5f72be00160fafb040c6ce5c4e760", "dir": "models/entities/player/", "files": [
+  ["Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf", "Superhero_Male_FullBody.gltf", "e7fcea214ecf8855afbf910b50de6f9c7d1decfb71ca28bad8a4481452dafeb4"],
+  ["Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.bin", "Superhero_Male_FullBody.bin", "459003f9745853ae562a85506a2b94dd56515c1f37728f9fa3d2ce1a3e4cd92f"],
+  ["Universal Base Characters[Standard]/Base Characters/Godot - UE/T_Superhero_Male_Dark.png", "T_Superhero_Male_Dark.png", "df680cbc1967a61e85998bfafb8f7bc0a36dd604bb3266486c4b06b1a184bb45"],
+  ["Universal Base Characters[Standard]/Base Characters/Godot - UE/T_Superhero_Male_Normal.png", "T_Superhero_Male_Normal.png", "9b25cf9200216eb754b79cf4c63b5380c419780788322f3c57cdd2b3e02679a6"],
+  ["Universal Base Characters[Standard]/Base Characters/Godot - UE/T_Superhero_Male_Roughness.png", "T_Superhero_Male_Roughness.png", "c70dabf48574cda55644d556beae1ee7cf1bdcf68a50d259d20f2f2358f27991"],
+  ["Universal Base Characters[Standard]/Base Characters/Godot - UE/T_Eye_Brown.png", "T_Eye_Brown.png", "d08e3356a83211bc6ca21fe3a8e39f4b5c1a3b8f85457fc2c0fb57be09935025"],
+  ["Universal Base Characters[Standard]/Base Characters/Godot - UE/T_Eye_Normal.png", "T_Eye_Normal.png", "9ed61f7726a54fe346a78b9e5a18905d8e2b88f86235d97f53cd207a26f3f8c7"],
+  ["Universal Base Characters[Standard]/Base Characters/Godot - UE/T_Hair_1_BaseColor.png", "T_Hair_1_BaseColor.png", "bc7aa863bd22ab0a995cd838cceb4d3a5186ee54ee2fb0108fad85d20c057e6e"],
+  ["Universal Base Characters[Standard]/Base Characters/Godot - UE/T_Hair_1_Normal.png", "T_Hair_1_Normal.png", "57fd0ad8c96a4d01b38769637e066cecaa285b456f6e48ce00863754a457affb"],
+  ["Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Beard.gltf", "Hair_Beard.gltf", "80013b9791ce12c65fbe693cf669b02ef5c38091c653bf13b9415d2d8380e0ce"],
+  ["Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Beard.bin", "Hair_Beard.bin", "bf2f46ef5808665ef31082f787bc68c51ff063e81b76ca1a51ac86a9ae723be7"],
+  ["Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_SimpleParted.gltf", "Hair_SimpleParted.gltf", "fe0f354d7f95d83d38e15c60794dcc063fa4d60550706f3d7ba51491cdc07c56"],
+  ["Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_SimpleParted.bin", "Hair_SimpleParted.bin", "ecd7c81959f3985d6254458a440daaaa18a8bfbb1dbe111c68a04a72374d54db"],
+  ["Universal Base Characters[Standard]/License_Standard.txt", "License_BaseCharacters.txt", "e08f717c3cfd999f4b44f2be4522b11a3ac3c0e5b6364b3a8788d25d4c90ff94"]
+ ]},
+ {"repo": "IBimsHedebe/The-last-World", "commit": "40ff2658496c7f69e0c50482b2a8f8153cc7d261", "dir": "addons/", "files": [
+  ["Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb", "UAL1.glb", "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997"],
+  ["Universal Animation Library 2[Standard]/Unreal-Godot/UAL2_Standard.glb", "UAL2.glb", "8cee20ab1bc55130092447e810e26df22dd2803eccc54f52137a7d54d7ab88a8"],
+  ["Universal Animation Library[Standard]/License.txt", "License_UAL1.txt", "d77329b05c4c206e76c83285ecdd1e5f2b3df2350ec80657ebdb5a706a0fc0de"],
+  ["Universal Animation Library 2[Standard]/License.txt", "License_UAL2.txt", "d77329b05c4c206e76c83285ecdd1e5f2b3df2350ec80657ebdb5a706a0fc0de"]
+ ]},
+ {"repo": "J-Ponzo/gltf-universal-animation-library", "commit": "e24c23cf2a1323488a3faa226ea7ea21f644b73e", "dir": "", "files": [
+  ["glTF/AnimationLibrary_Godot_Standard.gltf", "AnimationLibrary_Godot_Standard.gltf", "0ff075c7ad6855c5c2c37a171592ee8f0d6ab2f58259e2be77a9b63dd8027765"],
+  ["glTF/AnimationLibrary_Godot_Standard.bin", "AnimationLibrary_Godot_Standard.bin", "6e65377d81558333c4093dbb144a48fd19019343d82b1a3a7992a98ec0e0543c"],
+  ["LICENSE", "License_J-Ponzo_CC0.txt", "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"]
+ ]}
+]

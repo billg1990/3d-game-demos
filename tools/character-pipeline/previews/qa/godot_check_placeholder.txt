@@ -1,0 +1,29 @@
+warrior.glb
+[import]
+  INFO  settings              taken from warrior.glb.import
+  PASS  godot --import        exit code 0, 22 s
+  PASS  engine log            no errors or warnings
+[scene]
+  PASS  engine log            no errors or warnings
+  INFO  skeleton              Rig/Skeleton3D, 54 bones; player at AnimationPlayer
+[playback]
+  PASS  attack_1              1.000 s, imported with 'no loop', tracks R 51 T 1 S 0; differs from the file by at most 6.6 mm (DEF-toe.R); largest 1/60 s step 51.4 cm (DEF-f_index.02.R at 0.28 s)
+  PASS  fall                  2.500 s, imported with 'no loop', tracks R 51 T 1 S 0; differs from the file by at most 1.9 mm (DEF-f_pinky.01.R); largest 1/60 s step 0.2 cm (DEF-f_pinky.01.R at 0.45 s)
+  PASS  idle                  2.500 s, imported with 'no loop', tracks R 51 T 1 S 0; differs from the file by at most 2.3 mm (DEF-f_ring.02.L); largest 1/60 s step 0.2 cm (DEF-f_ring.02.R at 1.00 s)
+  PASS  jump_start            0.300 s, imported with 'no loop', tracks R 51 T 1 S 0; differs from the file by at most 0.0 mm (DEF-thumb.03.R); largest 1/60 s step 11.3 cm (DEF-f_pinky.01.R at 0.15 s)
+  PASS  land                  0.500 s, imported with 'no loop', tracks R 51 T 1 S 0; differs from the file by at most 0.4 mm (DEF-toe.R); largest 1/60 s step 18.0 cm (DEF-f_index.03.L at 0.05 s)
+  PASS  run                   0.933 s, imported with 'no loop', tracks R 51 T 1 S 0; differs from the file by at most 0.5 mm (DEF-f_ring.01.R); largest 1/60 s step 16.3 cm (DEF-toe.R at 1.10 s)
+  PASS  sword_idle            1.667 s, imported with 'no loop', tracks R 51 T 1 S 0; differs from the file by at most 1.6 mm (DEF-toe.R); largest 1/60 s step 0.5 cm (DEF-f_ring.01.R at 1.17 s)
+  PASS  walk                  1.333 s, imported with 'no loop', tracks R 51 T 1 S 0; differs from the file by at most 1.2 mm (DEF-f_middle.01.R); largest 1/60 s step 5.6 cm (DEF-toe.L at 2.42 s)
+[blending]
+  PASS  cross fades           largest 1/60 s step: attack_1 to idle 10 cm (DEF-f_ring.01.R), idle to run 16 cm (DEF-toe.R), run to attack_1 27 cm (DEF-f_index.01.R)
+  PASS  animation tree        largest 1/60 s step: attack_1 to idle 13 cm (DEF-f_ring.01.R), idle to run 16 cm (DEF-toe.R), run to attack_1 23 cm (DEF-f_index.02.R)
+[sword]
+  PASS  attached to weapon_r  sword.glb, tip 0.83 m from the grip
+  INFO  attack_1              tip fastest at 0.30 s (63 m/s), fast from 0.24 to 0.40 s; tip at the hit: 0.28 m ahead, 1.35 m to the character's right, 1.65 m high
+[pictures]
+  PASS  forward_plus          90 of 90 pictures in 126 s, forward_plus on llvmpipe (LLVM 20.1.2, 256 bits)
+  PASS  engine log            no errors or warnings
+  PASS  exposure              character pixels: mean 139/255, 0% near black, 0% near white
+  INFO  contact sheets        sheet_idle.jpg, sheet_walk.jpg, sheet_run.jpg, sheet_jump_start.jpg, sheet_fall.jpg, sheet_land.jpg, sheet_attack_1.jpg, sheet_sword_idle.jpg
+RESULT: PASS - 17 passed, 0 warnings, 0 failed - 151.2 s, output in gf
