@@ -270,6 +270,25 @@
   opacity: 1;
 }
 
+/* "Changing graphics...": the picture is about to stand still, whatever is open. In the place of the
+   notices and above them, and there at once: a slow fade would never get to its end. */
+.changing {
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--edge) + env(safe-area-inset-top));
+  left: 50%;
+  padding: 0.25em 0.9em;
+  border-radius: 1em;
+  background: rgb(12 17 11 / 88%);
+  color: var(--accent);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.changing:empty {
+  display: none;
+}
+
 /* ---- Debug overlay ---- */
 
 .debug {

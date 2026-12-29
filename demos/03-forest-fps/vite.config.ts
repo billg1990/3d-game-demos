@@ -52,7 +52,9 @@ export default defineConfig({
   },
   build: {
     target: 'es2022',
-    sourcemap: true,
+    // Only developer tools read source maps, and they are a fifth of the build. For a build with them:
+    // `npm run build:maps`. The dev server always has them.
+    sourcemap: false,
     chunkSizeWarningLimit: 1500,
   },
   server: { host: '127.0.0.1', port: 5173, strictPort: false },

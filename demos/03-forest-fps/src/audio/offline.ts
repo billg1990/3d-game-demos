@@ -11,6 +11,7 @@ import { createMasterChain, ECHO_SECONDS, type MasterChain } from './master';
 import { measure, type SoundMeasurement, windowLevels } from './measure';
 import { createNoiseBank, type NoiseBank } from './patch';
 import { playSound } from './play';
+import { createEcho } from './prepare';
 import { SOUND_NAMES, SOUNDS, type SoundName, type SoundParams } from './sounds';
 import { createVariationSource } from './variation';
 
@@ -49,7 +50,11 @@ export async function renderTimeline(
   let bank = banks.get(seed);
   if (!bank) banks.set(seed, (bank = createNoiseBank(rng.fork('noise'))));
   const context = new OfflineAudioContext(2, Math.ceil(seconds * PREVIEW_RATE), PREVIEW_RATE);
-  const master = createMasterChain(context, context.destination, rng.fork('forest'));
+  const master = createMasterChain(
+    context,
+    context.destination,
+    createEcho(PREVIEW_RATE, rng.fork('forest')),
+  );
   master.volume.gain.value = volumeToGain(volume, false);
   setup?.(context, master, bank);
   const variations = createVariationSource(rng.fork('variations'));
@@ -117,7 +122,7 @@ export function renderAmbience(seconds: number, riverDistance: number): Promise<
 /** How many WebAudio nodes one sound at the player needs. */
 export function countNodes(name: SoundName): number {
   const context = new OfflineAudioContext(2, 128, PREVIEW_RATE);
-  const master = createMasterChain(context, context.destination, createRng(1));
+  const master = createMasterChain(context, context.destination, createEcho(PREVIEW_RATE, createRng(1)));
   const bank = banks.values().next().value ?? createNoiseBank(createRng(1));
   return playSound(context, master, bank, name, {
     time: 0,

@@ -139,13 +139,14 @@ def game_shot(glb, prefix, harness, clip=None, time_=None, extra=""):
 
 
 DIM = "&env=0.3&sun=0.8&bg=1b2a1b"
-MOMENTS = (("idle", None, None, ""), ("idle, dim light", None, None, DIM), ("reload", "reload", 1.2, ""), ("inspect", "inspect", 3.0, ""))
+MOMENTS = (("idle", None, None, ""), ("idle, dim light", None, None, DIM), ("reload", "reload", 1.05, ""), ("inspect", "inspect", 2.85, ""))
 
 
 def clip_views(animated, before, out, prefix, harness):
-    """Full-size reload and inspect frames; with `before`, also a table of an older build against this one."""
-    game_shot(animated, out / "shot", harness, "reload", 1.2).save(out / f"{prefix}reload_view.jpg", quality=88)
-    game_shot(animated, out / "shot", harness, "inspect", 3.0).save(out / f"{prefix}inspect_view.jpg", quality=88)
+    """Full-size reload and inspect frames; with `before`, also a table of an older build against this one
+    (built with the same clips, or the two columns show different poses)."""
+    game_shot(animated, out / "shot", harness, *MOMENTS[2][1:3]).save(out / f"{prefix}reload_view.jpg", quality=88)
+    game_shot(animated, out / "shot", harness, *MOMENTS[3][1:3]).save(out / f"{prefix}inspect_view.jpg", quality=88)
     if before is None:
         return
     width, height, bar = 800, 450, 26
@@ -163,13 +164,13 @@ def clip_views(animated, before, out, prefix, harness):
 
 
 def save_small(image, path, limit=500_000):
-    """Save as PNG below `limit` bytes: a palette first, then fewer pixels (few colours look worse than a smaller picture)."""
-    image.save(path, optimize=True)
+    """Save as PNG below `limit` bytes by reducing the pixels, never the colours: a palette leaves blotches on smooth metal,
+    and a smaller picture also averages out the noise of the render."""
     size = image.size
+    image.save(path, optimize=True)
     while path.stat().st_size > limit:
-        small = image.resize(size, Image.Resampling.LANCZOS) if size != image.size else image
-        small.quantize(256, method=Image.Quantize.MAXCOVERAGE, kmeans=100_000, dither=Image.Dither.NONE).save(path, optimize=True)
-        size = (round(size[0] * 0.9), round(size[1] * 0.9))
+        size = (round(size[0] * 0.94), round(size[1] * 0.94))
+        image.resize(size, Image.Resampling.LANCZOS).save(path, optimize=True)
 
 
 def compose(out, textures, prefix):

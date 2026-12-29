@@ -8,10 +8,7 @@
  * The compressor levels automatic fire. The ceiling is a soft clipper that lets nothing past
  * -1 dBFS, whatever happens before it.
  */
-import type { Rng } from '../core/contracts';
 import { dbToGain } from './envelope';
-import { forestImpulse } from './noise';
-import { toBuffer } from './patch';
 
 export const CEILING_DB = -1;
 /** Length of the forest's answer in seconds. */
@@ -46,7 +43,12 @@ export function ceilingCurve(ceiling: number, size = 4097): Float32Array<ArrayBu
   return curve;
 }
 
-export function createMasterChain(context: BaseAudioContext, destination: AudioNode, rng: Rng): MasterChain {
+/** `echoBuffer`: the forest's answer to a sound (`prepare.ts`), at the context's sample rate. */
+export function createMasterChain(
+  context: BaseAudioContext,
+  destination: AudioNode,
+  echoBuffer: AudioBuffer,
+): MasterChain {
   const gain = (value: number, into: AudioNode) => {
     const node = context.createGain();
     node.gain.value = value;
@@ -71,7 +73,7 @@ export function createMasterChain(context: BaseAudioContext, destination: AudioN
 
   const effects = gain(1, compressor);
   const convolver = context.createConvolver();
-  convolver.buffer = toBuffer(forestImpulse(context.sampleRate, ECHO_SECONDS, rng), context.sampleRate);
+  convolver.buffer = echoBuffer;
   convolver.connect(gain(1, compressor));
   const echo = gain(1, convolver);
   const ambience = gain(1, intoCeiling);

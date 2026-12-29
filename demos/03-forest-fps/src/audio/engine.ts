@@ -8,6 +8,7 @@ import { volumeToGain } from './envelope';
 import { createMasterChain, type MasterChain } from './master';
 import type { NoiseBank, Patch } from './patch';
 import { playSound, setListener } from './play';
+import { type Prepared, prepareAudio } from './prepare';
 import { SOUNDS, type SoundName } from './sounds';
 import { createVariationSource, type VariationSource } from './variation';
 import { type VoiceCategory, VoicePool } from './voices';
@@ -18,6 +19,7 @@ export interface PlayRequest {
   sound: SoundName;
   intensity: number;
   foot: 0 | 1;
+  size?: number;
   delay: number;
   at: Vec3Like | null;
 }
@@ -67,6 +69,7 @@ export class AudioEngine {
   private wanted = false;
   private suspendTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly pool = new VoicePool<Patch>();
+  private readonly prepared: Prepared;
   private readonly variations: VariationSource;
   private readonly started: Record<string, number> = {};
   private nodesCreated = 0;
@@ -75,6 +78,7 @@ export class AudioEngine {
 
   constructor(private readonly options: EngineOptions) {
     this.variations = createVariationSource(options.rng.fork('variations'));
+    this.prepared = prepareAudio(() => options.rng.fork('forest'));
   }
 
   get running(): boolean {
@@ -135,13 +139,13 @@ export class AudioEngine {
   }
 
   /** `start` is in the context's time; the sound starts now when it is left out. */
-  play({ sound, intensity, foot, delay, at }: PlayRequest, listener: Vec3Like, start?: number): void {
+  play({ sound, intensity, foot, size, delay, at }: PlayRequest, listener: Vec3Like, start?: number): void {
     const { live } = this;
     if (!live) return;
     const { context, master } = live;
     const patch = playSound(context, master, this.options.bank, sound, {
       time: Math.max(start ?? 0, context.currentTime) + delay,
-      params: { intensity, foot },
+      params: { intensity, foot, size },
       at,
       listener,
       variation: this.variations.next(sound),
@@ -208,12 +212,12 @@ export class AudioEngine {
   private create(): Live | null {
     if (this.failed) return null;
     try {
-      const { bank, level, rng, silent } = this.options;
+      const { bank, level, silent } = this.options;
       const context = new AudioContext({ latencyHint: 'interactive' });
       const output = context.createGain();
       output.gain.value = silent ? 0 : 1;
       output.connect(context.destination);
-      const master = createMasterChain(context, output, rng.fork('forest'));
+      const master = createMasterChain(context, output, this.prepared.echo(context.sampleRate));
       master.fade.gain.value = 0;
       master.volume.gain.value = volumeToGain(this.volume, this.muted);
       let meter: AnalyserNode | null = null;
@@ -223,13 +227,9 @@ export class AudioEngine {
         master.volume.connect(meter);
         meter.connect(output);
       }
-      return {
-        context,
-        master,
-        output,
-        meter,
-        ambience: new Ambience(context, master.ambience, bank, level),
-      };
+      const ambience = new Ambience(context, master.ambience, bank, level);
+      this.prepared.release();
+      return { context, master, output, meter, ambience };
     } catch (error) {
       // A game without sound is better than no game.
       this.failed = true;

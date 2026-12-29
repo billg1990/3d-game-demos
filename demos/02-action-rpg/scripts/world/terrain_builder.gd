@@ -10,8 +10,6 @@ const LAYER_COLORS: Dictionary = {
 }
 ## The shader blends the base layer and the three channels of the splat map.
 const MAX_LAYERS := 4
-## Metres the camera must move back before a chunk switches back.
-const LOD_HYSTERESIS_M := 2.0
 const COARSE_SUFFIX := "_coarse"
 
 
@@ -49,7 +47,9 @@ static func build(map: ForestMap) -> StaticBody3D:
 	return body
 
 
-## Distance from the camera to a chunk's centre at which its coarse level takes over.
+## Distance from the camera to a chunk's centre at which its coarse level takes over. Without margins:
+## with one on both levels, a chunk first seen inside the margin counts as "not shown yet" for both, and
+## the game started with holes in the ground.
 static func apply_preset(body: Node, preset: Dictionary) -> void:
 	for node: Node in body.get_children():
 		var chunk := node as MeshInstance3D
@@ -57,10 +57,8 @@ static func apply_preset(body: Node, preset: Dictionary) -> void:
 			continue
 		if chunk.name.ends_with(COARSE_SUFFIX):
 			chunk.visibility_range_begin = preset.ground_lod_m
-			chunk.visibility_range_begin_margin = LOD_HYSTERESIS_M
 		else:
 			chunk.visibility_range_end = preset.ground_lod_m
-			chunk.visibility_range_end_margin = LOD_HYSTERESIS_M
 
 
 ## Triangles of the ground at full resolution.

@@ -6,12 +6,16 @@
  * +Z. The moving part of every kind turns about a horizontal axis (the target's X axis) through its
  * pivot, so drawing a target needs only this scene graph:
  *
- *   group      position = target.position, rotation.y = target.yaw
+ *   group      position = target.position, rotation.y = target.yaw, scale = target.scale
  *   +- static parts (TARGET_SHAPES[kind].parts)
  *   `- pivot   position = (0, pivotHeight, 0), rotation.x = target.angle
  *      `- plate   centred at (0, plate.offsetY, 0), its faces along +-Z
  *
  * `TargetHit.local` is in the space of `pivot`, so bullet marks can be attached to it directly.
+ *
+ * Like on a real range, targets further from the spawn point are larger (`targetScale`): plate, stand
+ * and hit shape grow together, about the point where the target stands. The motion is that of the
+ * unscaled target, so every kind keeps its character.
  */
 import type {
   CollisionWorld,
@@ -102,6 +106,15 @@ export const TARGET_SHAPES: Readonly<Record<TargetKind, TargetShape>> = {
   },
 };
 
+/** Up to `reference` metres from the spawn point a target has its plain size; it grows beyond. */
+export const TARGET_SIZE = { reference: 32, largest: 1.8 };
+
+/** How much larger than `TARGET_SHAPES` a target is that stands `distance` metres (on the map) away. */
+export function targetScale(distance: number): number {
+  if (!Number.isFinite(distance)) return 1;
+  return Math.min(Math.max(distance / TARGET_SIZE.reference, 1), TARGET_SIZE.largest);
+}
+
 export const TARGET_TUNING = {
   gong: {
     /** Stiffness of the pendulum in 1/s^2 (gravity / length). */
@@ -148,6 +161,8 @@ export interface TargetSim {
   readonly position: Vec3Like;
   /** Facing yaw, equal to `rotation.y` of the model. */
   readonly yaw: number;
+  /** Size relative to `TARGET_SHAPES`; fixed when the level is loaded. */
+  readonly scale: number;
   /** `rotation.x` of the moving part. Negative: the upper side leans away from the shooter. */
   angle: number;
   angularVelocity: number;
@@ -165,7 +180,8 @@ export interface TargetHit {
   point: Vec3Like;
   /** Unit normal of the struck face, towards the ray origin. */
   normal: Vec3Like;
-  /** Hit position in the space of the moving part (origin at the pivot, +Z = the painted face). */
+  /** Hit position in the space of the moving part (origin at the pivot, +Z = the painted face), in the
+   *  units of `TARGET_SHAPES`: the target's scale is taken out. */
   local: Vec3Like;
 }
 
@@ -181,18 +197,19 @@ export interface ShotHit {
 function placeParts(target: TargetSim): StaticCollider[] {
   const cos = Math.cos(target.yaw);
   const sin = Math.sin(target.yaw);
+  const { scale } = target;
   const { x, y, z } = target.position;
   return TARGET_SHAPES[target.kind].parts.map((part): StaticCollider => {
-    const worldX = x + part.x * cos + part.z * sin;
-    const worldZ = z - part.x * sin + part.z * cos;
+    const worldX = x + (part.x * cos + part.z * sin) * scale;
+    const worldZ = z + (part.z * cos - part.x * sin) * scale;
     if (part.shape === 'cylinder') {
       return {
         shape: 'cylinder',
         x: worldX,
         z: worldZ,
-        y0: y + part.y0,
-        y1: y + part.y1,
-        radius: part.radius,
+        y0: y + part.y0 * scale,
+        y1: y + part.y1 * scale,
+        radius: part.radius * scale,
         surface: TARGET_SURFACE,
         walkable: false,
       };
@@ -200,11 +217,11 @@ function placeParts(target: TargetSim): StaticCollider[] {
     return {
       shape: 'box',
       x: worldX,
-      y: y + part.y,
+      y: y + part.y * scale,
       z: worldZ,
-      hx: part.hx,
-      hy: part.hy,
-      hz: part.hz,
+      hx: part.hx * scale,
+      hy: part.hy * scale,
+      hz: part.hz * scale,
       yaw: target.yaw,
       surface: TARGET_SURFACE,
       walkable: false,
@@ -212,14 +229,22 @@ function placeParts(target: TargetSim): StaticCollider[] {
   });
 }
 
-/** Creates the targets of a level and adds their stands to the collision world. */
-export function createTargets(defs: readonly TargetDef[], world: CollisionWorld): TargetSim[] {
+/**
+ * Creates the targets of a level and adds their stands to the collision world. `spawn` is where the
+ * player starts; the distance from there on the map sets each target's size.
+ */
+export function createTargets(
+  defs: readonly TargetDef[],
+  world: CollisionWorld,
+  spawn: Pick<Vec3Like, 'x' | 'z'>,
+): TargetSim[] {
   return defs.map((def, index) => {
     const target: TargetSim = {
       id: def.id,
       kind: TARGET_CYCLE[index % TARGET_CYCLE.length],
       position: { x: def.position.x, y: def.position.y, z: def.position.z },
       yaw: def.yaw,
+      scale: targetScale(Math.hypot(def.position.x - spawn.x, def.position.z - spawn.z)),
       angle: 0,
       angularVelocity: 0,
       down: false,
@@ -265,19 +290,30 @@ function toWorld(target: TargetSim, local: Vec3Like): Vec3Like {
   return { x: local.x * cosYaw + tz * sinYaw, y: ty, z: -local.x * sinYaw + tz * cosYaw };
 }
 
-/** Prepares `localOrigin` / `localDirection` and returns the distance to the plate or Infinity. */
+/**
+ * Prepares `localOrigin` / `localDirection` and returns the distance to the plate or Infinity. The test
+ * runs in the target's own units, where the plate has its plain size and all distances are 1/scale.
+ */
 function rayVsPlate(target: TargetSim, origin: Vec3Like, direction: Vec3Like, maxDistance: number): number {
   const { pivotHeight, plate } = TARGET_SHAPES[target.kind];
+  const { scale } = target;
   const { x, y, z } = target.position;
-  toLocal(target, origin.x - x, origin.y - y - pivotHeight, origin.z - z, localOrigin);
+  toLocal(
+    target,
+    (origin.x - x) / scale,
+    (origin.y - y) / scale - pivotHeight,
+    (origin.z - z) / scale,
+    localOrigin,
+  );
+  const range = maxDistance / scale;
   toLocal(target, direction.x, direction.y, direction.z, localDirection);
   if (plate.shape === 'disc') {
     discCenter.y = plate.offsetY;
     discCenter.z = (localOrigin.z >= 0 ? 0.5 : -0.5) * plate.thickness;
-    return rayVsDisc(localOrigin, localDirection, discCenter, FACE, plate.radius, maxDistance, localNormal);
+    return scale * rayVsDisc(localOrigin, localDirection, discCenter, FACE, plate.radius, range, localNormal);
   }
   const box = PLATE_BOXES[target.kind];
-  return box ? rayVsBox(localOrigin, localDirection, box, maxDistance, localNormal) : Infinity;
+  return box ? scale * rayVsBox(localOrigin, localDirection, box, range, localNormal) : Infinity;
 }
 
 function plateBox(kind: TargetKind) {
@@ -315,7 +351,8 @@ export function raycastTargets(
     nearest = target;
   }
   if (!nearest) return null;
-  rayVsPlate(nearest, origin, direction, best); // fills the scratch data for the winner
+  rayVsPlate(nearest, origin, direction, Infinity); // fills the scratch data for the winner
+  const depth = best / nearest.scale;
   return {
     target: nearest,
     distance: best,
@@ -326,9 +363,9 @@ export function raycastTargets(
     },
     normal: toWorld(nearest, localNormal),
     local: {
-      x: localOrigin.x + localDirection.x * best,
-      y: localOrigin.y + localDirection.y * best,
-      z: localOrigin.z + localDirection.z * best,
+      x: localOrigin.x + localDirection.x * depth,
+      y: localOrigin.y + localDirection.y * depth,
+      z: localOrigin.z + localDirection.z * depth,
     },
   };
 }

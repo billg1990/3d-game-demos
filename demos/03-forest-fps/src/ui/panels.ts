@@ -64,7 +64,7 @@ export function createPanels(ctx: GameContext, parent: HTMLElement): Panels {
     const button = add(choices, 'button', '', name[0]!.toUpperCase() + name.slice(1));
     button.type = 'button';
     button.dataset.quality = name;
-    button.addEventListener('click', () => settings.set({ quality: name }));
+    button.addEventListener('click', () => ctx.changeQuality(name));
     widgets.push((values) => button.setAttribute('aria-pressed', String(values.quality === name)));
   }
   const reloadNote = add(left, 'p', 'note', 'Reload the page to change antialiasing.');

@@ -12,191 +12,30 @@
 # all checks passed; the last line is then "EXPORT OK <absolute zip path>". Any ERROR or WARNING line
 # in Godot's output counts as a failure, because Godot itself can exit with 0 after an error.
 #
-# The runtime check starts the game data from the app with Godot's Linux release template: once
-# headless, once drawing 30 frames with a software Vulkan driver. It says nothing about the Mac
-# program, Metal, the signature or Gatekeeper. It is skipped when the tools for it are missing.
-#
-# Environment: GODOT         engine binary, must be 4.8 (default: godot on PATH)
-#              GODOT_LOCK    lock file that keeps parallel imports and exports apart
-# Missing export templates are downloaded by tools/fetch_godot_templates.py.
+# The work is done by tools/mac-builds/godot/export_macos.sh at the top of this repository, which all
+# Godot demos share; it explains the checks, the runtime check on Linux and the environment variables
+# GODOT and GODOT_LOCK. This file only holds what is special about this demo.
 set -uo pipefail
 
-TOOLS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT="$(dirname "$TOOLS")"
-GODOT="${GODOT:-godot}"
-LOCK="${GODOT_LOCK:-${TMPDIR:-/tmp}/godot-import.lock}"
-PROBLEMS="ERROR|WARNING|Parse Error"
+PROJECT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SHARED="$PROJECT/../../tools/mac-builds/godot/export_macos.sh"
 ARCH=universal
-KIND=release
 OUT="$PROJECT/build/macos"
-RUNTIME_CHECK=yes
+MORE=()
 
-die() { echo "EXPORT FAILED: $*" >&2; exit 1; }
-usage() { sed -n '2,21p' "${BASH_SOURCE[0]}"; exit 2; }
+usage() { sed -n '2,17p' "${BASH_SOURCE[0]}"; exit 2; }
 
 while [[ $# -gt 0 ]]; do
 	case "$1" in
-		--arch) ARCH="${2:-}"; shift ;;
-		--debug) KIND=debug ;;
+		--arch) ARCH="${2:-}"; [[ "$ARCH" == universal || "$ARCH" == arm64 ]] || usage; shift ;;
 		--out) OUT="${2:-}"; [[ -n "$OUT" ]] || usage; shift ;;
-		--skip-runtime-check) RUNTIME_CHECK=no ;;
+		--debug | --skip-runtime-check) MORE+=("$1") ;;
 		*) usage ;;
 	esac
 	shift
 done
-case "$ARCH" in
-	universal) PRESET="macOS" ;;
-	arm64) PRESET="macOS arm64" ;;
-	*) usage ;;
-esac
+[[ -f "$SHARED" ]] ||
+	{ echo "EXPORT FAILED: $SHARED is missing; this demo needs the whole repository for its Mac build" >&2; exit 1; }
 
-WORK="$(mktemp -d)" || die "cannot make a temporary folder"
-trap 'rm -rf "$WORK"' EXIT
-
-# Godot on Linux builds every macOS app in /tmp/<app name>, whatever TMPDIR says and wherever the
-# project is, so two exports at the same time destroy each other's files. That needs one lock for the
-# whole machine, besides the import lock that the caller can choose.
-STAGING_LOCK=/tmp/godot-macos-export.lock
-
-# macOS has neither flock nor timeout; do without them there (so never run two exports at once).
-LOCKED=()
-command -v flock >/dev/null && LOCKED=(flock -w 1800 "$LOCK" flock -w 1800 "$STAGING_LOCK")
-LIMIT=(); command -v timeout >/dev/null && LIMIT=(timeout 600)
-plain() { sed $'s/\x1b\\[[0-9;]*m//g' "$1"; }
-
-# problems <log>: print the problem lines of a Godot log; succeeds if there are any
-problems() {
-	local found
-	found="$(plain "$1" | grep -E -A 4 "$PROBLEMS")"
-	[[ -n "$found" ]] || return 1
-	head -n 60 <<<"$found" | sed 's/^/      /'
-	return 0
-}
-
-# --- Engine and template ---
-
-command -v python3 >/dev/null || die "python3 is needed"
-VERSION="$("$GODOT" --version 2>/dev/null | tail -n 1)"
-[[ "$VERSION" == 4.8.* ]] ||
-	die "'$GODOT' is version '${VERSION:-unknown}', but this project needs Godot 4.8 (set GODOT)"
-TEMPLATES="$(python3 -I "$TOOLS/fetch_godot_templates.py" --godot "$GODOT" --print-dest)" || die "no template folder"
-
-need_template() {
-	[[ -s "$TEMPLATES/$1" ]] || python3 -I "$TOOLS/fetch_godot_templates.py" --godot "$GODOT" "$1"
-}
-need_template macos.zip || die "the macOS export template is missing and could not be downloaded"
-
-# --- Export ---
-
-mkdir -p "$OUT" && OUT="$(cd "$OUT" && pwd)" || die "cannot use the output folder $OUT"
-ZIP="$OUT/SolarSystem-macos-$ARCH.zip"
-LOG="$OUT/export.log"
-# Remove an old zip, so that a failed export cannot leave it behind looking like a success. (Godot
-# itself would move it to the desktop's trash.)
-rm -f "$ZIP" || die "cannot remove the old $ZIP"
-
-echo "Exporting '$PRESET' ($KIND) with Godot $VERSION"
-${LOCKED[@]+"${LOCKED[@]}"} ${LIMIT[@]+"${LIMIT[@]}"} \
-	"$GODOT" --headless --path "$PROJECT" "--export-$KIND" "$PRESET" "$ZIP" >"$LOG" 2>&1
-CODE=$?
-if problems "$LOG"; then
-	die "Godot reported problems (exit code $CODE), full log: $LOG"
-fi
-if [[ $CODE -ne 0 || ! -s "$ZIP" ]]; then
-	tail -n 20 "$LOG"
-	die "Godot exit code $CODE, full log: $LOG"
-fi
-echo "ok      export"
-
-# --- Checks ---
-
-python3 -I "$TOOLS/verify_macos_export.py" "$ZIP" --arch "$ARCH" --project "$PROJECT" --json "$WORK/verify.json" ||
-	die "the exported app did not pass the checks: $ZIP"
-
-has_software_vulkan() {
-	local file
-	[[ -n "${VK_DRIVER_FILES:-}${VK_ICD_FILENAMES:-}" ]] && return 0
-	for file in /usr/share/vulkan/icd.d/lvp_icd*.json /etc/vulkan/icd.d/lvp_icd*.json; do
-		[[ -e "$file" ]] && return 0
-	done
-	return 1
-}
-
-# Print why the runtime check cannot run here; prints nothing if it can.
-runtime_check_obstacle() {
-	if [[ $RUNTIME_CHECK == no ]]; then
-		echo "--skip-runtime-check"
-	elif [[ "$(uname -s)" != Linux ]]; then
-		echo "only possible on Linux"
-	elif [[ -z "$TEMPLATE" ]]; then
-		echo "no Linux template for $(uname -m)"
-	elif ! command -v xvfb-run >/dev/null; then
-		echo "xvfb-run is not installed"
-	elif ! has_software_vulkan; then
-		echo "no software Vulkan driver (package mesa-vulkan-drivers)"
-	fi
-}
-
-# run_game <name> <command...>: run the exported game, fail on any problem in its output
-run_game() {
-	local name="$1" code
-	shift
-	XDG_DATA_HOME="$WORK/data" ${LIMIT[@]+"${LIMIT[@]}"} "$@" >"$WORK/game.log" 2>&1
-	code=$?
-	if problems "$WORK/game.log" || [[ $code -ne 0 ]]; then
-		tail -n 20 "$WORK/game.log" >&2
-		die "the exported game failed ($name, exit code $code)"
-	fi
-	echo "ok      runtime: $name"
-}
-
-TEMPLATE=""
-case "$(uname -m)" in
-	x86_64) TEMPLATE="linux_$KIND.x86_64" ;;
-	aarch64) TEMPLATE="linux_$KIND.arm64" ;;
-esac
-OBSTACLE="$(runtime_check_obstacle)"
-if [[ -n "$OBSTACLE" ]]; then
-	echo "SKIPPED runtime check: $OBSTACLE"
-else
-	need_template "$TEMPLATE" || die "the Linux export template is missing and could not be downloaded"
-	# A template has no option to name a pack. It opens <its own name>.pck in its own folder, and it
-	# looks through symbolic links to find that folder, so the program must be a real copy.
-	cp "$TEMPLATES/$TEMPLATE" "$WORK/game" && chmod +x "$WORK/game" || die "cannot copy the template"
-	python3 -I - "$ZIP" "$WORK/game.pck" <<-'PYTHON' || die "cannot unpack the game data"
-		import shutil, sys, zipfile
-		with zipfile.ZipFile(sys.argv[1]) as app:
-		    name = next(n for n in app.namelist() if n.endswith(".pck"))
-		    with app.open(name) as source, open(sys.argv[2], "wb") as target:
-		        shutil.copyfileobj(source, target)
-	PYTHON
-	run_game "120 frames headless" "$WORK/game" --headless --quit-after 120
-	mkdir "$WORK/frames"
-	run_game "30 frames drawn with Vulkan" xvfb-run -a -s "-screen 0 640x360x24" "$WORK/game" \
-		--rendering-driver vulkan --audio-driver Dummy --resolution 640x360 --fixed-fps 30 \
-		--write-movie "$WORK/frames/frame.png" --quit-after 30 -- --sim-date=2026-06-01
-	# An empty picture compresses to a few KB, a picture of the game to several hundred.
-	FRAME="$(find "$WORK/frames" -name '*.png' | sort | tail -n 1)"
-	[[ -n "$FRAME" ]] || die "the exported game drew no picture"
-	BYTES=$(($(wc -c <"$FRAME")))
-	[[ $BYTES -gt 50000 ]] || die "the last picture of the exported game looks empty ($BYTES bytes)"
-	echo "ok      runtime: the last picture is not empty ($((BYTES / 1000)) KB)"
-fi
-
-# --- Summary ---
-
-python3 -I - "$ZIP" "$WORK/verify.json" <<-'PYTHON' || die "cannot write the summary"
-	import hashlib, json, sys
-	facts = json.load(open(sys.argv[2]))["facts"]
-	first = facts["signatures"][0]
-	print()
-	print(f"zip            {sys.argv[1]}")
-	print(f"size           {facts['zip_bytes']:,} bytes")
-	print(f"SHA-256        {hashlib.sha256(open(sys.argv[1], 'rb').read()).hexdigest()}")
-	print(f"app            {facts['app']}, {first['identifier']}")
-	print(f"architectures  {', '.join(facts['architectures'])} ({facts['executable_bytes']:,} bytes)")
-	print(f"signature      {', '.join(first['flags'])}; not notarized")
-	print(f"game data      {facts['pack_bytes']:,} bytes, {facts['pack_files']} files")
-	print()
-PYTHON
-echo "EXPORT OK $ZIP"
+exec bash "$SHARED" --project "$PROJECT" --arch "$ARCH" --out "$OUT" --zip-name "SolarSystem-macos-$ARCH.zip" \
+	--forbid alt-realdata --game-args "--sim-date=2026-06-01" ${MORE[@]+"${MORE[@]}"}

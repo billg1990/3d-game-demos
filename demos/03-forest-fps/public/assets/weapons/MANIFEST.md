@@ -15,9 +15,20 @@ this page.
 The last three belong to the kit only if `extras` in `rifle.meta.json` names them; an entry of `null` means "not shipped, use
 your own".
 
-> **FINAL NUMBERS (filled in by the Weapons manager after the last ship):** triangles: TBD; bytes per file: TBD;
-> sha256: `tools/weapon-pipeline/checksums.sha256`. Interim ship of 2026-12-29, round-1 model with final clips: 36,722
-> triangles, `rifle.glb` 4,171,704 bytes, no extras.
+## Final numbers (ship of 2026-12-29, 17:06 UTC)
+
+| file | bytes | triangles | sha256 |
+|---|---|---|---|
+| `rifle.glb` | 4,162,860 | 39,915 (body 31,329; magazine 4,751; bolt 1,421; charging handle 1,328; selector 696; trigger 364; lens 26) | `3d5d33598534301e1862edd354a724886178b074cd444acf420c0a29c0946501` |
+| `rifle.meta.json` | 2,571 | - | `45a85c17803c316237efba13a9e16bbd1d1dc0a016017c4a29cae17d30be8880` |
+| `casing.glb` | 20,236 | 288 | `879825b64d79af5dc35b4490d3462e518b4191d9d6668a54ff4a77b35b5b0c1b` |
+| `magazine.glb` | 375,760 | 4,751 | `dce4eb93d841e1d86b717fb52b91b42830a95a55d14bc868553059d4892fa78b` |
+| `muzzle_flash.png` | 218,959 | - (512 x 1024 pixels, 2 x 4 cells) | `1ded2524c730c9a7c2de70d4d097c06ec97f0264b7bf729da57447884ca42dc3` |
+
+All five together: 4,780,386 bytes (limit for the folder: 6 MB; for `rifle.glb`: 5 MB and 40,000 triangles). The same
+checksums are in `tools/weapon-pipeline/checksums.sha256`; `build.py --verify` rebuilds the kit from nothing and compares.
+Textures inside `rifle.glb`: three 2048 x 2048 JPEG images (colour 737 KB, normal 1,052 KB, occlusion/roughness/metal
+898 KB) and a 128 x 128 PNG for the lens.
 
 ## Conventions
 
@@ -25,7 +36,8 @@ your own".
   it points where the camera looks.
 - Origin of `rifle`: centre plane of the weapon, top of the pistol grip.
 - No Draco, meshopt or quantization; textures embedded; no required extensions.
-- Two materials: `rifle` (one 2048 atlas: base colour, normal, occlusion/roughness/metal) and `optic_glass` (alpha blended).
+- Two materials: `rifle` (one 2048 atlas: base colour, normal, occlusion/roughness/metal) and `optic_glass` (alpha blended,
+  with a small tint texture of its own).
 
 ## Nodes
 
@@ -114,9 +126,16 @@ fictional.
 
 ## Verified and not verified
 
-Checked on every build: Khronos glTF validator 0 errors; loads and plays in Three.js r188 (headless Chromium, software
-rendering); mechanism at the event times; no moving part cuts into another on any frame; no view into the hollow model in the
-default placement; re-import into Blender.
+Checked on every build: Khronos glTF validator 0 errors (warnings only about tangents, which are left out on purpose); loads
+and plays in Three.js r188 (headless Chromium, software rendering); mechanism at the event times; no moving part cuts into
+another on any frame; no view into the hollow model in the default placement; re-import into Blender; a second build from
+nothing gives the same bytes.
+
+Checked once for this ship (2026-12-29, by the Weapons manager): the kit in a build of demo 03 through the game's own
+`scripts/rifle-strips.mjs --weapons <folder>` (build of 16:12 UTC): resting pose, draw, single shot, burst, reload and inspect
+look right in the forest, the muzzle flash and the flying casing are in the pictures, the game reports no warning or error
+about a kit file, and `--clearance` finds no part cut by the near plane at 16:9 and 21:9. Which file the falling magazine in
+those pictures comes from was not told apart.
 
 Not checked: a real graphics card, a Mac, any other browser, and how the timing feels to a person watching it live. The motion
 was judged from single frames, contact sheets and tables of screen positions.

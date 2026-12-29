@@ -6,6 +6,10 @@ extends RefCounted
 const SUN_ENERGY := 1.9
 const AMBIENT_ENERGY := 2.7
 const SKY_BRIGHTNESS := 1.0
+## Brightness of the haze's colour. The map's fog density is used as it is (demo 03 draws the same
+## map); at full brightness the haze looked stronger here than there, because our tone map and
+## sky light leave less contrast in distant trees. 0.7 was chosen by eye against demo 03's pictures.
+const FOG_BRIGHTNESS := 0.7
 const TONE_MAPPERS: Dictionary = {
 	"linear": Environment.TONE_MAPPER_LINEAR, "reinhard": Environment.TONE_MAPPER_REINHARDT,
 	"filmic": Environment.TONE_MAPPER_FILMIC, "aces": Environment.TONE_MAPPER_ACES, "agx": Environment.TONE_MAPPER_AGX,
@@ -64,6 +68,7 @@ static func make_environment(map: ForestMap) -> Environment:
 			environment.fog_depth_end = fog.get("end_m", 170.0)
 			environment.fog_depth_curve = 1.0
 			environment.fog_density = 1.0
+		environment.fog_light_energy = FOG_BRIGHTNESS
 		environment.fog_sky_affect = 0.0
 		environment.fog_sun_scatter = 0.08
 

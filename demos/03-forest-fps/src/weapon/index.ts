@@ -173,8 +173,8 @@ export function createWeaponSystem(ctx: GameContext): GameSystem {
       if (struck) {
         const energy = 1 - 0.4 * Math.min(hit.distance / MAX_RANGE, 1);
         hitTarget(struck.target, struck, flight, energy);
-        const { id, kind } = struck.target;
-        events.emit('target:hit', { id, kind, point: { ...hit.point }, energy });
+        const { id, kind, scale } = struck.target;
+        events.emit('target:hit', { id, kind, point: { ...hit.point }, energy, scale });
       }
     }
     events.emit('weapon:shot', {
@@ -328,6 +328,7 @@ export function createWeaponSystem(ctx: GameContext): GameSystem {
       const range = new Range(
         ctx.level.targets,
         ctx.world,
+        ctx.level.spawn.position,
         Math.min(8, ctx.renderer.capabilities.getMaxAnisotropy()),
       );
       const dot = model.parts.aim ? new RedDot(model.parts.aim, model.glass, viewCamera) : null;

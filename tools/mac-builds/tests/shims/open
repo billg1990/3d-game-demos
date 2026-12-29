@@ -1,0 +1,5 @@
+#!/bin/bash
+# Stand-in for macOS open: records what would be opened.
+echo "open $*" >> "$SHIM_LOG"
+if [ ! -e "$1" ]; then echo "The file $1 does not exist." >&2; exit 1; fi
+exit "${SHIM_OPEN_STATUS:-0}"

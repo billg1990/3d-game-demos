@@ -1,0 +1,9 @@
+{
+  "name": "forest-fps-mac",
+  "productName": "Forest FPS",
+  "version": "0.0.0",
+  "description": "Desktop window for the web game. The build script fills in the game's version.",
+  "private": true,
+  "license": "MIT",
+  "main": "main.js"
+}

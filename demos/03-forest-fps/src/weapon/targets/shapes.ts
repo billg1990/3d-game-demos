@@ -2,7 +2,7 @@
  * The meshes of the shooting targets, built from the exact shapes the simulation tests bullets
  * against (`TARGET_SHAPES`), plus chains, hinges and an axle that are only there to be looked at.
  */
-import { BoxGeometry, type BufferGeometry, CylinderGeometry, Matrix4, TorusGeometry } from 'three';
+import { BoxGeometry, type BufferGeometry, CylinderGeometry, Matrix4, TorusGeometry, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TARGET_SHAPES, type TargetKind, type TargetSim } from '../../sim';
 import { PAINT, PAINT_COLUMNS } from './paint';
@@ -117,10 +117,11 @@ function createStandGeometry(kind: TargetKind): BufferGeometry {
 export function createStandsGeometry(targets: readonly TargetSim[]): BufferGeometry | null {
   if (targets.length === 0) return null;
   const place = new Matrix4();
+  const size = new Vector3();
   return merge(
-    targets.map(({ kind, position, yaw }) =>
+    targets.map(({ kind, position, scale, yaw }) =>
       createStandGeometry(kind).applyMatrix4(
-        place.makeRotationY(yaw).setPosition(position.x, position.y, position.z),
+        place.makeRotationY(yaw).scale(size.setScalar(scale)).setPosition(position.x, position.y, position.z),
       ),
     ),
   );

@@ -1,0 +1,26 @@
+{
+  "electron": {
+    "version": "45.8.2",
+    "darwin-arm64": {
+      "url": "https://github.com/electron/electron/releases/download/v45.8.2/electron-v45.8.2-darwin-arm64.zip",
+      "file": "electron-v45.8.2-darwin-arm64.zip",
+      "sha256": "4b70082b29acbb746d1a0d4f20290ca7f988f2c07a29a2082b2b3b88bac79b1e",
+      "bytes": 121176633
+    },
+    "linux-x64": {
+      "url": "https://github.com/electron/electron/releases/download/v45.8.2/electron-v45.8.2-linux-x64.zip",
+      "file": "electron-v45.8.2-linux-x64.zip",
+      "sha256": "fac4e412c83c71d4fe78c098aba46486db84e76e7511bce28dfe914ee2c737a3",
+      "bytes": 124257934
+    }
+  },
+  "rcodesign": {
+    "version": "0.29.0",
+    "linux-x64": {
+      "url": "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz",
+      "file": "apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz",
+      "sha256": "dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002",
+      "member": "apple-codesign-0.29.0-x86_64-unknown-linux-musl/rcodesign"
+    }
+  }
+}

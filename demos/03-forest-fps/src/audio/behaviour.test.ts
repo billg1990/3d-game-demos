@@ -182,6 +182,15 @@ describe('event to sound', () => {
     expect(wet[1]).toMatchObject({ sound: 'impact.water' });
   });
 
+  it('a larger gong tells its size to the sound', () => {
+    const h = createSoundHandlers();
+    const gong = { id: 'a', kind: 'gong', point: POINT, energy: 1 };
+    expect(h['target:hit']({ ...gong, scale: 1.7 }, situation())).toMatchObject([
+      { sound: 'target.gong', size: 1.7 },
+    ]);
+    expect(h['target:hit'](gong, situation())).toMatchObject([{ sound: 'target.gong', size: 1 }]);
+  });
+
   it('about one stone hit in four ricochets', () => {
     const h = createSoundHandlers();
     const rng = createRng(3);

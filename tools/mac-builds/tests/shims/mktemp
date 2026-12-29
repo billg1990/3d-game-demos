@@ -1,0 +1,4 @@
+#!/bin/bash
+# BSD mktemp: "mktemp -d <template>", no long options, the X at the end.
+if [ $# -ne 2 ] || [ "$1" != -d ]; then echo "mktemp: unexpected arguments: $*" >&2; exit 1; fi
+case "$2" in *XXXXXX) exec /usr/bin/mktemp -d "$2" ;; *) echo "mktemp: bad template: $2" >&2; exit 1 ;; esac

@@ -4,7 +4,8 @@
     $PY tools/forest-kit/build_level.py                    # build into shared/forest-kit, validate, 2D previews
     $PY tools/forest-kit/build_level.py --out DIR --no-previews
     $PY tools/forest-kit/build_level.py --determinism      # build twice in separate processes, compare sha256
-    $PY tools/forest-kit/build_level.py --views all        # also render the 3D placeholder views (slow, needs bpy)
+    $PY tools/forest-kit/build_level.py --views all        # also render the reference pictures previews/level_view_*.jpg
+                                                           # with the real models (Blender Cycles, 3-9 min per view)
 
 The files are first written to a temporary folder and only replace the old ones when they validate (or with --force).
 """
@@ -38,7 +39,7 @@ def main():
     ap.add_argument("--no-validate", action="store_true")
     ap.add_argument("--no-previews", action="store_true")
     ap.add_argument("--previews", type=Path, default=HERE / "previews")
-    ap.add_argument("--views", nargs="*", help="render these map views in 3D with placeholders ('all' for every one)")
+    ap.add_argument("--views", nargs="*", help="render these map views with the real models into previews/level_view_<name>.jpg ('all' for every one); slow")
     ap.add_argument("--determinism", action="store_true", help="only build twice and compare")
     a = ap.parse_args()
     from forestgen.level import FILES, Level
@@ -60,7 +61,7 @@ def main():
         print(f"generated in {time.time() - t0:.1f} s")
         if not a.no_validate:
             from forestgen.validate import validate
-            rep = validate(t, kit=a.out)
+            rep = validate(t, kit=a.kit or a.out)
             if rep.failures and not a.force:
                 print("not installed (use --force)")
                 return 1
@@ -81,7 +82,11 @@ def main():
         previews.make_all(a.out, a.previews)
     if a.views is not None:
         names = [] if a.views == ["all"] else a.views
-        subprocess.run([sys.executable, str(HERE / "forestgen" / "blender_scene.py"), "--map", str(a.out), "--out", str(a.previews), *names], check=True)
+        if not (a.out / "textures" / "textures.json").is_file() or not any((a.out / "models").glob("tree_*.glb")):
+            print(f"--views needs the whole kit in {a.out} (models/ and textures/): nothing rendered")
+            return 1
+        subprocess.run([sys.executable, str(HERE / "forestgen" / "blender_scene.py"), "--map", str(a.out), "--out", str(a.previews),
+                        "--models", "--samples", "16", "--size", "1600x900", *names], check=True)
     print(f"done in {time.time() - t0:.1f} s")
     return 0
 

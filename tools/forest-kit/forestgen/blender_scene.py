@@ -675,7 +675,9 @@ def main():
     s = build_scene(a.map, a.models, samples=a.samples, size=tuple(int(v) for v in a.size.split("x")))
     for v in s.m["views"]:
         if not a.names or v["name"] in a.names:
-            s.render(v, a.out / f"level_view_{v['name']}.jpg")
+            # Pictures with stand-in shapes get their own name, so that they can never replace the real-model reference
+            # pictures level_view_<name>.jpg that map.schema.md section 10 and the documents point at.
+            s.render(v, a.out / f"{'level_view_' if a.models else 'level_standin_'}{v['name']}.jpg")
             print("rendered", v["name"], flush=True)
 
 

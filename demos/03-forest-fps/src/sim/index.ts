@@ -37,6 +37,7 @@ export {
 export {
   TARGET_CYCLE,
   TARGET_SHAPES,
+  TARGET_SIZE,
   TARGET_SURFACE,
   TARGET_TUNING,
   createTargets,
@@ -44,6 +45,7 @@ export {
   raycastAll,
   raycastTargets,
   stepTargets,
+  targetScale,
   type ShotHit,
   type TargetHit,
   type TargetKind,

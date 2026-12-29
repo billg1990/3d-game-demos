@@ -9,22 +9,22 @@ looks along -Z; targets carry a facing yaw (0 = +Z). Ray directions must have un
 
 ## API
 
-| Function                                                                                             | What it does                                                                                                      |
-| ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `createRng(seed)`                                                                                    | Seeded random numbers (sfc32). `fork(label)` depends only on the seed and the label and never disturbs the parent |
-| `heightAt(field, x, z)`, `normalAt(field, x, z, out)`                                                | Bilinear terrain height and smooth unit normal, clamped at the level edge                                         |
-| `createCollisionWorld(level)`                                                                        | Terrain, water and all model colliders behind the `CollisionWorld` interface, with an 8 m lookup grid             |
-| `raycastInto(world, origin, dir, max, stopAtWater, out)`                                             | `world.raycast` without allocations; `createRayHit()` makes the `out` object                                      |
-| `placeCollider(...)`, `buildColliders(models, instances)`                                            | Model colliders to world space                                                                                    |
-| `rayVsCylinder`, `rayVsBox`, `rayVsDisc`, `rayVsSphere`, `rayVsTerrain`                              | Distance to one shape or `Infinity`; optional normal output                                                       |
-| `createPlayerState(spawn)`, `stepPlayer(state, input, world, dt, events, tuning?)`                   | First-person movement, one fixed step                                                                             |
-| `placePlayer(state, x, y, z, yaw?, pitch?)`                                                          | Teleport: use this instead of writing `position`, it also resets motion and timers                                |
-| `createWeaponState(timings)`, `stepWeapon(state, input, timings, shooter, dt, rng, events, tuning?)` | Trigger, ammunition, reload stages, recoil, spread                                                                |
-| `spreadRadius(burst, ads, shooter, tuning?)`                                                         | Current spread cone in radians, for the crosshair                                                                 |
-| `createTargets(defs, world)`                                                                         | Gong, plate, gong, spinner, ... with their stands added to the world                                              |
-| `raycastTargets(...)`, `raycastAll(world, targets, origin, dir, max, options?)`                      | Nearest moving plate; nearest of world and plates (call this one for every shot)                                  |
-| `hitTarget(target, hit, direction, energy)`, `stepTargets(targets, dt)`                              | Push a target (returns whether it reacted); advance all targets                                                   |
-| `stepSpring(spring, omega, dt)`                                                                      | Critically damped spring towards 0, exact for any `dt`                                                            |
+| Function                                                                                             | What it does                                                                                                          |
+| ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `createRng(seed)`                                                                                    | Seeded random numbers (sfc32). `fork(label)` depends only on the seed and the label and never disturbs the parent     |
+| `heightAt(field, x, z)`, `normalAt(field, x, z, out)`                                                | Bilinear terrain height and smooth unit normal, clamped at the level edge                                             |
+| `createCollisionWorld(level)`                                                                        | Terrain, water and all model colliders behind the `CollisionWorld` interface, with an 8 m lookup grid                 |
+| `raycastInto(world, origin, dir, max, stopAtWater, out)`                                             | `world.raycast` without allocations; `createRayHit()` makes the `out` object                                          |
+| `placeCollider(...)`, `buildColliders(models, instances)`                                            | Model colliders to world space                                                                                        |
+| `rayVsCylinder`, `rayVsBox`, `rayVsDisc`, `rayVsSphere`, `rayVsTerrain`                              | Distance to one shape or `Infinity`; optional normal output                                                           |
+| `createPlayerState(spawn)`, `stepPlayer(state, input, world, dt, events, tuning?)`                   | First-person movement, one fixed step                                                                                 |
+| `placePlayer(state, x, y, z, yaw?, pitch?)`                                                          | Teleport: use this instead of writing `position`, it also resets motion and timers                                    |
+| `createWeaponState(timings)`, `stepWeapon(state, input, timings, shooter, dt, rng, events, tuning?)` | Trigger, ammunition, reload stages, recoil, spread                                                                    |
+| `spreadRadius(burst, ads, shooter, tuning?)`                                                         | Current spread cone in radians, for the crosshair                                                                     |
+| `createTargets(defs, world, spawn)`                                                                  | Gong, plate, gong, spinner, ... with their stands added to the world; larger beyond 32 m from `spawn` (`targetScale`) |
+| `raycastTargets(...)`, `raycastAll(world, targets, origin, dir, max, options?)`                      | Nearest moving plate; nearest of world and plates (call this one for every shot)                                      |
+| `hitTarget(target, hit, direction, energy)`, `stepTargets(targets, dt)`                              | Push a target (returns whether it reacted); advance all targets                                                       |
+| `stepSpring(spring, omega, dt)`                                                                      | Critically damped spring towards 0, exact for any `dt`                                                                |
 
 States returned by the `create...` functions carry an extra `sim` object with private memory (timers, key edges). It is
 plain data; leave it in place when copying a state (`structuredClone` is fine).
@@ -48,6 +48,8 @@ surface exactly, so a hit lies on `heightAt`.
 
 `target.angle` is `rotation.x` of a pivot at `TARGET_SHAPES[kind].pivotHeight`; the scene graph to draw is written at the
 top of `targets.ts`. `TargetHit.local` is in the space of that pivot, so bullet marks can be parented to it.
+`target.scale` (1 to 1.8, fixed when the level is loaded) enlarges plate, stand and hit shape together; `local` and the
+motion are those of the unscaled target.
 
 ## Tuning
 

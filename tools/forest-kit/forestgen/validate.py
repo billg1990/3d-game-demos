@@ -31,7 +31,14 @@ CAPS = {"trees inside": 650, "trees border": 350, "rock_a/b/c": 90, "rock_d/e": 
 
 class Report:
     def __init__(self):
-        self.failures, self.pending, self.lines = [], [], []
+        self.failures, self.pending, self.lines, self.warnings = [], [], [], []
+
+    def warn(self, bad, name, detail=""):
+        """A weakness worth knowing that does not make the map invalid (the result line counts them)."""
+        self.say(f"  {'WARN' if bad else 'ok  '} {name}" + (f": {detail}" if detail != "" else ""))
+        if bad:
+            self.warnings.append(name)
+        return not bad
 
     def check(self, ok, name, detail=""):
         self.say(f"  {'ok  ' if ok else 'FAIL'} {name}" + (f": {detail}" if detail != "" else ""))
@@ -398,6 +405,45 @@ def check_horizon(m, H, W, reach, R, need=1.0):
     return bad
 
 
+def check_rocks(m, H, kit, R):
+    """Rocks get `y` = ground under their centre and reach only 0.2-0.3 m below it, so on a steep slope the downhill side
+    hangs in the air. Measured from the mesh: in which 30 degree sector is the lowest vertex of the rim above the ground?
+    A warning, not a failure: found on the final kit of 29 Dec 2026 when both games were already using it."""
+    from .measure import accessor, read_glb
+    R.say("rocks on slopes")
+    gaps, docs = [], {}
+    for mid, r in iter_instances(m):
+        c = m["models"][mid]
+        f = Path(kit) / c["file"]
+        if c["category"] != "rock" or not f.is_file():
+            continue
+        if f not in docs:
+            docs[f] = read_glb(f)
+        doc, blob = docs[f]
+        nd = next((x for x in doc["nodes"] if x.get("name") == c["lods"][0]["node"]), None)
+        if nd is None:
+            continue
+        V = np.concatenate([accessor(doc, blob, pr["attributes"]["POSITION"]) for pr in doc["meshes"][nd["mesh"]]["primitives"]]).astype(np.float64)
+        for x, y, z, yaw, s in r:
+            co, si = math.cos(yaw), math.sin(yaw)
+            X, Z = x + s * (V[:, 0] * co + V[:, 2] * si), z + s * (-V[:, 0] * si + V[:, 2] * co)
+            d = y + s * V[:, 1] - height_at(H, m, X, Z)
+            rad = np.hypot(X - x, Z - z)
+            az = ((np.arctan2(Z - z, X - x) + math.pi) / (math.pi / 6)).astype(int) % 12
+            rim = rad > 0.35 * rad.max()
+            gaps.append((max(float(d[rim & (az == k)].min()) for k in range(12) if (rim & (az == k)).any()), mid, x, z, c["bounds"]["radius_m"]))
+    if not gaps:
+        R.say("  note no rock models to measure")
+        return
+    big = sorted((g for g in gaps if g[4] >= 0.7), reverse=True)          # by the model's size at scale 1: rock_a, rock_b, rock_c
+    small = [g for g in gaps if g[4] < 0.7]
+    n5, n50 = sum(g[0] > 0.05 for g in big), sum(g[0] > 0.5 for g in big)
+    worst = ", ".join(f"{g[1]} at ({g[2]:.1f}, {g[3]:.1f}) {g[0]:.2f} m" for g in big[:3] if g[0] > 0.05)
+    R.warn(n5 > 0, "larger rocks sit on the ground all round", f"{n5} of {len(big)} leave more than 5 cm open under one side, {n50} more than 50 cm" + (f"; worst: {worst}" if worst else ""))
+    if small:
+        R.warn(sum(g[0] > 0.10 for g in small) > 0, "small rocks sit on the ground all round", f"{sum(g[0] > 0.10 for g in small)} of {len(small)} leave more than 10 cm open; worst {max(g[0] for g in small):.2f} m")
+
+
 def check_budget(m, R):
     R.say("budget")
     lo, hi = np.array(m["world"]["playable_min"]), np.array(m["world"]["playable_max"])
@@ -442,9 +488,11 @@ def validate(path, schema_only=False, kit=None):
         W, reach = check_walk(m, H, R)
         check_targets(m, H, W, R)
         R.horizon = check_horizon(m, H, W, reach, R)
+        check_rocks(m, H, Path(kit or folder), R)
         check_budget(m, R)
         R.walk = (W, reach)
-    R.say(f"RESULT: {'FAIL (' + str(len(R.failures)) + '): ' + '; '.join(R.failures) if R.failures else 'all checks passed'}")
+    warned = f"; {len(R.warnings)} warning(s): " + "; ".join(R.warnings) if R.warnings else ""
+    R.say(f"RESULT: {'FAIL (' + str(len(R.failures)) + '): ' + '; '.join(R.failures) if R.failures else 'all checks passed'}{warned}")
     return R
 
 

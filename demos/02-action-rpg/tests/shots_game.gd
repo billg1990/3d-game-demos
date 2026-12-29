@@ -85,6 +85,7 @@ func _active_file() -> String:
 
 ## The game runs without drawing between two pictures: with a software renderer a drawn frame of the forest
 ## takes seconds. (It needs --fixed-fps. Shader TIME stands still meanwhile, and so would GPU particles.)
+## A swing is slower: with drawing off, every new mesh (the sword's trail) costs as much as a drawn frame.
 func _image() -> Image:
 	RenderingServer.render_loop_enabled = true
 	# The first frame drawn after a pause shows moving bodies at an old place.
@@ -271,7 +272,6 @@ func _attack(shot: String, shoulder: bool) -> void:
 		(timing.hit_end + timing.recover) * 0.5, timing.recover,
 	] as Array[float])
 	rig.over_shoulder = false
-	await ticks(60)
 
 
 ## The middle of the second cut.
@@ -294,7 +294,6 @@ func _chain(shot: String) -> void:
 	check(player.rules.attack_index == second, "the second swing of the chain")
 	await _shoot(shot)
 	rig.over_shoulder = false
-	await ticks(60)
 
 
 ## A moment after the blade met a post: chips fly, the post leans.
@@ -304,6 +303,8 @@ func _hit(shot: String) -> void:
 	if post == null:
 		return
 	var before: int = post.hits
+	# From the side, or he hides what he hits.
+	rig.set_view(player.facing_yaw + 0.75, 0.2, 3.0)
 	await ticks(20)
 	attack()
 	for i: int in 120:
@@ -314,7 +315,6 @@ func _hit(shot: String) -> void:
 	await ticks(3)
 	await _shoot(shot)
 	rig.over_shoulder = false
-	await ticks(60)
 
 
 func _wade(shot: String) -> void:

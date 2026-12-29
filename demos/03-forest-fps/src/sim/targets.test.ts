@@ -3,11 +3,13 @@ import type { TargetDef, Vec3Like } from '../core/contracts';
 import { heightAt } from './heightfield';
 import {
   TARGET_SHAPES,
+  TARGET_SIZE,
   createTargets,
   hitTarget,
   raycastAll,
   raycastTargets,
   stepTargets,
+  targetScale,
   type TargetHit,
   type TargetSim,
 } from './targets';
@@ -16,11 +18,14 @@ import { DT, flatWorld, playerAt, run, FORWARD, trunk } from './testing/fixtures
 const v = (x: number, y: number, z: number): Vec3Like => ({ x, y, z });
 const NORTH = v(0, 0, -1);
 
-/** Four targets, 5 m apart along X, all facing +Z (towards the shooter at z = 10). */
-function range(yaw = 0) {
+/**
+ * Four targets, 5 m apart along X, all facing +Z (towards the shooter at z = 10). The spawn point is near,
+ * so they have their plain size, unless `spawn` is far away.
+ */
+function range(yaw = 0, spawn = v(7.5, 0, 10)) {
   const world = flatWorld();
   const defs: TargetDef[] = [0, 1, 2, 3].map((i) => ({ id: `t${i}`, position: v(i * 5, 0, 0), yaw }));
-  const targets = createTargets(defs, world);
+  const targets = createTargets(defs, world, spawn);
   const [gong, plate, , spinner] = targets;
   return { world, targets, gong, plate, spinner };
 }
@@ -69,6 +74,84 @@ describe('createTargets', () => {
     const p = playerAt(world, -0.45, 3);
     run(p, world, FORWARD, 120);
     expect(p.position.z).toBeGreaterThan(0.3);
+  });
+});
+
+describe('larger targets far away', () => {
+  /** Far enough from everything that all four targets have the largest size. */
+  const FAR = v(7.5, 0, 200);
+  const S = TARGET_SIZE.largest;
+
+  it('grow with the distance from the spawn point, within limits', () => {
+    expect(targetScale(0)).toBe(1);
+    expect(targetScale(32)).toBe(1);
+    expect(targetScale(38)).toBeCloseTo(1.1875, 9);
+    expect(targetScale(56.8)).toBeCloseTo(1.775, 9);
+    expect(targetScale(500)).toBe(1.8);
+    expect(targetScale(NaN)).toBe(1);
+    const world = flatWorld();
+    const defs = [10, 48].map((z, i) => ({ id: `t${i}`, position: v(0, 3, z), yaw: 0 }));
+    // Measured on the map: the difference in height does not count.
+    expect(createTargets(defs, world, v(0, 90, 0)).map((t) => t.scale)).toEqual([1, 1.5]);
+  });
+
+  it('keep the plate off the ground and inside its larger stand', () => {
+    const { world, targets } = range(0, FAR);
+    expect(targets.map((t) => t.scale)).toEqual([S, S, S, S]);
+    // The gong's posts have moved outwards, the bar upwards, and both are still found by a bullet.
+    expect(world.raycast(v(-0.45 * S, 1, 10), NORTH, 50)?.kind).toBe('collider');
+    expect(world.raycast(v(-0.45, 1, 10), NORTH, 50)).toBeNull();
+    expect(world.raycast(v(0.1, 1.9 * S, 10), NORTH, 50)?.kind).toBe('collider');
+    for (const { kind } of targets) {
+      const { pivotHeight, plate } = TARGET_SHAPES[kind];
+      const half = plate.shape === 'disc' ? plate.radius : plate.height / 2;
+      expect((pivotHeight + plate.offsetY - half) * S).toBeGreaterThan(0.45);
+    }
+  });
+
+  it.each([
+    // kind, x of the target, height of the plate's centre, half width and half height at scale 1
+    ['gong', 0, 1.35, 0.25, 0.25],
+    ['plate', 5, 0.875, 0.225, 0.375],
+    ['spinner', 15, 1.2, 0.1, 0.3],
+  ] as const)('%s: hit just inside the scaled rim, missed just outside', (kind, x, height, halfX, halfY) => {
+    const { targets } = range(0, FAR);
+    const at = (dx: number, dy: number) =>
+      raycastTargets(targets, v(x + dx * halfX * S, (height + dy * halfY) * S, 10), NORTH, 100);
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      const hit = at(dx * 0.98, dy * 0.98);
+      expect(hit?.target.kind).toBe(kind);
+      expect(at(dx * 1.02, dy * 1.02)).toBeNull();
+      // The place on the plate comes back in plain units, for marks and for the reaction.
+      expect(hit?.local.x).toBeCloseTo(dx * 0.98 * halfX, 9);
+      expect(hit?.local.y).toBeCloseTo(TARGET_SHAPES[kind].plate.offsetY + dy * 0.98 * halfY, 9);
+      expect(hit?.point.x).toBeCloseTo(x + dx * 0.98 * halfX * S, 9);
+      expect(hit?.distance).toBeCloseTo(10 - (TARGET_SHAPES[kind].plate.thickness / 2) * S, 9);
+    }
+    // The range limit is in metres, not in the target's units.
+    expect(raycastTargets(targets, v(x, height * S, 10), NORTH, 9.9)).toBeNull();
+    expect(raycastTargets(targets, v(x, height * S, 10), NORTH, 10)?.target.kind).toBe(kind);
+  });
+
+  it('move like the plain ones when they are hit in the same place', () => {
+    const motion = (spawn: Vec3Like, scale: number): number[][] => {
+      const { targets } = range(0, spawn);
+      shoot(targets, 0, 1.3 * scale);
+      shoot(targets, 5, 0.9 * scale);
+      shoot(targets, 15, 1.4 * scale);
+      const angles: number[][] = [];
+      step(targets, 3, () => angles.push(targets.map((t) => t.angle)));
+      return angles;
+    };
+    const plain = motion(v(7.5, 0, 10), 1);
+    const large = motion(FAR, S);
+    expect(plain.at(20)!.filter((angle) => angle !== 0)).toHaveLength(3);
+    plain.forEach((angles, i) => angles.forEach((a, k) => expect(large[i]![k]).toBeCloseTo(a, 9)));
   });
 });
 

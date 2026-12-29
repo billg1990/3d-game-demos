@@ -101,7 +101,7 @@ func _presets() -> Dictionary:
 func _breakdown(view: Dictionary) -> void:
 	_level.set_quality(BREAKDOWN_PRESET)
 	_view.look(view.position, view.target, view.fov_deg)
-	# Once without counting: distant ground changes its resolution a little late (hysteresis).
+	# Once without counting: the first pictures after a change of preset still build things.
 	await _measure()
 	var all: Dictionary = await _measure()
 	_say("")

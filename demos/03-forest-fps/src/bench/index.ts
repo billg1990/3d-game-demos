@@ -52,6 +52,8 @@ export interface BenchHost {
   readonly ctx: GameContext;
   readonly params: BenchParams;
   readonly settings: ShellSettings;
+  /** Tells the person in front of the screen, then calls `apply`, which has to set the level. */
+  changeQuality(quality: QualityName, apply: () => void): void;
   /** False in test mode without `loop=1`: there are no frames to measure. */
   readonly loopRuns: boolean;
   /** Enters 'playing' without the mouse. */
@@ -84,7 +86,10 @@ export function gateEvents<Events>(bus: EventBus<Events>, isOpen: () => boolean)
   };
 }
 
-type Stage = 'refused' | 'idle' | 'warm-up' | 'measuring' | 'finished' | 'cancelled';
+/** 'changing', 'restoring': the notice about the next level, or about the player's own, is on the screen and
+ *  the change has not been made yet. */
+type Stage =
+  'refused' | 'idle' | 'changing' | 'warm-up' | 'measuring' | 'restoring' | 'finished' | 'cancelled';
 
 interface Recording {
   frameMs: number[];
@@ -209,12 +214,25 @@ export function startBenchmark(host: BenchHost): Benchmark {
 
   function beginPass(): void {
     recording = emptyRecording();
-    // Not while playing: the HUD would announce the new level over the picture.
-    ctx.pause();
-    settings.preview({ quality: quality() });
-    host.play();
-    beginWalk(WARM_UP);
-    enter('warm-up');
+    releaseInputs();
+    enter('changing');
+    host.changeQuality(quality(), () => {
+      // Not while playing: the HUD would announce the new level over the picture.
+      ctx.pause();
+      settings.preview({ quality: quality() });
+      host.play();
+      beginWalk(WARM_UP);
+      enter('warm-up');
+    });
+  }
+
+  /** Gives the player's own settings back, then calls `then`. */
+  function restoreSettings(then: () => void): void {
+    host.changeQuality(own.quality, () => {
+      ctx.pause(); // first, or the HUD would announce every change
+      settings.preview(own);
+      then();
+    });
   }
 
   function endPass(status: PassStatus): void {
@@ -233,10 +251,9 @@ export function startBenchmark(host: BenchHost): Benchmark {
 
   function finish(): void {
     settleRifle();
-    ctx.pause();
     const facts = collectFacts(ctx);
-    settings.preview(own);
-    publish(facts);
+    enter('restoring');
+    restoreSettings(() => publish(facts));
   }
 
   function publish(facts: ReturnType<typeof collectFacts>): void {
@@ -284,11 +301,11 @@ export function startBenchmark(host: BenchHost): Benchmark {
     if (!isRunning()) return;
     stage = 'cancelled';
     if (ctx.state === 'playing') settleRifle();
-    settings.preview(own);
-    handOver();
+    restoreSettings(handOver);
   }
 
-  const isRunning = () => stage === 'idle' || stage === 'warm-up' || stage === 'measuring';
+  const isRunning = () =>
+    stage === 'idle' || stage === 'changing' || stage === 'warm-up' || stage === 'measuring';
 
   /* ---- Events ------------------------------------------------------------------------------- */
 
@@ -362,7 +379,7 @@ export function startBenchmark(host: BenchHost): Benchmark {
         hidden = false;
         idleFrames.length = 0;
         if (stage === 'idle') enter('idle');
-        else {
+        else if (stage !== 'changing') {
           restarts++;
           beginPass();
         }
@@ -372,6 +389,8 @@ export function startBenchmark(host: BenchHost): Benchmark {
           displayHz = refreshRate(idleFrames);
           beginPass();
         }
+      } else if (stage === 'changing') {
+        // Only waits; the shell draws on and calls back.
       } else if (stage === 'warm-up') {
         const late = now - stageStart >= WARM_UP * 1000 && stageFrames > 3;
         if (passTime >= passSeconds || late) {

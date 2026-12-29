@@ -274,6 +274,22 @@ func _near_trees() -> void:
 	_level.set_quality(_level.quality)
 
 
+## At every distance exactly one level of a chunk is drawn, also when it was never drawn before: the
+## engine applies a margin on the far side only to what is already visible, and two levels that
+## both wait for the other left holes in the ground.
+func _check_ground_ranges(change_m: float) -> void:
+	var fits: bool = true
+	for node: Node in _level.get_node("Terrain").get_children():
+		var chunk := node as MeshInstance3D
+		if chunk == null:
+			continue
+		var is_coarse: bool = chunk.name.ends_with(TerrainBuilder.COARSE_SUFFIX)
+		fits = fits and chunk.visibility_range_begin == (change_m if is_coarse else 0.0)
+		fits = fits and chunk.visibility_range_end == (0.0 if is_coarse else change_m)
+		fits = fits and chunk.visibility_range_begin_margin == 0.0 and chunk.visibility_range_end_margin == 0.0
+	check(fits, "one level of the ground ends where the other begins, at %.0f m" % change_m)
+
+
 func _presets() -> void:
 	var drawn: Array[int] = []
 	for index: int in GameWorld.QUALITY_NAMES.size():
@@ -288,6 +304,7 @@ func _presets() -> void:
 		check(_level.sun.directional_shadow_max_distance == RenderQuality.PRESETS[index].shadow_m, "shadow distance follows the preset")
 		check(_level.environment.ssao_enabled == RenderQuality.PRESETS[index].ssao, "ambient occlusion follows the preset")
 		drawn.append(stats.ground_cover)
+		_check_ground_ranges(RenderQuality.PRESETS[index].ground_lod_m)
 	check(drawn[0] < drawn[1] and drawn[1] < drawn[2] and drawn[2] == 516, "more grass with every preset: %s" % [drawn])
 	_level.set_quality(99)
 	check(_level.quality == 2, "a preset index out of range is clamped")

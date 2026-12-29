@@ -19,6 +19,8 @@ Dimensions, pivots and node names that the animation or the game depend on come 
     $PY build_model.py W --quality draft --texture-size 1024 --skip-web    # first look at the paint
     $PY build_model.py W --harness H                                       # full quality and all checks
 
+    $PY render_model.py W/rifle_static.glb OUT --three H --textures W --animated RIFLE.glb --before OLDER.glb   # the pictures in ../previews
+
 `W/bake/` caches the UV layout (keyed by the geometry and `layout.py`) and the bakes (keyed by the mesh, size and quality).
 So **a change in `paint.py` costs one to two minutes, a change in `parts.py` costs a new layout and new bakes** (5 to 15 minutes at full quality, depending on what else runs).
 Settle the shapes in clay first, in the camera positions the game uses, then paint. Clay does not show paint, so also check that no new part covers a marking.

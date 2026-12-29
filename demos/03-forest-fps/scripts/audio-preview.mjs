@@ -131,6 +131,10 @@ async function jobs(names) {
     ]);
     sequence(`seq.gong_${distance}m`, 4.2, [{ sound: 'target.gong', at: 0.05, distance }]);
   }
+  // The game hangs larger steel further away; this is the far gong of the final map.
+  sequence('seq.gong_60m_large', 4.2, [
+    { sound: 'target.gong', at: 0.05, distance: 57, params: { size: 1.775 } },
+  ]);
   sequence('seq.shot_plate_30m', 2.5, [
     { sound: 'shot', at: 0.05 },
     { sound: 'target.plate', at: 0.05, distance: 30 },

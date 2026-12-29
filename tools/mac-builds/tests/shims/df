@@ -1,0 +1,5 @@
+#!/bin/bash
+# Output in the form of macOS "df -Pk <folder>", with SHIM_DF_FREE kilobytes free.
+if [ $# -ne 2 ] || [ "$1" != -Pk ] || [ ! -d "$2" ]; then echo "df: unexpected arguments: $*" >&2; exit 1; fi
+echo "Filesystem   1024-blocks      Used Available Capacity  Mounted on"
+echo "/dev/disk3s5   971350180 612345678 ${SHIM_DF_FREE:-300000000}    68%    /System/Volumes/Data"

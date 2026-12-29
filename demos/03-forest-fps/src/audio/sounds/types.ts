@@ -6,6 +6,8 @@ export interface SoundParams {
   intensity: number;
   /** Which foot; the two sound slightly different. */
   foot: 0 | 1;
+  /** Size of the struck thing relative to the plain one (1 when absent): larger steel rings lower. */
+  size?: number;
 }
 
 export interface SoundDef {

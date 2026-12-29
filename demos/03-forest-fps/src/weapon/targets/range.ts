@@ -2,9 +2,8 @@
  * The shooting range: draws the targets of the level and keeps the simulation of their moving steel
  * going. All stands are one mesh, the plates one instanced mesh per kind.
  */
-import type { Vector3 } from 'three';
-import { Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, type Texture } from 'three';
-import type { CollisionWorld, TargetDef } from '../../core/contracts';
+import { Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, type Texture, Vector3 } from 'three';
+import type { CollisionWorld, TargetDef, Vec3Like } from '../../core/contracts';
 import { createTargets, stepTargets, TARGET_SHAPES, type TargetKind, type TargetSim } from '../../sim';
 import { createTargetTextures } from './paint';
 import { createPlateGeometry, createStandsGeometry } from './shapes';
@@ -18,13 +17,23 @@ export function mixAngles(from: number, to: number, t: number): number {
   return from + difference * t;
 }
 
-/** Pivot space of a target to world space, with the moving part at `angle`. */
+/** Pivot space of a target to world space, with the moving part at `angle`. Includes the target's size. */
 export function pivotMatrix(target: TargetSim, angle: number, out: Matrix4): Matrix4 {
+  const { scale } = target;
   const { x, y, z } = target.position;
-  out.makeRotationY(target.yaw).setPosition(x, y + TARGET_SHAPES[target.kind].pivotHeight, z);
-  return out.multiply(tilt.makeRotationX(angle));
+  out.makeRotationY(target.yaw).multiply(tilt.makeRotationX(angle)).scale(size.setScalar(scale));
+  return out.setPosition(x, y + TARGET_SHAPES[target.kind].pivotHeight * scale, z);
 }
 const tilt = new Matrix4();
+const size = new Vector3();
+
+/**
+ * Share of its own colour that the target gives off as light. Targets hang under trees, where white and
+ * orange paint would sink to a dull grey and brown; a real range paints them in fluorescent colours for
+ * the same reason. Chosen from pictures: at 0.2 white is still grey in the shade, and up to 0.45 a plate in
+ * the sun does not look lit from inside.
+ */
+const PAINT_GLOW = 0.3;
 
 export class Range {
   readonly group = new Group();
@@ -35,39 +44,48 @@ export class Range {
   private readonly angleDrawn: Float64Array;
   /** Which instanced mesh and which slot in it draws target i. */
   private readonly slots: ReadonlyArray<{ mesh: InstancedMesh; index: number }>;
-  private readonly material: MeshStandardMaterial;
+  private readonly materials: readonly MeshStandardMaterial[];
   private readonly textures: Texture[];
 
-  constructor(defs: readonly TargetDef[], world: CollisionWorld, anisotropy: number) {
-    this.targets = createTargets(defs, world);
+  /** `spawn`: where the player starts; targets far from there are larger. */
+  constructor(defs: readonly TargetDef[], world: CollisionWorld, spawn: Vec3Like, anisotropy: number) {
+    this.targets = createTargets(defs, world, spawn);
     this.pivots = this.targets.map((target) => pivotMatrix(target, 0, new Matrix4()));
     this.angleBefore = new Float64Array(this.targets.length);
     this.angleDrawn = new Float64Array(this.targets.length);
     const { color, surface } = createTargetTextures();
     color.anisotropy = anisotropy;
     this.textures = [color, surface];
-    this.material = new MeshStandardMaterial({
+    const painted = new MeshStandardMaterial({
       map: color,
       roughnessMap: surface,
       metalnessMap: surface,
       roughness: 1,
       metalness: 1,
+      emissive: 0xffffff,
+      emissiveMap: color,
+      emissiveIntensity: PAINT_GLOW,
     });
-    this.material.name = 'target-steel';
+    painted.name = 'target-plates';
+    // The stands are bare steel and stay dark; the same settings otherwise, so the same shader program.
+    const steel = painted.clone();
+    steel.name = 'target-stands';
+    steel.emissiveIntensity = 0;
+    this.materials = [painted, steel];
 
     this.group.name = 'targets';
     const stands = createStandsGeometry(this.targets);
-    if (stands) this.addMesh(new Mesh(stands, this.material), 'target-stands');
+    if (stands) this.addMesh(new Mesh(stands, steel), 'target-stands');
     const slots: Array<{ mesh: InstancedMesh; index: number }> = [];
     for (const kind of new Set<TargetKind>(this.targets.map((target) => target.kind))) {
       const members = this.targets.flatMap((target, i) => (target.kind === kind ? [i] : []));
-      const mesh = new InstancedMesh(createPlateGeometry(kind), this.material, members.length);
+      const mesh = new InstancedMesh(createPlateGeometry(kind), painted, members.length);
       members.forEach((target, index) => {
         slots[target] = { mesh, index };
         mesh.setMatrixAt(index, this.pivots[target]!);
       });
       mesh.computeBoundingSphere();
-      mesh.boundingSphere!.radius += 1; // room to swing
+      mesh.boundingSphere!.radius += 2; // room to swing, also for the largest
       this.addMesh(mesh, `target-${kind}s`);
     }
     this.slots = slots;
@@ -113,7 +131,7 @@ export class Range {
       if (object instanceof Mesh) object.geometry.dispose();
       if (object instanceof InstancedMesh) object.dispose();
     });
-    this.material.dispose();
+    for (const material of this.materials) material.dispose();
     for (const texture of this.textures) texture.dispose();
   }
 }

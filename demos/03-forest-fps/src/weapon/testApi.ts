@@ -131,8 +131,8 @@ export function createWeaponTestApi(ctx: GameContext, parts: Parts, isAutomatic:
     targets: () =>
       range.targets.map((target, index) => {
         const { x, y, z } = range.plateCentre(index, point);
-        const { id, kind, yaw, angle, down, hits } = target;
-        return { id, kind, position: { ...target.position }, yaw, centre: { x, y, z }, angle, down, hits };
+        const { position, ...state } = target;
+        return { ...state, position: { ...position }, centre: { x, y, z } };
       }),
 
     /** Share of the sun, 0..1, that the effects take to reach a point near the player. */

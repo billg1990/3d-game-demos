@@ -1,0 +1,2 @@
+#!/bin/bash
+if [ "$*" = -u ]; then echo "${SHIM_UID:-501}"; else exit 1; fi

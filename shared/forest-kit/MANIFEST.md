@@ -11,10 +11,11 @@ makes them and `sync_kit.py --check` proves they are identical.
 
 ## Provenance and licence
 
-**Every file here is produced by the scripts in `tools/forest-kit/`** (Python with numpy, scipy and Pillow; Blender
-only for preview pictures). No downloaded model, texture, photo or AI-generated image is used, and no third-party
-file ships. The files are covered by the repository's MIT licence. The free packs and the tree generator that were
-surveyed for comparison (`tools/forest-kit/alternatives/NOTES.md`) are not part of the kit.
+**Every file here is produced by the scripts in `tools/forest-kit/`** (Python with numpy, scipy and Pillow; Blender's
+Python module `bpy` shapes and exports `rocks.glb` and `props.glb` and draws the preview pictures). No downloaded
+model, texture, photo or AI-generated image is used, and no third-party file ships. The files are covered by the
+repository's MIT licence. The free packs and the tree generator that were surveyed for comparison
+(`tools/forest-kit/alternatives/NOTES.md`) are not part of the kit.
 
 ## Files
 
@@ -86,8 +87,9 @@ The water ribbon `models/water_surface.glb` (node `water_surface`, material `wat
 
 Materials follow `map.schema.md` section 6.2: bark, rock and wood are opaque and single-sided; `leaves_*`, `needles_*`
 and `plant_atlas` are alpha-tested (`MASK`, cutoff 0.5), double-sided, never blended. Wind weights are in `TEXCOORD_1`,
-baked occlusion and tints in `COLOR_0`. The GLBs are written by small writers of our own (`treegen/glb.py`,
-`plantgen/glb.py`, `propgen`, `forestgen/water_mesh.py`): no Draco, no meshopt, no quantization extension.
+baked occlusion and tints in `COLOR_0`. Trees, plants and the water ribbon are written by small GLB writers of our
+own (`treegen/glb.py`, `plantgen/glb.py`, `forestgen/water_mesh.py`); `rocks.glb` and `props.glb` are written by
+Blender's glTF exporter (`propgen/`). No file uses Draco, meshopt or a quantization extension.
 
 ## The level
 
@@ -96,6 +98,19 @@ baked occlusion and tints in `COLOR_0`. The GLBs are written by small writers of
 - Trails: main, north_bank, south_loop, outcrop, west. 12 named camera views.
 - 7 targets; 20 m, 26 m, 38 m, 57 m are seen from the spawn point (measured by drawing in demo 03: 91-100 % of each plate uncovered), the others are found along the trails.
 
+## Sky panorama direction
+
+`textures/sky_equirect.jpg` follows `map.schema.md` section 9: image centre = north (-Z), east (+X) at 3/4 of the
+width, top row = up. Both games draw it with a sky shader of their own that applies that formula, not with the
+engine's built-in panorama material, so no engine-specific turn is needed:
+
+- Demo 03 (Three.js, `src/world/sky.ts`): tested with a lettered panorama; N is seen looking north, E looking east,
+  not mirrored. Three.js has v = 1 at the top row, so its shader uses `v = 0.5 + asin(d.y) / PI`.
+- Demo 02 (Godot, `shaders/sky.gdshader`): the schema's formula as written (read in the code; no lettered test of
+  ours).
+- Blender previews (`forestgen/blender_scene.py`): the same panorama, not mirrored.
+- Godot's `PanoramaSkyMaterial` and Three.js's equirectangular background were not measured against the convention.
+
 ## Performance budget (MacBook-class GPU, both engines)
 
 - Instances: 11,827 in all: 856 tree, 290 rock, 290 bush, 10,371 groundcover, 20 prop.
@@ -103,10 +118,11 @@ baked occlusion and tints in `COLOR_0`. The GLBs are written by small writers of
   far model at 30-34 m, ground cover is hidden beyond 45-70 m, bushes beyond 110 m.
 - Target for one frame including shadow passes: at most about 1.2 million triangles. Draw calls depend on the engine's
   batching, not on the kit: group instances as `map.schema.md` section 7.2 describes.
-- Reported by the game teams with an earlier build of this kit (same models, slightly different placement), at the
-  spawn, shadows included: demo 02 (Godot) Low 621 draw calls / 0.56 M triangles, Medium 967 / 0.94 M, High 1241 / 1.23 M;
-  demo 03 (Three.js) Medium at most 91 draw calls / 0.87 M triangles. **Neither was measured on a real GPU**: this
-  container renders in software.
+- Reported by the game teams on this kit, worst of their measured views, shadow passes included (draw calls /
+  triangles): demo 02 (Godot) Low 231 / 579,000, Medium 303 / 861,000, High 460 / 1,516,000; demo 03 (Three.js, rifle
+  hidden) Low 71 / 544,000, Medium 90 / 832,000, High 91 / 982,000. Demo 02's first loader (one batch per model, LOD
+  and 25 m cell) needed 621 / 967 / 1,241 draw calls; merging plants into one mesh per cell brought that down.
+  **Neither was measured on a real GPU**: this container renders in software.
 
 ## Rebuild
 
@@ -128,8 +144,17 @@ byte-identical files on a second run on this machine (Linux x86-64, pinned packa
 ## Known limitations
 
 - Looked at only in software renderers (Blender Cycles, Godot on lavapipe, Chromium on SwiftShader). No frame rate on a real GPU.
-- The 12 reference pictures `tools/forest-kit/previews/level_view_*.jpg` use stand-in shapes and an earlier placement of
-  trees and targets; the terrain, river and landmarks in them are current.
+- **Some rocks on steep ground hang in the air on their downhill side.** A rock's `y` is the ground height under its
+  centre and its mesh reaches only 0.2-0.3 m below that. Measured from the meshes: 28 of the 72 larger rocks (`rock_a`,
+  `rock_b`, `rock_c`) leave more than 5 cm open under one side, 11 of them more than 50 cm (worst 1.17 m, `rock_c` at
+  x 43.0, z -51.6). Ten of those 11 stand on the sides of the outcrop (x 28..46, z -46..-65), one on the east ridge
+  (x 80.0, z 23.7). Seen only when walking around the foot of the outcrop; not visible in the 12 named views. Found
+  after both games had started their final pass on this kit, so it was left as is. `forestgen/validate.py` now prints
+  a warning for it. Fix for the next build, in `forestgen/placement.py`: refuse a rock place where the ground drops
+  more than the rock's depth inside its radius (or sink the model deeper and say so in the schema).
+- The 12 reference pictures `tools/forest-kit/previews/level_view_*.jpg` show this kit (real models, Blender Cycles),
+  with markers where the targets go. They are another renderer's picture, not a game's: haze, tone and water differ.
+  A few preview sheets of single models are a little too dark in the creases (`previews/INDEX.md` marks them).
 - From above the border ridge is visibly square; from inside the playable area trees hide it.
 - Pines are the weakest models close up (boughs read as large feathers from below). There is one birch model.
 - Stepping stones, small stones, the log's branch stubs and the stump's root tips have no colliders.

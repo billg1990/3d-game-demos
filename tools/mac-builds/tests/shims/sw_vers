@@ -1,0 +1,2 @@
+#!/bin/bash
+if [ "$*" = -productVersion ]; then echo "26.2"; else exit 1; fi

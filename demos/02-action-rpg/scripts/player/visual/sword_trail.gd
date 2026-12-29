@@ -20,6 +20,10 @@ const BAND_OLD_M: float = 0.16
 ## The band runs out to a point over this many metres at the blade and at the old end.
 const POINT_NEW_M: float = 0.2
 const POINT_OLD_M: float = 0.35
+## The band reaches its full width and brightness when the tip has travelled this many metres. At the
+## start of a cut the path is short and often points at the camera: a full-width band on it looked like
+## a small upright flag on the sword.
+const GROWN_M: float = 1.0
 ## The middle of the band lies this far below the tip of the blade.
 const BAND_INSET_M: float = 0.14
 ## The soft edges of the band take up this share of its width: what is left counts as visible.
@@ -96,12 +100,14 @@ class Section:
 	var strength: float
 	## 0 at the two points in which the band ends, 1 where it has its full width.
 	var taper: float = 1.0
+	## 0 at the start of a cut, 1 once the sweep is GROWN_M long; the same for all sections.
+	var growth: float = 1.0
 
 	func band_middle() -> Vector3:
 		return tip + (guard - tip).normalized() * BAND_INSET_M
 
 	func band_width() -> float:
-		return lerpf(BAND_NEW_M, BAND_OLD_M, age) * taper
+		return lerpf(BAND_NEW_M, BAND_OLD_M, age) * taper * growth
 
 
 ## The cross-sections of the sweep, oldest first.
@@ -140,6 +146,7 @@ static func _sharpen_ends(all: Array[Section]) -> void:
 	for i: int in range(1, all.size()):
 		travel.append(travel[-1] + all[i].tip.distance_to(all[i - 1].tip))
 	for i: int in all.size():
+		all[i].growth = smoothstep(0.0, GROWN_M, travel[-1])
 		all[i].taper = minf(smoothstep(0.0, POINT_OLD_M, travel[i]), smoothstep(0.0, POINT_NEW_M, travel[-1] - travel[i]))
 
 
@@ -157,10 +164,11 @@ static func build_mesh(all: Array[Section]) -> Array:
 		var section: Section = all[i]
 		vertices.append_array([section.guard, section.tip, section.band_middle(), section.band_middle()])
 		uvs.append_array([Vector2(section.age, 0.0), Vector2(section.age, 1.0), Vector2(section.age, 0.0), Vector2(section.age, 1.0)])
-		parts.append_array([Vector2.ZERO, Vector2.ZERO, Vector2(-section.taper, 1.0), Vector2(section.taper, 1.0)])
+		var spread: float = section.taper * section.growth
+		parts.append_array([Vector2.ZERO, Vector2.ZERO, Vector2(-spread, 1.0), Vector2(spread, 1.0)])
 		for corner: int in 4:
 			normals.append(section.way)
-			colors.append(Color(1.0, 1.0, 1.0, section.strength))
+			colors.append(Color(1.0, 1.0, 1.0, section.strength * (section.growth if corner > 1 else 1.0)))
 		if i > 0:
 			for first: int in [i * 4 - 4, i * 4 - 2]:
 				indices.append_array([first, first + 1, first + 4, first + 1, first + 5, first + 4])

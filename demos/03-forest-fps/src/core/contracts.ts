@@ -700,6 +700,9 @@ export interface GameEvents {
     kind: string;
     point: Vec3Like;
     energy: number;
+    /** Size of the target relative to the plain one (1 when absent): larger steel rings lower.
+     *  // added by brief 12 */
+    scale?: number;
   };
   /** The rifle is being raised at the start of play (the `draw` clip).  // manager, round 2 */
   'weapon:draw': Record<string, never>;
@@ -855,6 +858,10 @@ export interface GameContext {
   requestPlay(): void;
   /** Releases the pointer and pauses. */
   pause(): void;
+  /** Changes the graphics level for the player and says so on the screen first: the first change to a
+   *  level makes the picture stand still while its shaders are built. Without a frame loop (test mode)
+   *  it happens at once.  // added by brief 12 */
+  changeQuality(quality: QualityName): void;
   /** Lets a system expose extra functions on the test hook under `window.__fps.ext[name]`. */
   registerTestExtension(name: string, api: Record<string, (...args: never[]) => unknown>): void;
 }

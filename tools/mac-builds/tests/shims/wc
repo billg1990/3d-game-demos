@@ -1,0 +1,4 @@
+#!/bin/bash
+# BSD wc pads its number with spaces.
+if [ "$*" != -l ]; then echo "wc: unexpected arguments: $*" >&2; exit 1; fi
+printf '%8d\n' "$(/usr/bin/wc -l)"

@@ -3,7 +3,7 @@
 Question: can a team of AI agents build a third-person action game with an animated warrior in a forest, when nobody
 opens the engine's editor and nobody can see it move, and what does the engine side of that take?
 
-State on 29 December 2026, after round 1 of the work and during round 2. Engine: Godot 4.8-stable on a Linux container
+State on 29 December 2026, after two rounds of work and a final pass. Engine: Godot 4.8-stable on a Linux container
 with 4 shared CPUs and no graphics card. This document covers the game around the character. It builds on the
 [findings from demo 01](../../01-solar-system/docs/research-engine.md), which explain how to run, draw and test Godot
 without its editor; that is not repeated here. Two others cover the rest: [how the warriors were
@@ -36,16 +36,15 @@ document](../../01-solar-system/docs/research-engine.md))
 ## 1. Summary
 
 1. **It works, as far as we can tell without a Mac.** Agents wrote the level, the controller, the animation logic, the
-   camera and the display as text. 1,333 automated checks pass (measured).
+   camera and the display as text. @CHECKS@ automated checks pass (measured).
 2. **The complete animation logic can be written and tested as code, without a window.** Poses, blends and signals can
    be checked in seconds (measured). The editor's visual animation graph is not needed.
 3. **Measure the clips; do not trust their labels.** The "jog" planned at 3 to 3.5 m/s covers 5.8 m/s (measured).
-   About 235 lines of code measure any clip when it is loaded.
+   About 320 lines of code measure any clip when it is loaded.
 4. **Mixing walk and run by averaging makes feet slide.** Measuring the mixed step instead cut the typical slide from
    about 0.3 to 0.07 m/s (measured).
-5. **Find bones by their place, not their name.** Characters from different sources then work without code changes.
-   One name is agreed: the bone that holds the sword. (Measured on two skeletons, 54 and 15 bones; the other warriors
-   had not arrived.)
+5. **Find bones by their place, not their name.** Six figures with skeletons of 15, 22 and 54 bones, from four
+   sources, run through the same code without a change (measured). One name is agreed: the bone that holds the sword.
 6. **The engine quietly changes what you give it.** It resamples clips, drops keys, reads 16-bit height pictures as
    8-bit, recolours hidden pixels and splits the ground along its own diagonal (all measured).
 7. **A physics body is not yet a character controller.** Steps, ledges, jump timing, narrow gaps and water edges all
@@ -53,11 +52,12 @@ document](../../01-solar-system/docs/research-engine.md))
 8. **A small team can work at the same time if each side gets a stand-in:** a capsule for the warrior, a test forest
    for the forest, a scripted double for the animation. Player and warrior fitted at the first try; the rule for the
    player's speed was corrected afterwards.
-9. **Count draw calls from the first day.** Our straightforward forest needs about 970 per picture on Medium; the web
-   demo draws the same forest with at most 91 (both measured, at different viewpoints and on nearly the same plant
-   list).
-10. **Look from the player's camera.** From the side the sword swing is a broad arc; from behind it is a thin line
-    (seen). No test had noticed. And nobody has yet felt the controls: that needs a person at a Mac.
+9. **Count what you draw from the first day, and check the counter.** Our straightforward forest needed 1,064 draw calls in
+   its worst view on Medium. Merging plants per piece of map brought it to 303 (measured). The engine's triangle count,
+   on which our first goals rested, was too low by a factor of more than two.
+10. **Look from the player's camera, and run the drawn game.** From the side the first sword swing was a broad arc; from
+    behind it was a thin line (seen). A freeze of the whole game showed only when it was drawn; every test without a
+    window had passed. And nobody has yet felt the controls: that needs a person at a Mac.
 
 ## 2. What was built and by whom
 
@@ -70,10 +70,19 @@ document and three task descriptions (briefs) whose files did not overlap. Three
 | Warrior | 2 | Animation logic, sword, swing trail, switching between warriors, test stand | 611 | 47 min |
 | Player | 3 | Movement, jumping, water, hits, camera, display, wiring | 611 | about 65 min |
 
-That is about 5,500 lines of game code, 500 lines of shaders and 4,100 lines of tests and test tools. The manager ran
-the whole suite again, so the total of 1,333 does not rest on the workers' reports alone. Round 2 runs four workers
-side by side: drawing cost, warrior integration, player and camera, and these documents.
-<!-- FINAL: a round-2 table like the one above (result, checks, time) from the reports 04 to 08 -->
+Round 2 had four workers side by side, and one more afterwards for the final pass. The number of checks is that of the
+part's tests at the end of the round.
+
+| Round 2 | Worker | Result | Checks | Time |
+|---|---|---|---|---|
+| Drawing cost | 4 | Forest rebuilt into merged pieces: draw calls down to about a third, same look, final forest read without faults | 819 | about 5 h, half of it waiting for pictures |
+| Warriors | 5 | Any skeleton, changing warriors without a stall, a sweep of the sword that shows from behind | 1,600 | about 2 h 10 min |
+| Player and camera | 6 | Three paces for all, river rule, second swing, shoulder view, light for the warrior, more posts | 996 | about 2.5 h |
+| Documents | 7 | README and this document | - | not timed as a whole; writing 7 min |
+| Final pass | 8 | All tests and pictures on the final files, three small repairs, these numbers | @CHECKS@ in all | @TIME08@ |
+
+The result is about 7,500 lines of game code, 700 lines of shaders and 6,400 lines of tests and tools. The manager
+ran the whole suite again after each round, so the totals do not rest on the workers' reports alone.
 
 **What the contract fixed.** The names and meaning of every function between the parts, the meaning of an angle, the
 physics layers, the full table of controls, and who owns which file. It also came with something that runs: each part
@@ -91,10 +100,10 @@ The forest and the real warrior could arrive late without stopping anyone.
 
 **What it cost.**
 
-- About 11,600 words of instructions before round 1, and about 8,800 more for round 2.
+- About 11,600 words of instructions before round 1, about 8,800 more for round 2 and 2,300 for the final pass.
 - **A fixed rule can be wrong.** The contract said that the player moves at the natural speed of each clip, so that
-  feet never slide. With the first real clips that meant a walk of 1.1 and a "jog" of 5.8 m/s. The other announced
-  warriors run from 2.1 to 6 m/s: five warriors would have been five different games. Now the paces are targets (walk
+  feet never slide. With the first real clips that meant a walk of 1.1 and a "jog" of 5.8 m/s. The five
+  final warriors run at 2.1 to 6 m/s: that would have been five different games. Now the paces are targets (walk
   1.4, jog 3.5, sprint 5.9 m/s) and each warrior's legs adapt, within limits (section 3.2).
 - **A contract can also contradict the engine.** The forest's file format named the diagonal along which each square
   of ground is split. The physics engine uses the other one (section 3.4).
@@ -125,13 +134,13 @@ code searches for the node type (`find_children("*", "Skeleton3D", ...)`). Bones
 library. [`rig_shape.gd`](../scripts/player/visual/rig_shape.gd) therefore knows only one name, `weapon_r`, and works
 out the rest from the neutral pose:
 
-- the *feet* are the lowest bone on the left and the lowest on the right;
+- the *feet* are the lowest bone on the left and the lowest on the right that hang from a bone well above the ground;
 - the *hips* are the last bone that both feet and the weapon hang from;
 - the *upper body* is the branch above the hips that carries the weapon.
 
-What cannot be found switches its feature off with one printed line. Known weakness: helper bones near the floor could
-be mistaken for feet. So far this has met only the mannequin and our own wooden figure.
-<!-- FINAL: result on the shipped warriors, the 22-bone KayKit skeleton included, from 05-character-integration.notes.md -->
+What cannot be found switches its feature off with one printed line. The rule about the feet rules out helper bones that
+some skeletons keep on the floor. On the shipped warriors everything was found: four figures with 54 bones, the KayKit
+knight with 22 and other names, and our wooden figure with 15 (measured).
 
 **The sword** hangs on a `BoneAttachment3D`, a node that follows a bone. The blade's direction is the direction in
 which that bone was drawn. The attachment moves late in the frame: asked during `_process`, it gives the pose of the
@@ -141,7 +150,7 @@ previous frame. Effects that must stay on the blade calculate the place themselv
 ### 3.2 The animation graph, written in code
 
 An `AnimationTree` decides which clips are mixed at each moment. In the editor one draws it as boxes and arrows. We
-build it with about 210 lines of code ([`animation_graph.gd`](../scripts/player/visual/animation_graph.gd)):
+build it with about 220 lines of code ([`animation_graph.gd`](../scripts/player/visual/animation_graph.gd)):
 
 ```
 picture <- attack slot B <- attack slot A <- state machine: moving | push-off | falling | landing
@@ -168,7 +177,7 @@ would also fit only one skeleton.
 2. *The playback rate must fit the ground speed.* The obvious formula averages the step lengths of walk and run, and
    it is wrong. We measure how far the mixed step really carries, at five points between two gaits.
 
-| Speed, on the mannequin (measured) | Typical foot slide, step length averaged | Typical foot slide, step length measured |
+| Speed, on the library mannequin that stood in for the warrior in round 1 (measured) | Typical foot slide, step length averaged | Typical foot slide, step length measured |
 |---|---|---|
 | 1.10 m/s (pure walk) | 0.05 m/s | 0.05 m/s |
 | 2.66 m/s | 0.28 m/s | 0.07 m/s |
@@ -190,8 +199,22 @@ A separate tool, written by another team, gave 1.10 and 5.87 m/s for the walk an
 file beside the models, `characters.json`, may override any of these values.
 
 **Any pace, within limits.** A clip may play between 0.7 and 1.35 times its natural rate. A warrior's possible speeds
-run from his slowest gait times 0.7 to his fastest times 1.35, and the player's paces are kept inside that range.
-<!-- FINAL: table per shipped warrior: natural speeds, limits, the three paces he ends up with, foot slide -->
+run from his slowest gait times 0.7 to his fastest times 1.35, and the player's paces are kept inside that range. Below
+the slowest gait the walk is first played slower, and only then mixed with standing: a slow step keeps the foot planted,
+half a step drags it.
+
+| Warrior | Clips made for, walk / run / sprint | Possible | Paces in the game | Foot slide per step at these paces |
+|---|---|---|---|---|
+| Knight (default) | 1.40 / 3.49 / 5.80 m/s | 0.98 to 7.83 | 1.40 / 3.50 / 5.90 | 0.1 / 0.8 / 1.1 cm |
+| Knight, 100% agent-made | 1.45 / 3.56 / 5.71 | 1.01 to 7.71 | 1.40 / 3.50 / 5.90 | 0.1 / 0.4 / 0.0 cm |
+| Man-at-arms | 1.40 / 3.48 / 5.79 | 0.98 to 7.82 | 1.40 / 3.50 / 5.90 | 0.3 / 1.0 / 1.5 cm |
+| Ranger | 1.03 / 5.97 / 9.16 | 0.72 to 12.37 | 1.40 / 3.50 / 5.90 | 7.0 / 1.4 / 2.3 cm |
+| KayKit knight | 0.34 / 2.08 / none | 0.24 to 2.81 | 0.91 / 2.02 / 2.81 | @KKSLIDE@ |
+| Wooden figure | 1.20 / 3.00 / 5.00 | 0.84 to 6.75 | 1.40 / 3.50 / 5.90 | 2.0 / 2.1 / 2.0 cm |
+
+(All measured.) The ranger's walk comes from a library, and its feet wander on the ground; no playback rate can repair
+that. The KayKit knight has short legs and no sprint, so he stays slow; the three paces are then moved apart by rule
+(jog at most 72 % of sprint, walk at most 45 % of jog).
 
 **Animation runs per drawn picture, physics per tick.** Godot can smooth the movement of a body between two ticks, but
 not its bones. If the animation ran with the physics, legs would move at 60 steps per second on a body that glides at
@@ -203,14 +226,30 @@ the attack stays with the physics, so that a hit always comes at the same tick.
 - A second change of state during a running fade drops the oldest pose at once. Harmless changes wait; a jump or
   landing cuts in anyway.
 - A one-shot fired again while it fades out starts from nothing. We use two slots in turn.
-- Switching models means building all this again: 150 to 210 ms, which is a visible stall (measured in round 1; 83 ms
-  of it is measuring gaits). <!-- FINAL: switch times after round 2, from 05-character-integration.notes.md -->
-  Round 2 is to prepare the other warriors in the background.
+- Switching models means building all this again. In round 1 that stopped the game for 150 to 210 ms.
+
+**Changing the warrior without a stall.** The others are now prepared from one second after the start. Engine threads
+read the files, the main thread fetches vertices and pictures in small portions, and a worker thread builds and
+measures. A prepared change takes @SWMED@ ms (middle value) and at worst @SWMAX@ ms; unprepared it took 211 to 279 ms,
+at worst 774 (all measured without drawing). The price is memory: about 230 MB of textures if all five stay loaded
+(calculated). While it prepares, single frames of 20 to 33 ms occurred here; whether a Mac shows them is not verified.
+
+Two traps on the way, both invisible to tests without a window:
+
+- **The drawn game froze for good.** The worker thread asked the rendering server for the vertices of a mesh
+  (`Mesh.surface_get_arrays()`). The main thread must answer that, and it was itself waiting for a worker to compile a
+  shader. Now only the main thread asks, and our code reports an error when a worker tries, so tests without a
+  window catch it.
+- **Every `load()` on a worker thread left an object behind.** `ResourceLoader.load_threaded_request()` did not.
 
 **The swing trail** is a ribbon through the last places of the blade, rebuilt for every picture and curved between
 them. From the side it is a broad arc. From behind, where the player's camera is, the blade moves almost in the line
-of sight, and the ribbon is seen edge-on (seen).
-<!-- FINAL: what round 2 did about it, and a picture, from 05-character-integration.notes.md -->
+of sight, and the ribbon is seen edge-on, as a thin line (seen). So the trail got a second part: a band along the path
+of the blade's tip that the shader turns towards the camera. Its core is brighter than a dark forest and its rim darker
+than a bright sky, so that one of the two always stands out. It grows with the length of the cut; at full width from
+the start it looked like a small flag on the blade (seen). The picture shows
+[six moments of a swing](screenshots/attack.jpg), also [over the shoulder](screenshots/attack_shoulder.jpg). What the
+trail cannot do is shine through a body: the KayKit knight hides his own swing.
 
 ### 3.3 The body: physics and control
 
@@ -221,15 +260,20 @@ capsule that is told where to go and slides along what it touches. The rest is o
 | Need | Why the engine's part is not enough | What we built (measured in the arena) |
 |---|---|---|
 | Steps | Our capsule (0.6 m wide) stops at a step of 15 cm as at a wall, and leaves the ground when going down one of 30 cm | Our own step up and step down, up to 33 cm. On both test stairs the body never counted as airborne |
-| Smooth steps | A step happens within one tick, and the picture jumps | The drawn body catches up. Largest visible move 12 cm in a tick |
+| Smooth steps | A step happens within one tick, and the picture jumps | The drawn body catches up. Largest visible move 13 cm in a tick |
 | Slopes | - | The engine's own limit, 42 degrees. 20 degrees up and down without losing the ground; 50 is refused |
 | Jump timing | Players press a little too late or too early | 0.12 s of grace after leaving a ledge ("coyote time") and before landing |
 | Jump height | - | Held 1.20 m, tapped 0.63 m |
 | Narrow places | A body wedged between two steep things is "in the air" for ever: no walking, no jump | After 0.2 s without movement it counts as standing |
-| Water | There is no such thing for the engine | Slower with depth. The edge of the deep acts as a wall one slides along; anyone already in the deep can always leave |
+| Water | There is no such thing for the engine | Slower with depth. The edge of the deep (0.40 m) acts as a wall one slides along; anyone already in the deep can always leave |
+| Tree trunks | Sliding along a round trunk ends at 0 m/s when one hits it head-on | The player looks 0.1 s ahead and steers to the nearer side. Wide walls still stop him |
 
-<!-- FINAL: the river rule for jumps, slipping round trunks and the test numbers, from 06-player-camera-polish.notes.md -->
-In round 1 one could still jump from the bank into deep water and wade across. Round 2 is to close that.
+**The river rule.** In round 1 one could jump from the bank into deep water and wade across. An invisible wall over the
+river would stop a jump in mid-air. Instead a jump towards deep water is braked evenly over its whole length, so that it
+looks like a short jump and lands on the near side. Solid things above the water, such as the bridge and boulders, are
+free. In 108 tries at 12 places (running, one jump, hopping) nobody got across, and the ground under the body was
+never deeper than 0.40 m. Ford and bridge work both ways: @FORD@ (measured). In the worst corners the braking is
+hard and could feel abrupt (not verified).
 
 **Movement between ticks.** With `physics/common/physics_interpolation=true` the engine draws bodies between their
 last two positions. The rules are short, and breaking any of them gives a stutter that no still picture shows:
@@ -238,8 +282,8 @@ last two positions. The rules are short, and breaking any of them gives a stutte
 - ask `get_global_transform_interpolated()` for the drawn position, not `global_transform`;
 - after a teleport call `reset_physics_interpolation()`.
 
-This can be tested without a screen: with two frames per tick the drawn body and the camera advance by 0.0567 m in
-every frame; the raw body by 0, then 0.1133 (measured).
+This can be tested without a screen: with two frames per tick the drawn body and the camera advance by 0.0583 m in
+every frame at a jog; the raw body by 0, then 0.1167 (measured).
 
 **A hit that feels like a hit** is a question of taste that we could only prepare. When the blade meets a post, body
 and animation stop for three ticks (50 ms) while chips, post and camera go on. We stop only the player's part of the
@@ -261,26 +305,69 @@ The land is a grid of 401 x 401 heights, half a metre apart.
   are two ways to cut it. On the steepest squares the two differ by up to 28 cm. The physics engine has a fixed
   choice, so the drawn ground follows it. In 6,000 test rays the two then agreed within 0.03 mm (measured).
 - **The ground shader** mixes four tiling textures. Bright spots of a texture win at the borders, so sand fills the
-  gaps between grass and does not fade over it. Steep faces are textured from the side. A second, larger tiling hides
-  the repetition in the distance.
+  gaps between grass and does not fade over it. A second, larger tiling hides the repetition in the distance.
+- **Steep faces are textured from the side,** or the picture smears down the slope. A hard change at 52 degrees left
+  smears on the rock behind the ford (seen). Now the two directions are mixed between 38 and 52 degrees.
 
 ### 3.5 Eleven thousand plants
 
-The map places 11,648 things: 863 trees, 291 rocks, 290 bushes, 20 other objects, and 10,184 tufts of grass, ferns,
+The map places 11,827 things: 856 trees, 290 rocks, 290 bushes, 20 other objects, and 10,371 tufts of grass, ferns,
 flowers and reeds.
 
-**How they are drawn.** A `MultiMesh` draws one model many times with one draw call. We make one for each model, each
-level of detail and each cell of 25 m (12.5 m for ground cover). Cells outside the picture or beyond a distance are
-skipped. Details that cost us time:
+**The first way** was the one the engine offers. A `MultiMesh` draws one model many times with one draw call. We made
+one for each model, each level of detail and each cell of 25 m (12.5 m for ground cover), because Godot skips cells
+that are out of sight. It worked and was tested, but the batches multiply: 20 models, their levels of detail, 64 or 256
+cells, and every batch that casts a shadow again for each shadow cascade. That made 1,124 batches.
 
-- The distance is measured to the *centre of the cell's box*. All levels of detail of one cell must share the same box
-  (`custom_aabb`), or two levels show at once, or none (read, then tested).
-- Switching needs a margin (`visibility_range_end_margin`), or a cell flickers when the player stands at the limit.
+**The second way** merges. All plants, rocks and objects of one cell become one mesh with one material, whatever their
+kind. Every corner of the mesh carries its plant's root, kind and random number (`CUSTOM0`), so the vertex shader can
+still sway, bend, thin out and exchange each plant by itself. That makes 437 batches. The table is for the most
+expensive of six viewpoints, picture and shadows together (measured on the final forest):
+
+| Quality | Draw calls before | After | Triangles before | After |
+|---|---|---|---|---|
+| Low | 705 | 231 | 1,317,000 | 579,000 |
+| Medium (default) | 1,064 | 303 | 2,338,000 | 861,000 |
+| High | 1,346 | 460 | 3,338,000 | 1,516,000 |
+
+What each measure does, on Medium:
+
+| Measure | Effect |
+|---|---|
+| Far trees are part of the merged piece they stand in | One draw call for oaks, pines and birches together |
+| Detailed trees are one list per model, refilled with those that are near and in view | 10 draw calls for all of them |
+| Only the simple version of a tree casts a shadow (about 450 triangles, not 3,000 to 4,600) | Tree shadows: 130,000 triangles, before 704,000 |
+| A third, rougher version of each tree beyond 75 m, made when the game loads | About 100,000 triangles less in open views |
+| Two shadow cascades over 65 m, not four over 80 m | Everything is drawn into fewer shadow pictures |
+| Ground cover never casts shadows; presets thin it out in the shader | 33 draw calls, before 170 |
+| Ground at half resolution beyond 50 m; a piece casts a shadow only if a side faces away from the sun | Ground shadow draws from 60 to 7 |
+
+Tried and rejected: cells of 12.5 m for trees (100 more draw calls for 5 % fewer triangles), and smoother leaf edges
+through `ALPHA_ANTIALIASING_EDGE` (draws every leaf twice and came no closer to a picture with four times the pixels).
+
+**The engine's triangle count was wrong.** For a `MultiMesh` whose mesh has the detail levels that Godot makes at
+import, Godot 4.8 adds the triangles of one copy and not of all (read, then measured). Our round-1 numbers were 2.2
+to 2.4 times too low, and so were the goals we derived from them: 350,000, 650,000 and 1,000,000 triangles. All goals
+for draw calls are met; those for triangles are not, and were dropped. Getting there would need simple trees closer
+than 25 m, which one would see. The frame rate on the Mac decides whether more is needed. For a true count, build the
+mesh again without such levels (`ArrayMesh.add_surface_from_arrays`).
+
+For comparison: demo 03 draws the same forest in the browser with one batch per model for the whole map, refilled when
+the visible plants change: 97 draw calls and 853,000 triangles at its start point on its medium level (its own
+measurement; the viewpoint differs).
+
+**Details that cost us time**
+
+- The distance limit of a batch is measured to the *centre of its box*. All levels of detail of one cell must share the
+  same box (`custom_aabb`), or two levels show at once, or none (read, then tested).
 - Godot's own automatic level of detail has to be switched off for leaf cards.
-- One material shared by several models in a file is one object after import. A distance set for the fern then also
-  applies to the grass. Copy the material per model.
+- One material shared by several models in a file is one object after import. A setting made for the fern then also
+  applies to the grass.
 - The smaller copies of a leaf texture lose thin leaves. They are rebuilt so that the visible share stays the same
   (`Image.generate_mipmaps` with its alpha options).
+- Plants make room in the direction from the player to the plant's *root*. Computed for each corner by itself, a
+  flower beside the player was stretched to several times its size (seen).
+- Leaves closer than 1.2 m to the camera dissolve in a pattern of dots, so that a camera inside a tree crown sees out.
 
 **Leaves lit from both sides.** The models' normals (the directions that decide the light) point out of the tree crown
 on both sides of each leaf card. Godot turns them round on the back side, and the pine becomes nearly black (seen).
@@ -291,25 +378,6 @@ shader parameters (`[shader_globals]` in `project.godot`) tell all plants the ti
 player's feet and the last two swings. Nothing is computed per plant on the processor. The clock is our own and not
 the shader's `TIME`, because `TIME` stands still when nothing is drawn, and pictures would not repeat.
 
-**The draw-call problem.** The level has 1,124 batches, and every batch that casts a shadow is drawn again for each
-shadow cascade. At the start point, shadows included (measured in round 1 with an almost final forest of 11,739
-things; "Low", "Medium" and "High" are the quality levels of key G):
-
-| Quality | Draw calls | Triangles |
-|---|---|---|
-| Low | 621 | 559,000 |
-| Medium | 967 | 939,000 |
-| High | 1,241 | 1,231,000 |
-
-The triangle count is moderate; the number of draw calls is high for what it shows (judged). Demo 03 draws the same
-forest in the browser with one batch per model for the whole map, refilled when the visible plants change: at most 91
-draw calls and 867,000 triangles on its medium level, at the viewpoints measured there. Cells looked like the obvious
-choice because Godot can skip them by itself. They multiply: 20 models, their levels of detail, 64 or 256 cells, and
-up to four cascades.
-<!-- FINAL: before/after table from 04-world-budget.notes.md, with one line per measure and what was rejected -->
-Round 2 is working on this. The ideas under test: simple trees for shadows, far trees and rocks merged into larger
-pieces, and ground cover merged per cell.
-
 ### 3.6 Water, sky and light
 
 - **Water depth comes from the height data,** stored in a small texture, not from what is drawn behind the surface.
@@ -319,13 +387,17 @@ pieces, and ground cover merged per cell.
 - **The sky does most of the lighting.** It lights the shadows and is what metal reflects (`ambient_light_source` and
   `reflected_light_source` set to the sky).
 - **Steel shows its surroundings.** Under a strongly blue sky it turns blue; without anything to reflect it turns
-  black (seen). The cure is in the sky and the lights, never in the steel's texture. In addition the camera carries a
-  weak light that reaches only the warrior: his meshes are on their own render layer, so ground and trees do not
-  change.
-  <!-- FINAL: strength of the fill light and the test with metal balls, from the notes 04 and 06 -->
+  black (seen). The cure is in the sky and the lights, never in the steel's texture. Test balls of polished and rough
+  steel showed sky and sun correctly from the first picture on, in the open and in shade, so the sky was not at fault.
+- **A light for the warrior only.** The camera carries a weak, warm light without shadows (0.4 against the sun's 1.9).
+  It reaches only render layer 2, where the warrior's meshes are. Compared pixel by pixel, nothing outside his outline
+  changes (measured). Of 0, 0.3, 0.5 and 0.8, the middle two looked natural and 0.8 flat (seen).
 - **Fog needs its formula written down.** The same density gives 10 % haze at 50 m with one common formula and 28 %
-  with another (calculated in demo 03). The map file said only "exponential".
-  <!-- FINAL: which formula both demos use now, from 04-world-budget.notes.md -->
+  with another (calculated in demo 03). The map file said only "exponential". Now both demos use
+  `1 - e^(-0.0065 x metres)`: 23 % at 40 m, 48 % at 100 m (`FOG_MODE_EXPONENTIAL` in Godot).
+- **The same formula is not the same look.** With equal fog our distant trees still looked more washed out than those of
+  demo 03, because tone map and sky light differ. We left the shared density alone and dimmed the fog's colour
+  (`fog_light_energy` @FOG@), by eye, against demo 03's pictures.
 - **Shadow settings are per quality level.** The coarse shadows of Low drew faint stripes on open ground (seen) until
   Low got its own offset (`shadow_bias`, `shadow_normal_bias`).
 
@@ -342,14 +414,18 @@ The arm gets shorter when something is in the way. That sentence hides most of t
 - **The camera follows the drawn body,** not the physics body, and follows height slowly in the air, so that a jump
   moves the warrior and not the picture.
 - **After 1.5 s without input it turns behind a running player,** at no more than 38 degrees per second. Its speed
-  changes by at most 2.4 degrees per second from one frame to the next (measured), so there is no jerk in the data.
+  changes by at most 2 degrees per second from one frame to the next (measured), so there is no jerk in the data.
 - **The first click only captures the pointer** and must not swing the sword. Godot asks the last node of the scene
   first about a click, so the camera stands after the player in the scene.
-- **On a Mac, Ctrl+click is a right click** (read in the engine source). Ctrl means "walk" here, so the game accepts
-  it.
+- **On a Mac, Ctrl+click is a right click** (read in the engine source). The game accepts it as a swing.
+- **A second view over the shoulder** (key V) puts the warrior 0.35 m to the left of the middle, so that the sword and
+  the thing he fights are both in view. Near a wall the shift shrinks by itself.
+- **With a wall right behind,** the camera rises, looks down a little, and the warrior becomes 65 % see-through. Godot's
+  `transparency` property is no use here: legs and visor shine through skirt and helmet, because the parts of one
+  model are not sorted. A pattern of dots keeps the depth right (`distance_fade_mode` set to pixel dither, driven by
+  script).
 
-In 9,120 test frames at 19 places the camera was never inside anything (measured).
-<!-- FINAL: the shoulder view (V) and the fading near walls, from 06-player-camera-polish.notes.md -->
+In 9,120 test frames for each view, at 19 places, the camera was never inside anything (measured).
 
 ## 4. Authoring Godot as text, part two
 
@@ -357,9 +433,8 @@ These points add to [section 4 of demo 01's
 document](../../01-solar-system/docs/research-engine.md#4-authoring-godot-as-text).
 
 - **Tiny scene files are enough, also for a larger game.** The main scene has five nodes and no settings. Ground,
-  1,124 plant batches, materials, colliders, the animation graph and the display are built when the game starts. In
-  round 1 this took about 1.1 s for the forest under good conditions and up to 32 s on the overloaded machine
-  (measured).
+  plants, materials, colliders, the animation graph and the display are built when the game starts. For the forest that
+  takes 3 to 4 s on our busy machine without drawing (measured).
 - **Named classes need an import run.** After adding a script with `class_name`, run `--import`, or other scripts
   report it as "not declared". Several workers in one project take turns with it through a lock file.
 - **A file whose import failed once stays broken,** even after the file is repaired, until its `.import` file is
@@ -367,7 +442,9 @@ document](../../01-solar-system/docs/research-engine.md#4-authoring-godot-as-tex
   rename.
 - **File names decide what runs.** `run_checks.sh` starts every `tests/test_*.gd`. Helpers must be named differently.
 - **One test project can borrow another.** To test with the real forest before it was delivered, we made a folder with
-  links to the live code and its own copy of the forest. Godot follows the links.
+  links to the live code and its own copy of the forest. Godot follows the links. Two limits: its import also rewrites
+  `.import` files behind the links, and a long picture run breaks when somebody edits the code meanwhile. For those,
+  copy the project.
 - **The printed class reference has no explanations.** `godot --doctool` writes names, types and defaults. In our copy
   all 13,110 description fields are empty (measured). The full text is in the engine's repository under
   `doc/classes/`, at the tag `4.8-stable`. It would have told us at once what `cast_motion` ignores.
@@ -399,6 +476,14 @@ repeated.
 | A repaired model still does not load | An invalid `.import` file | Delete it, import again | Planted fault |
 | A moving body is missing from the first picture after a pause in drawing | Smoothing still starts at the old place | Throw one frame away | Pictures |
 | Strips of "every second frame" show every frame | A mistake in our own capture code | Check the camera before judging the animation | Pictures |
+| The game freezes for good, only when it is drawn | A worker thread asks the rendering server, which waits for the main thread | Fetch such data on the main thread | Drawn run |
+| A white blot with a black dot in the sword's trail | `pow()` of a number just below 0 is not a number, and glow spreads that one pixel | Clamp before `pow`, `sqrt`, `log` | Pictures |
+| Legs show through the skirt when the warrior fades | `transparency` does not sort the parts of a model | Dither pattern | Pictures |
+| "Undrawn" waiting is as slow as drawing | A mesh uploaded while the render loop is off costs a whole frame's time (404 instead of 5 ms) | Skip the trail, or keep the wait short | Timing |
+| A camera placed by a test shows the old view | Physics interpolation moves it there slowly | `reset_physics_interpolation()` | Pictures |
+| Physics times that never change | `Performance.TIME_PHYSICS_PROCESS` is refreshed once per second | Read the clock around the call | Measuring |
+| A text box 3,559 pixels high | An `autowrap` label before its first layout | Break the lines in code | Test |
+| A sword in the list of warriors | It lies in the same folder | Skip models without clips | Test |
 | A test fails now and then with a Jolt warning about its job system | Not known; seen under load, and the results are the same | Ignore exactly that line | Repeated runs |
 
 One correction to demo 01: headless runs *do* report a syntax error in a shader in 4.8, as soon as a material uses it.
@@ -415,12 +500,12 @@ Faults in later stages still need a drawn run.
   frames and the number of changes of direction. A camera that arrives correctly may have shaken on the way.
 - **Random play.** For four minutes of game time a script runs, turns, jumps and swings at random, always in the same
   way. It counts what must never happen: falling through the ground, a camera inside something, standing still for
-  long. It covered 822 m in the test forest and 964 m in the arena without one of these (measured, after the repair
+  long. In the final forest it covered @ROAM@ (measured, after the repair
   below).
 - **Strips and contact sheets.** Several moments side by side show pose, trail and framing at a glance. The
-  warrior's tour makes 466 pictures and 45 sheets.
+  tour of the six figures makes @CHARPICS@ pictures.
 - **Not drawing while waiting.** `RenderingServer.render_loop_enabled = false` lets the game run on without pictures.
-  This was the largest saving of time in two of the three reports.
+  This was the largest saving of time in two of the three reports of round 1.
 - **Planted faults.** Broken files, missing bones, a shader error, a camera on the wrong position, no water barrier:
   each was noticed by at least one check.
 
@@ -429,39 +514,49 @@ Faults in later stages still need a drawn run.
 | Caught by numbers, invisible in pictures | Caught by pictures, passed by all tests |
 |---|---|
 | A river spot with only 1 way out in 8. All planned water tests had passed; random play found it | The swing trail is a thin line from behind |
-| The "jog" that runs at 5.8 m/s | The debug panel covered the controls list, because the test level reported fewer facts than the forest |
-| Drawn and solid ground up to 28 cm apart | Water like a swimming pool; stripes in the shadows |
+| The "jog" that runs at 5.8 m/s | The freeze described in section 3.2, and the white blot of the trail |
+| A triangle count that is too low | The debug panel covered the controls list, because the test level reported fewer facts than the forest |
+| Drawn and solid ground up to 28 cm apart | Smears on steep rock; a stretched flower |
+| A label of 3,559 pixels | Water like a swimming pool; stripes in the shadows |
 | Feet sliding between two gaits | Black back sides of leaves |
 
 The debug panel holds a general lesson: **friendly test data hides faults.** The arena now reports more lines than the
 forest.
 
-**What it costs.** Under load a picture takes up to a minute or more, and the player's tour of the forest took about
-15 minutes. All three workers named waiting for pictures as a main use of their time.
+**What it costs.** Under load a picture takes up to a minute or more. The final run of all four picture tours took
+@TOURTIME@. Every worker named waiting for pictures as a main use of time.
 
 **What only a Mac can answer:** speed, smoothness, Metal, Retina text, the trackpad, and whether any of it is fun.
 
 ### Manual test on the Mac
 
-<!-- FINAL: replace with the updated list from 06-player-camera-polish.notes.md -->
-From the player worker's report, round 1. Note "too fast", "too slow" or "fine", or yes or no.
+Note "too fast", "too slow" or "fine", or yes or no.
 
-1. Start the game. Is the text readable? Does the first click hide the pointer without swinging the sword?
-2. Move one finger on the trackpad, or the mouse. Is the turning speed right? Try `[` and `]`: which number feels
-   right?
+1. Start the game. Is the text readable, and does a click hide the pointer without swinging the sword?
+2. Move one finger on the trackpad, or the mouse. Is the turning speed right? Try `[` and `]`; which number feels right?
 3. Hold W. Does the warrior start and stop briskly, without sliding feet?
-4. Add Shift, then Ctrl instead. Are sprint and walk the right speed?
-5. While running, change from W to S. Is the turn natural or sluggish?
-6. Tap Space, then hold it. Are the two heights clearly different? Does the fall feel heavy enough?
-7. Walk up to a post and click. Does the hit feel like a hit? Too much, too little?
-8. Click quickly several times. Do the swings follow as you expect? Press T and repeat: which style do you prefer?
-9. Hold Ctrl and click. Does the warrior swing?
-10. Run through the trees for a minute without touching the trackpad. Is the camera's own turning pleasant? Does it
-    ever jump?
-11. Scroll with two fingers, and pinch. Is zooming too fast, too slow or fine?
-12. Walk into the river, along the deep edge, and jump off the bridge. Did you ever get stuck?
-13. Press Esc, click again, then Cmd+Tab away and back. Is the pointer free when it should be? Press I and send a
+4. Hold W, add Shift, let go of it, then press X. Are sprint (5.9), jog (3.5) and walk (1.4 m/s) the right speeds? Is X
+   easy to reach?
+5. While running, switch from W to S. Is the turn-around natural or sluggish?
+6. Tap Space, then hold it. Are the two heights clearly different, and does the fall feel heavy enough?
+7. Press V twice. Which view do you prefer for walking, and which for fighting?
+8. Walk up to a post and click. Does the hit feel like a hit (short stop, small shake)? Too much, too little?
+9. Click twice quickly. Does the second cut follow smoothly from the first? Press T and repeat: which style do you
+   prefer?
+10. Run through the trees for a minute without touching the trackpad. Is the camera's own turning pleasant? Do you slip
+    past trunks, or stick to them?
+11. Stand with your back to a big rock or trunk and turn round. Is it clear where you are while the warrior is drawn
+    see-through?
+12. Two-finger scroll and pinch. Is zooming too fast, too slow or fine?
+13. Run into the deep river, jump at it, wade through the ford in the east, cross the bridge and jump off it. Did you
+    ever get stuck?
+14. Press C through all warriors. Can you read who made each one before the text goes? Does each run without sliding
+    feet?
+15. Press Esc, click again, then Cmd+Tab away and back. Is the pointer free when it should be? Press I and send a
     screenshot.
+
+For the frame rate: start point, full screen, wait ten seconds, note "FPS" and "slowest" under I. Repeat with Low and High
+(key G). Does the first minute stutter, and does it still at the second start?
 
 The values that will most likely change are at the top of [`player.gd`](../scripts/player/player.gd) and
 [`follow_camera.gd`](../scripts/camera/follow_camera.gd), each with its unit.
@@ -477,12 +572,27 @@ times say nothing about a Mac, and on a shared machine even their proportions ar
 took about 90 % of the software time, a cost that no count of triangles shows. Counts are still useful: they are
 exact, they repeat, and they show which change helped. Godot reports them per picture and separately for the shadows
 (`RenderingServer.viewport_get_render_info()`).
+Check the counter itself on a scene you can count by hand: ours was wrong for copied meshes (section 3.5). At the start
+point on Medium the game draws @DRAWS@ (measured; key I shows the same numbers).
 
-**What the quality levels change:** the reach and sharpness of shadows and their number of cascades, soft darkening in
-corners (off on Low), edge smoothing (2 or 4 samples per pixel), the largest number of pixels the scene is computed
-in, the share and reach of ground cover, and the distance at which trees become simpler. The values are one table in
+**What the quality levels change.** The values are one table in
 [`render_quality.gd`](../scripts/world/render_quality.gd).
-<!-- FINAL: check this list against render_quality.gd after round 2 -->
+
+| | Low | Medium | High |
+|---|---|---|---|
+| Shadows reach, in cascades | 40 m, 2 | 65 m, 2 | 100 m, 4 |
+| Width of the shadow picture | 2,048 | 4,096 | 8,192 |
+| Soft darkening in corners (SSAO) | off | on | on |
+| Edge smoothing, samples per pixel | 2 | 4 | 4 |
+| Largest size the scene is computed in | 1.3 megapixels | 2.6 | 6.0 |
+| Share of the ground cover, factor on its distance | 45 %, 0.7 | 80 %, 1.0 | 100 %, 1.3 |
+| Factor on the distance of detailed trees | 0.75 | 1.0 | 1.4 |
+| Roughest trees from | 45 m | 75 m | 110 m |
+| Ground at half resolution from | 35 m | 50 m | 75 m |
+| Small rocks cast shadows | no | yes | yes |
+
+The picture is never computed in less than half of the window's width and height. [All three side by
+side](screenshots/quality_presets.jpg).
 
 ## 8. Next time
 
@@ -490,21 +600,25 @@ In order of expected gain.
 
 1. **Send an early version to the Mac.** This was also the first lesson of demo 01, and we again worked without it.
    Feel and frame rate are the largest open risks, and both would have steered the work.
-2. **Set a budget for draw calls before writing the level loader.** The loader was correct and tested before anyone
-   asked how many orders it sends. Now one worker's second round goes into rebuilding it.
+2. **Set a budget for draw calls before writing the level loader,** and count by hand once. The loader was correct and
+   tested before anyone asked how many orders it sends, and one worker's second round went into rebuilding it. Its
+   goals then came from a counter that was wrong.
 3. **Measure the first real asset before fixing rules about it.** The first clips existed when the contract was handed
    out. Measuring them would have shown that the "jog" is a run, before the player's speed was tied to it.
-4. **Take the first pictures from the player's camera.** The side view flattered the swing.
+4. **Take the first pictures from the player's camera,** and run every change that uses threads once with a window. The
+   side view flattered the swing, and headless tests passed a game that froze.
 5. **Keep the stand-ins with known truth.** The wooden figure showed that our first way of measuring speed was
    3 to 5 % off.
-6. **Give every level a random run** as part of the normal checks, not as a script one has to remember.
+6. **Give every level a random run** as part of the normal checks. Ours are still scripts one has to remember, although
+   each takes less than a minute.
 7. **Let one shared file name formulas, not adjectives:** which fog, which diagonal, which point of the
-   sword (two of our documents said "grip" and "guard" for the same one).
+   sword (two of our documents said "grip" and "guard" for the same one). And make paces, sizes and colours targets that
+   each side fits its material to, not values read from whatever file arrives.
 8. **Agree on names for scripts and processes when agents share a machine.** A worker stopped other teams' jobs by a
    common script name. Now jobs are stopped by number only.
 
 **For the engine choice:** what [demo 01's questions](../../01-solar-system/docs/research-engine.md#8-next-time) ask
-for also held for a character game (building for the Mac is not yet tried here). The animation system can be used
+for also held for a character game (the Mac app is built by another team and is not covered here). The animation system can be used
 entirely from code. The price: several surprising behaviours are explained only in the engine's source.
 
 ## 9. Open questions
@@ -512,11 +626,13 @@ entirely from code. The price: several surprising behaviours are explained only 
 - How many frames per second do the three quality levels reach on the MacBook, at Retina resolution?
 - Are the draw calls or the pixels the limit there? The answer decides what to simplify next.
 - Is there a stall at the first swing, the first splash or the first warrior change, when Metal prepares shaders? The
-  trail is drawn once invisibly to avoid this; not verified.
+  trail is drawn once invisibly to avoid this; not verified. Do the first seconds stutter while the other warriors are
+  prepared?
 - Do legs, sword and trail look smooth at 120 pictures per second?
 - Do leaves, grass and the distant level-of-detail changes flicker in motion?
 - Are 1.4, 3.5 and 5.9 m/s good paces for this map, and does the warrior turn and stop as a player expects?
 - Is the centred camera right, or should the shoulder view be the default?
-- Does Ctrl for "walk" collide with macOS shortcuts (Ctrl+arrow, Ctrl+Space)?
+- Is X a good key for walking? We left Ctrl because macOS uses it with the arrows and Space (general knowledge).
+- Is about 230 MB of warrior textures acceptable, or should they be imported compressed?
 - Would placing the feet on slopes by calculation (inverse kinematics) be worth it? Godot has tools for it; we did not
   try them.

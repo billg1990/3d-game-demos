@@ -38,7 +38,8 @@ export function installSight({ width, height }) {
         const m = mesh.instanceMatrix.array;
         if (Math.hypot(m[o + 12] - target.position.x, m[o + 14] - target.position.z) < 0.05) {
           mesh.geometry.computeBoundingSphere();
-          return { ...target, mesh, slot, radius: mesh.geometry.boundingSphere.radius };
+          const size = Math.hypot(m[o], m[o + 1], m[o + 2]); // the game hangs larger plates further away
+          return { ...target, mesh, slot, radius: size * mesh.geometry.boundingSphere.radius };
         }
       }
     }
@@ -81,7 +82,7 @@ export function installSight({ width, height }) {
     const matrices = mesh.instanceMatrix.array;
     const place = matrices.slice(slot * 16, slot * 16 + 16);
     const material = mesh.material.clone();
-    material.map = material.roughnessMap = material.metalnessMap = null;
+    material.map = material.roughnessMap = material.metalnessMap = material.emissiveMap = null;
     material.color.setRGB(0, 0, 0);
     material.metalness = 0;
     material.roughness = 1;

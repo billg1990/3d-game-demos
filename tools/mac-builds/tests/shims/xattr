@@ -1,0 +1,5 @@
+#!/bin/bash
+# Stand-in for macOS xattr: records the call and fails like the real one when no file carries the mark.
+echo "xattr $*" >> "$SHIM_LOG"
+echo "xattr: No such xattr: com.apple.quarantine" >&2
+exit 1

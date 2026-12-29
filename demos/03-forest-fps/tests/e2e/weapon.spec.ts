@@ -39,7 +39,16 @@ interface WeaponApi {
   aimAt(goal: string | Vec3Like): { distance: number };
   probe(): RayHit | null;
   findSurface(surface: SurfaceKind, minDistance?: number, minPitch?: number): RayHit | null;
-  targets(): Array<{ id: string; kind: TargetKind; yaw: number; centre: Vec3Like; angle: number }>;
+  targets(): Array<{
+    id: string;
+    kind: TargetKind;
+    position: Vec3Like;
+    yaw: number;
+    scale: number;
+    centre: Vec3Like;
+    angle: number;
+    hits: number;
+  }>;
   counts(): {
     marks: number;
     marksOnTargets: number[];
@@ -180,6 +189,47 @@ for (const params of ['quality=low', 'quality=low&noassets=1']) {
     expect(errors).toEqual([]);
   });
 }
+
+test('targets far from the start are larger, and are hit where they are drawn', async ({ page }) => {
+  await openGame(page);
+  const spawn = (await snapshot(page)).player.position;
+  await start(page);
+  const targets = await page.evaluate(() => window.rifle!.targets());
+  for (const { position, scale, id } of targets) {
+    const distance = Math.hypot(position.x - spawn.x, position.z - spawn.z);
+    expect(scale, id).toBeCloseTo(Math.min(Math.max(distance / 32, 1), 1.8), 6);
+  }
+  // Every map we have hangs at least one gong further out than 32 m.
+  const gongs = targets.filter(({ kind }) => kind === 'gong').sort((a, b) => b.scale - a.scale);
+  const gong = gongs[0]!;
+  expect(gong.scale).toBeGreaterThan(1.1);
+
+  const radius = 0.25 * gong.scale;
+  const shootBeside = (metres: number) =>
+    page.evaluate(
+      ([{ id, centre, yaw }, side]) => {
+        const fps = window.__fps!;
+        const rifle = window.rifle!;
+        const index = rifle.targets().findIndex((target) => target.id === id);
+        const [ax, az] = [Math.sin(yaw), Math.cos(yaw)];
+        fps.setPose({ x: centre.x + ax * 5, y: centre.y, z: centre.z + az * 5, yaw: 0, pitch: 0 });
+        fps.setInput('ads', true);
+        fps.step(1200); // the steel comes to rest, the aim settles
+        rifle.aimAt({ x: centre.x + az * side, y: centre.y, z: centre.z - ax * side });
+        fps.setInput('fire', true);
+        fps.step(1);
+        fps.setInput('fire', false);
+        fps.step(5);
+        return { hits: rifle.targets()[index]!.hits, marks: rifle.counts().marksOnTargets[index]! };
+      },
+      [gong, metres] as const,
+    );
+  // The first shot is where a gong of plain size would be missed as soon as it is 1.1 times as large.
+  expect(await shootBeside(radius * 0.93)).toEqual({ hits: 1, marks: 1 });
+  expect(await shootBeside(-radius * 0.93)).toEqual({ hits: 2, marks: 2 });
+  expect(await shootBeside(radius * 1.08)).toEqual({ hits: 2, marks: 2 });
+  expect(await problems(page)).toEqual([]);
+});
 
 test('aiming puts the dot in the middle, and aimed shots move every kind of target', async ({ page }) => {
   await start(page);

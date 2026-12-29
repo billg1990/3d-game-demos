@@ -191,15 +191,16 @@ export const IMPACT_SOUNDS = {
   },
   /**
    * 50 cm of 12 mm steel on chains. The lowest mode of such a plate is about
-   * 5.25 * thickness / (2 PI radius^2) * 1540 m/s = 250 Hz.
+   * 5.25 * thickness / (2 PI radius^2) * 1540 m/s = 250 Hz. A larger one rings lower; by the root of its
+   * size only, because laptop speakers have little below 200 Hz.
    */
   'target.gong': {
     category: 'target',
     db: 4,
     echo: 0.35,
-    render(p, { intensity }) {
+    render(p, { intensity, size = 1 }) {
       const strike = 0.35 + 0.65 * intensity;
-      const modes = plateModes(250, 2.4, intensity);
+      const modes = plateModes(250 / Math.sqrt(size), 2.4, intensity);
       p.ring(modes, { level: 0.36 * strike });
       // No plate is perfectly even: its lowest modes come in pairs that beat slowly.
       p.ring(

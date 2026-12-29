@@ -36,13 +36,13 @@ catalogue.json     every model: file, node names, planned size, triangle budget,
 requirements.txt   exact versions of the Python packages
 checksums.sha256   checksums of the finished kit
 sample/            makes the tiny test map in shared/forest-kit/sample/
-previews/          pictures for people; no game reads them (level_view_*.jpg may be older than the map: check their date)
+previews/          pictures for people; no game reads them. INDEX.md says what each shows and whether it shows the final kit
 alternatives/      free model packs and a tree generator that were compared with ours (none of it ships)
 ```
 
 All preview pictures need Blender. It runs as a Python package (`bpy`), so no Blender window or installation is
-involved. `MANIFEST.md` says that Blender is used only for previews. That is not right for `rocks.glb` and
-`props.glb`: their builder shapes them with `bpy` and writes them with Blender's own exporter.
+involved. Blender is not only for pictures: the builder of `rocks.glb` and `props.glb` shapes them with `bpy` and
+writes them with Blender's own exporter.
 
 ## Set-up
 
@@ -119,6 +119,12 @@ The views of the finished map are rendered separately, with the real models:
 $PY tools/forest-kit/forestgen/blender_scene.py --map shared/forest-kit --out /tmp/try/pictures --models --samples 12 spawn_eye
 ```
 
+The 12 reference pictures `previews/level_view_<name>.jpg` were made this way (1600x900, 16 samples, 3 to 9 minutes
+each on the busy machine). `build_level.py --views all` (or `--views spawn_eye bridge_eye`) renders them again with
+the same settings **into `previews/`, replacing the present ones** (it needs the whole kit, models and textures,
+in the `--out` folder). Without `--models` the tool draws stand-in shapes
+and names its pictures `level_standin_<name>.jpg`, so a quick look can never replace a reference picture.
+
 ## Check
 
 ```
@@ -130,13 +136,17 @@ $PY tools/forest-kit/sync_kit.py --check                         # do both demos
 On 29 December 2026 all three passed on the finished kit. The last line of the map check was:
 
 ```
-RESULT: all checks passed
+RESULT: all checks passed; 2 warning(s): larger rocks sit on the ground all round; small rocks sit on the ground all round
 ```
+
+A line starting with `WARN` names a weakness that does not make the map invalid. The two warnings are the rocks
+described under "Known limits".
 
 **What the map check refuses.** A map is not accepted if, among other things,
 
 - a field is missing, has the wrong form, or a file has the wrong length;
-- an object floats or is buried by more than 2 mm, or a tree stands on ground steeper than 30 degrees, near water, on
+- an object's stored height differs from the ground under its centre by more than 2 mm (the centre only: see the
+  rocks under "Known limits"), or a tree stands on ground steeper than 30 degrees, near water, on
   a trail, or closer than 2.4 m to another trunk;
 - less than 85 % of the playable area can be reached on foot, a trail, target or landmark cannot be reached, or the
   north bank can be reached without the bridge or the ford;
@@ -237,6 +247,18 @@ Inside this folder, `plantgen/glb.py` began as a copy of `treegen/glb.py`. The t
 
 - Nobody has seen the kit on a real graphics chip. All pictures come from software renderers, and there is no frame
   rate.
+- **Some rocks on steep ground hang in the air on their downhill side.** The level builder gives a rock the ground
+  height under its centre, and a rock reaches only 0.2 to 0.3 m below that. Measured from the meshes, 28 of the 72
+  larger rocks (`rock_a`, `rock_b`, `rock_c`) leave more than 5 cm open under one side, and 11 of them more than
+  50 cm; the worst is 1.17 m at x 43.0, z -51.6. Ten of the 11 stand on the sides of the outcrop, where a player
+  walking around its foot sees a flat dark underside. It was found when both games were already in their final pass
+  on this kit, so the kit was left as it is. The map check prints a warning for it (`check_rocks` in
+  [`forestgen/validate.py`](forestgen/validate.py)). **How to fix it at the next build:** in `big_rock` and the
+  small-rock loop of [`forestgen/placement.py`](forestgen/placement.py), sample the ground on a ring at about 0.7 of
+  the rock's radius and refuse the place if it drops more than the rock's depth below the centre (the depth is
+  `-bounds.min_y_m` times the scale; `forestgen/measure.py` reads it from the file). Or set the rock lower by the
+  drop and note in `map.schema.md` section 7.1 that rocks, like the bridge, are not at ground height. Then turn the
+  warning into a failure. This changes `map.json` only, but both games must get the new file.
 - Pines are the weakest models close up: from below, the boughs look like large feathers. There is only one birch.
 - From high above, the ridge at the edge is visibly square. From inside, trees hide it.
 - Stepping stones, small stones, the log's branch stubs and the stump's root tips have no colliders.

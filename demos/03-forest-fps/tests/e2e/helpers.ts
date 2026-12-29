@@ -46,6 +46,52 @@ export async function openGame(page: Page, params = 'quality=low'): Promise<void
   expect(state).toBe('ready');
 }
 
+export interface LevelFrames {
+  quality: string;
+  notice: string;
+  /** Pictures of the page in a row that showed this. */
+  frames: number;
+}
+
+/**
+ * Writes down, for every picture the browser paints, the graphics level in use and the notice about changing
+ * it. Call it before the page is opened; the result is a function that returns what was seen so far.
+ */
+export async function watchLevels(page: Page): Promise<() => Promise<LevelFrames[]>> {
+  await page.addInitScript(() => {
+    const seen: LevelFrames[] = [];
+    Object.assign(window, { levelsSeen: seen });
+    const look = (): void => {
+      // Registered before the game's own callback: this sees the page as it was painted last.
+      requestAnimationFrame(look);
+      if (['loading', undefined].includes(document.body?.dataset.state)) return;
+      const { quality } = window.__fps!.snapshot().settings;
+      const notice = document.querySelector('.changing')?.textContent ?? '';
+      const last = seen.at(-1);
+      if (last?.quality === quality && last.notice === notice) last.frames += 1;
+      else seen.push({ quality, notice, frames: 1 });
+    };
+    requestAnimationFrame(look);
+  });
+  return () => page.evaluate(() => (window as unknown as { levelsSeen: LevelFrames[] }).levelsSeen);
+}
+
+/** What `watchLevels` must have seen when the level went from one to the next, always with the notice first. */
+export function expectAnnouncedChanges(seen: readonly LevelFrames[], levels: readonly string[]): void {
+  const notice = 'Changing graphics...';
+  const expected = levels.flatMap((quality, i) => [
+    ...(i > 0 ? [{ quality, notice }] : []), // the slow frame, with the notice still there
+    { quality, notice: '' },
+    ...(i < levels.length - 1 ? [{ quality, notice }] : []), // announced, not yet changed
+  ]);
+  expect(seen.map(({ quality, notice: text }) => ({ quality, notice: text }))).toEqual(expected);
+  seen.forEach(({ quality, notice: text, frames }, i) => {
+    const next = seen[i + 1];
+    if (text && next && next.quality !== quality)
+      expect(frames, 'pictures before the change').toBeGreaterThan(1);
+  });
+}
+
 /** Number of different colours in the game picture itself, without HUD and panels. */
 export async function canvasColours(page: Page): Promise<number> {
   const style = await page.addStyleTag({ content: '#overlay { visibility: hidden; }' });

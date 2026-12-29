@@ -1,0 +1,10 @@
+#!/bin/bash
+# Stand-in for macOS ditto: only "ditto -x -k <zip> <folder>". SHIM_DITTO=broken fails, =nolinks loses the
+# symbolic links (writes them as small files), as some unpackers do.
+echo "ditto $*" >> "$SHIM_LOG"
+if [ $# -ne 4 ] || [ "$1" != -x ] || [ "$2" != -k ]; then echo "ditto: unexpected arguments: $*" >&2; exit 1; fi
+case "${SHIM_DITTO:-}" in
+  broken) echo "ditto: Couldn't read PKZip signature" >&2; exit 1 ;;
+  nolinks) exec /usr/bin/python3 -I -m zipfile -e "$3" "$4" ;;
+esac
+exec "$SHIM_UNZIP" -q -o "$3" -d "$4"

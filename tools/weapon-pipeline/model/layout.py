@@ -7,7 +7,7 @@
              of larger islands; the free places come from one FFT convolution per orientation
 
 Compared with Blender's smart projection and packing on the round-1 model, the atlas went from 46 %
-to 83 % full. The number of islands did not fall (1,921 before, 2,284 now, with more parts).
+to 83 % full. The number of islands did not fall (1,921 before, about 2,200 now, with more parts).
 
 Everything is ordered by index, so the layout is the same in every run.
 """

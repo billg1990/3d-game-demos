@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, type Page, test } from '@playwright/test';
 import type { BenchResult } from '../../src/bench/result';
-import { openGame, snapshot, watchErrors } from './helpers';
+import { expectAnnouncedChanges, openGame, snapshot, watchErrors, watchLevels } from './helpers';
 
 interface BenchExtension {
   stage(): string;
@@ -22,6 +22,7 @@ test('measures, shows the result and lets the player play', async ({ page }) => 
   const printed = page.waitForEvent('console', {
     predicate: (message) => message.text().startsWith('{"kind":"forest-fps-benchmark"'),
   });
+  const levels = await watchLevels(page);
   await openGame(page, SHORT);
   await expect(page.locator('.bench-status')).toContainText(
     /Benchmark, low quality, \d+ s left\. Esc cancels/,
@@ -49,6 +50,10 @@ test('measures, shows the result and lets the player play', async ({ page }) => 
   expect(pass.codeMs.average).toBeGreaterThan(0);
   expect(pass.drawCalls.average).toBeGreaterThan(1);
   expect(pass.triangles.most).toBeGreaterThanOrEqual(pass.triangles.average);
+
+  // Every change of the level was announced: to the measured one, and back to the player's.
+  await expect.poll(async () => (await levels()).at(-1)!.notice, { timeout: 60_000 }).toBe('');
+  expectAnnouncedChanges(await levels(), ['medium', 'low', 'medium']);
 
   // Nothing of the benchmark stays behind.
   expect((await snapshot(page)).settings).toMatchObject({ quality: 'medium', muted: false });

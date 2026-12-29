@@ -10,6 +10,8 @@ export interface SoundRequest {
   /** 0..1, see `SoundParams`. */
   intensity: number;
   foot: 0 | 1;
+  /** See `SoundParams`. */
+  size?: number;
   /** Extra seconds to wait, on top of the time the sound travels. */
   delay: number;
   /** World position; null means "at the player" (no direction, no distance). */
@@ -177,11 +179,11 @@ export function createSoundHandlers(): SoundHandlers {
       }),
     ],
     'weapon:casing': ({ point, surface }) => [request(casingSound(surface), { at: place(point) })],
-    'target:hit': ({ id, kind, point, energy }, { time }) => {
+    'target:hit': ({ id, kind, point, energy, scale = 1 }, { time }) => {
       const at = place(point);
       const intensity = clamp01(energy);
       if (kind === 'spinner') return [request('target.spinner', { at, intensity })];
-      if (kind !== 'plate') return [request('target.gong', { at, intensity })];
+      if (kind !== 'plate') return [request('target.gong', { at, intensity, size: scale })];
       const sounds = [request('target.plate', { at, intensity })];
       const last = plateFell.get(id);
       if (last === undefined || time < last || time - last > PLATE_DOWN_TIME) {

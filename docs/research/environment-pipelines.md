@@ -1,7 +1,8 @@
 # How an AI agent team can build a game environment for two engines
 
-Status: final for the forest of demos 02 and 03, December 2026. The level has never been seen on a real graphics chip:
-every picture and every number here comes from a Linux container without one.
+Status: final for the forest of demos 02 and 03, 29 December 2026; revised the same evening after both games had
+finished their work on the kit. The level has never been seen on a real graphics chip: every picture and every number
+here comes from a Linux container without one.
 
 A team of agents built one small forest level with a river and used it in two games made with different technology: a
 sword game in the Godot engine ([demo 02](../../demos/02-action-rpg)) and a shooter in the browser with the library
@@ -62,14 +63,16 @@ props. The scripts make every file; there is no downloaded model, photo or AI-ge
   from a firing spot and not from the start point, and without leaves. In the game only two of seven were clear from
   the start.
 - **Pines, seen from below, look like feathers** (judged). They are the weakest models.
+- **Rocks hang in the air on the steep sides of one hill** (T, section 4.4). The fault was found after the kit had
+  been frozen for the games, and it ships.
 
 **What it cost.** The first level code was written at 01:18 UTC and the final kit was in both games at 06:44 UTC,
 about five and a half hours, of which about two and a quarter were a pause because of a usage limit. The kit has 25
 files and 10.75 MB. These are clock times on a busy shared machine, not benchmarks. Token cost was not recorded.
 
 **What we would do differently.** Write formulas into the contract instead of names. Load a tiny sample map in both
-engines before anyone makes a real one. Measure what a player sees from the first day. And run it on the owner's Mac
-in the first hour, which has still not happened.
+engines before anyone makes a real one. Measure what a player sees from the first day. Check the whole footprint of a thing, not its centre. And run it on
+the owner's Mac in the first hour, which has still not happened.
 
 ## 2. What was built
 
@@ -102,10 +105,19 @@ The exact list, with checksums and one line for each model, is in the kit's
 [MANIFEST.md](../../shared/forest-kit/MANIFEST.md). How to rebuild or change the kit is in
 [tools/forest-kit/README.md](../../tools/forest-kit/README.md).
 
-The kit also has pictures of its 12 named views, drawn with Blender: `level_view_<name>.jpg` in
-[previews](../../tools/forest-kit/previews). When this document was written (29 December 2026, 07:20 UTC) they still
-showed stand-in shapes and an earlier placement of the trees, and another worker was drawing them again with the real
-models.
+The kit also has pictures of its 12 named views, drawn with Blender from the same files that the games load:
+`level_view_<name>.jpg` in [previews](../../tools/forest-kit/previews), listed in
+[INDEX.md](../../tools/forest-kit/previews/INDEX.md). They show the final kit with its real models, and markers where
+the targets go. They are a third renderer's opinion of the map, useful to compare with a game's screenshot from the
+same view: in the start view every tree, flower group and shadow that was compared stands in the same place as in
+demo 03 (T), while haze, brightness and the colour of shade differ.
+
+![The start view drawn with Blender](../../tools/forest-kit/previews/level_view_spawn_eye.jpg)
+*The start view again, this time drawn by Blender from `map.json` and the kit's models. The four round markers stand
+where the range targets go (section 4.3).*
+
+![The main trail coming down to the bridge](../../tools/forest-kit/previews/level_view_trail_to_bridge.jpg)
+*The main trail coming down to the bridge, drawn by Blender.*
 
 ## 3. One level description for two engines
 
@@ -139,7 +151,7 @@ This is the most useful part of the document. Every row cost somebody time.
 | **16-bit PNG** | Godot reads it as 8-bit; so does a browser's canvas | Small tests by both teams before the contract was final | Raw number file. The PNG stays in the kit for people. (A browser *can* read it with the library `fast-png`) |
 | **`.bin` files in Godot** | An exported game silently lacked the heights | Exported a test pack and looked for the file | `include_filter="*.bin"` in the export settings |
 | **How a square of ground is cut** | Four points make two triangles, and there are two ways to cut them. The contract chose one; Godot's physics engine (Jolt) uses the other. Difference: up to 28 cm on steep ground | 6,000 test rays, drawn ground against solid ground | With the physics engine's cut the two agree within 0.03 mm. The contract no longer prescribes a cut: use the one your collision uses. The two games still differ from each other |
-| **Fog** | "Exponential, density 0.0065" was read as two formulas. Three.js's `FogExp2` squares the value, Godot does not: 10 % or 28 % haze at 50 m, 34 % or 48 % at 100 m | Demo 03 looked clearer than the kit's preview pictures, then the formulas were compared | The contract names it: `1 - exp(-density * distance)`. Demo 03 changes two lines of Three.js's shader. Demo 02 uses neither formula at the moment: its code takes the map's start and end distances (35 and 260 m) instead |
+| **Fog** | "Exponential, density 0.0065" was read as two formulas. Three.js's `FogExp2` squares the value, Godot does not: 10 % or 28 % haze at 50 m, 34 % or 48 % at 100 m | Demo 03 looked clearer than the kit's preview pictures, then the formulas were compared | The contract names it: `1 - exp(-density * distance)`. Demo 03 changes two lines of Three.js's shader; demo 02 uses Godot's exponential fog with the same number. **The same formula still did not give the same picture:** with its other brightness curve and stronger sky light, demo 02 looked hazier, so it dims the fog's colour to 0.7, chosen by eye next to demo 03's picture |
 | **Fog and sky** | Three.js mixes in fog after the brightness curve (*tone mapping*). A line showed between fog and sky | Picture | The sky skips tone mapping too |
 | **Tint map** | "128 means no change" is true for the stored bytes, not after an engine converts them to light values | While building demo 03's ground shader | The rule is a formula on stored bytes |
 | **Backs of leaves** | Our normals point out of the crown on both sides of a leaf. Both engines turn them round on the back. In Godot about half the grass was nearly black | Picture (below) | One line in each game's foliage shader turns them back |
@@ -151,7 +163,7 @@ This is the most useful part of the document. Every row cost somebody time.
 | **Atlas edges** | A texture with many leaves (*atlas*) that repeats drew dotted lines at the edges of cards | Picture in Godot | No repeating, and 5 pixels of free edge |
 | **Shine** | Grass with roughness 0.7 on ground with 0.95 went pale against the sun | Picture | Both 0.95 |
 | **Planned numbers** | `map.json` first held planned triangle counts. Demo 02 tested them against the files: 26 of 219 checks failed, for example grass with 48 planned and 10 real triangles | Automatic test | The level builder now measures the finished files. A planned number is marked `"planned": true` |
-| **Batches by map square** | The contract suggested one batch per model and 25 m square. That means many hundreds of draw calls | Counting in both games | Demo 03 uses one batch per model for the whole map; demo 02 is merging its batches (section 8) |
+| **Batches by map square** | The contract suggested one batch per model and 25 m square. That means many hundreds of draw calls | Counting in both games | Demo 03 uses one batch per model for the whole map; demo 02 merges all plants of a square into one mesh (section 8) |
 | **Targets behind leaves** | Leaves have no colliders, so a line of sight that is free for a bullet can be closed for the eye | Drawing each target from the start (section 4.3) | Cleared lanes, and a tool that measures by drawing |
 | **Half-copied files** | A Godot import that hit a half-written file stayed broken afterwards | Failed import | Files are written under another name and then renamed |
 
@@ -224,8 +236,31 @@ the sun, and faces the player. Drawn again on the final map, 99, 91, 99 and 100 
 The map check now knows the sizes of pines, bushes and reeds as well, and it agrees on all four. It still cannot see
 the crowns of oaks and birches.
 
-One problem is left. At 38 and 57 m the plates cover only 44 and 18 pixels in a window of 1280 x 720, below the tool's
-limit of 60. That is the size of the plate, not of the level, and each game decides it.
+One problem was left to the games. At 38 and 57 m the plates covered only 44 and 18 pixels in a window of 1280 x 720,
+below the tool's limit of 60. That is the size of the plate, not of the level. Demo 03 now enlarges far plates, up to
+1.8 times.
+
+### 4.4 The rocks that hang in the air
+
+The last fault was found after the kit was frozen, and it is still in it. On the steep sides of the rocky hill in the
+north-east, rocks stick out of the slope like shelves: one sees a flat dark underside.
+
+- **The numbers (T).** Of the 72 larger rocks, 28 leave more than 5 cm open under their downhill side, and 11 of them
+  more than half a metre. The worst gap is 1.17 m. Ten of the 11 stand on that one hill.
+- **The cause.** The level builder gives every thing the ground height under its *centre*. The rock models reach only
+  20 to 28 cm below that. On flat ground that is plenty; on a slope of 35 degrees the ground 1.4 m downhill
+  of the centre, where the edge of the largest rock is, lies a metre lower.
+- **Why nothing caught it.** The map check tested "no thing floats" at the centre too, so it passed, and it passed
+  honestly for trees, whose trunks are thin. The 12 reference views do not look at the foot of that hill. The worker
+  who drew the final pictures also tested every placed thing by numbers, with 30 lines that compare each rock's
+  lowest rim with the ground, and then confirmed the result with a close-up.
+- **Why it ships.** Both games were in their final pass on the frozen files. The fault is cosmetic, and a player sees
+  it only when walking around the foot of that hill. The map check now prints a warning for it, and the kit's
+  [README](../../tools/forest-kit/README.md) describes the repair: refuse a rock place where the ground drops more
+  than the rock's depth inside its radius.
+
+This is the target story again in a smaller form: a rule that was tested at a point, and a fault that lives at the
+edge.
 
 ## 5. Models made by code
 
@@ -339,16 +374,31 @@ Nobody has compared those copies with the originals.
 crowns are nearly black in the shade.*
 
 **Is a library better?** The worker who tested the packs called the MegaKit's rocks, fern and bushes "clearly better
-than scripts are likely to reach". That was a guess about our kit, which was not finished then. For this document we
-put both sets of pictures next to each other (judged, still pictures only, different ground):
+than scripts are likely to reach". That was a guess about our kit, which was not finished then. At the end both sets
+were drawn in one picture: the same ground, light and camera, the MegaKit's models scaled to the heights of ours
+(their stored sizes are unusable: the fern is 9 m wide), their materials repaired as described above.
 
-- *Rocks:* the MegaKit's are cleaner and look hand-painted. Ours have more surface detail and more shapes, but some
-  cracks look drawn on. A matter of style.
-- *Ferns:* close. *Bushes:* the MegaKit's have a livelier outline, but the plain one is red. Ours are rounder.
-- *Trees:* the MegaKit has better bark. Our crowns are fuller, and only our set has a birch.
+![Our rocks, fern and bushes above, the MegaKit's below](../../tools/forest-kit/previews/final_compare_megakit.jpg)
+*Above: the kit's rocks, fern and bushes, made by scripts. Below: the free part of the Quaternius MegaKit at the same
+heights. The grey capsule stands in for a person.*
 
-So we would not say that the pack wins clearly, but it does save the modelling. The fair test is still open, namely
-both sets in the same game and light. The worker's advice stands: replace only the groups in which ours visibly loses.
+What the environment manager sees in it (judged, one still picture, by an agent of the team that made the upper row):
+
+- *Rocks:* **ours hold up, and at close range they are the better fit for this level.** They have ledges, cracks and
+  a mossy tint, and they are lit like the ground they stand on. The MegaKit's rocks have a stronger, simpler shape
+  with fewer triangles (244 to 522 against 460 to 860), but their surface is nearly plain. In first person at 2 m
+  that looks unfinished next to our ground; in a game with a flatter look it would be the better choice.
+- *Fern:* **the MegaKit's is better.** It is fuller and reads as a fern at once; ours is a thin rosette. It also
+  costs more (288 against 160 triangles, and we place 590 of them).
+- *Bushes:* **no clear winner.** Ours are tidy round balls with good leaf detail at about 250 and 300 triangles. The
+  MegaKit's have livelier outlines at 900 to 1,400 triangles, but the plain one is bright red and the other carries
+  blue flowers; neither is the ordinary green bush a forest needs most.
+- *Trees* (from the two grove pictures, not from this one): the MegaKit has better bark. Our crowns are fuller, and
+  only our set has a birch.
+
+So the worker's guess was right for the fern and not for rocks and bushes. The pack does save the modelling: here
+rocks and props together took about 90 minutes of agent time and all plants about two hours. The test in a running
+game was not made. If this level were developed further, the fern would be the first model to replace or rework.
 
 **What no library gave us:** a map, ground textures, a river, a bridge that fits it, a sky that fits, far versions,
 wind data, colliders. None of the four packs has far versions or wind (T). A pack saves the modelling and leaves the
@@ -356,12 +406,15 @@ rest of the work.
 
 **Not tested, and why**
 
-- *Sapling for Blender 5.2, tree-gen and a Ghibli-style tree script.* The session's permission check refused to run
-  these downloaded scripts. Nobody went around it. The decision belongs to the owner.
+- *Sapling for Blender 5.2, tree-gen and a Ghibli-style tree script:* not run. They are downloaded code that would run
+  inside our Blender module, and the owner decided to skip them. Their licences and sources were read (R); whether
+  they work with Blender 5.3 is not known.
 - *proctree.js:* left alone as a precaution. *Modular Tree:* needs a compiled part. *SeedThree:* needs a newer browser
   interface (WebGPU). *Infinigen:* far too heavy for this machine. (All R.)
-- *AI image and AI 3D services:* no access, as in demo 01.
-- *Packs on itch.io*, such as KayKit's "Forest Nature Pack": the site is blocked here (S).
+- *AI image and AI 3D services:* not used. They are paid services, and the owner decided against paid services for
+  now. They remain an option to test later.
+- *Packs on itch.io*, such as KayKit's "Forest Nature Pack": the site could not be reached from this container when
+  the survey was made (S).
 - *Paid packs:* the larger edition of the MegaKit lies on GitHub in somebody's project. We did not download it.
 
 **Decision.** The shipped kit is made by agents only. That was the question of this project, and nothing from a
@@ -377,20 +430,28 @@ is how much work a frame contains.
 distances from the map, 0.84 million remain around the start point, in all directions, before leaving out what is
 behind the player and without shadows.
 
-**In the games** (T, at the start point, shadows included):
+**In the games** (T, on the final kit, the worst of the views each team measured, shadows included):
 
 | | Low | Medium | High |
 |---|---|---|---|
-| Demo 02, Godot: draw calls / triangles | 621 / 559,000 | 967 / 939,000 | 1,241 / 1,231,000 |
-| Demo 03, Three.js: draw calls / triangles | 77 / 564,000 | 97 / 853,000 | 97 / 1,001,000 |
+| Demo 02, Godot: draw calls / triangles | 231 / 579,000 | 303 / 861,000 | 460 / 1,516,000 |
+| Demo 03, Three.js: draw calls / triangles | 71 / 544,000 | 90 / 832,000 | 91 / 982,000 |
 
-The conditions differ. Demo 02's row was measured with an almost final forest of 11,739 things, demo 03's includes its
-rifle. Demo 02 is still merging its batches while this is written; its own document will hold the newer numbers.
+The conditions differ: each team chose its own views and its own meaning of Low, Medium and High, and demo 03's row is
+without its rifle (with it, 77 / 97 / 97 draw calls at the start point). The numbers come from the two teams' last
+reports; each demo's own document is the place to look for later ones.
 
-**The triangles are alike; the draw calls differ tenfold.** The cause is the grouping, not the engine. Demo 02 made
-one batch for each model, each level of detail and each square of 25 m, because Godot can skip such batches when they
-are out of view. That gave 1,124 batches, and shadows are drawn up to four times. Demo 03 made one batch per model for
-the whole map and refills it as the player moves.
+**Grouping decides the draw calls, not the engine.** Demo 02's first loader made one batch for each model, each level
+of detail and each square of 25 m, because Godot can skip such batches when they are out of view. That gave 1,124
+batches and 621 / 967 / 1,241 draw calls on the three levels, ten times demo 03's, with shadows drawn up to four
+times. Demo 03 made one batch per model for the whole map and refills it as the player moves. In its second round
+demo 02 merged all plants of a square into one mesh, with wind and distance changes still worked out per plant in
+the shader, and came down to the numbers in the table.
+
+**A counter can be wrong.** Godot 4.8 counts the triangles of such a batch too low when the model has automatic
+detail levels: one copy is counted, not all of them. Demo 02's first triangle numbers were 2.2 to 2.4 times too low
+(T, found by its team in the engine's source), and the goals derived from them had to be set again. The row above
+uses true counts, which is also why its High column is larger than the first report's.
 
 **In software drawing, the ground was the expensive part.** In demo 03 its shader took about 90 % of a frame (T).
 Sharper textures at flat angles (*anisotropic filtering*, 8x) made ground and sky 2.7 times slower. A graphics chip
@@ -434,12 +495,23 @@ everybody from about 02:57 to 05:10 UTC.
   in the other the cause is unknown, and a stop by name is possible because several scripts were called `final.sh`.
   Since then scripts carry the worker's number and nobody stops a program by name.
 - **Pictures got old.** The first set of level pictures showed stand-in shapes and an earlier placement when the kit
-  was already final.
-- **Documents drifted from the code.** The kit's manifest says that Blender was needed only for previews. Rocks and
-  props are in fact built and exported with it.
+  was already final. They were drawn again later the same day; the tool that draws stand-ins now writes under another
+  file name, so it cannot replace them.
+- **A preview tool can mislead.** The first pictures with the real models showed nearly black grass, a fault of the
+  tool's lighting and not of the kit. Repairing the tool took seven rounds of pictures.
+- **Documents drifted from the code.** The kit's manifest said that Blender was needed only for previews. Rocks and
+  props are in fact built and exported with it. The worker who wrote the instructions found it by reading the file
+  headers; the manifest is corrected.
+- **The freeze came before the last look.** The hanging rocks (section 4.4) were found when a fix would have
+  disturbed two teams.
 
 **The review round.** After the six reports the manager had the model numbers measured, the targets placed again, the
 contract corrected and the kit copied into both games with checksums. Then the kit was frozen.
+
+**The second round.** Two more workers followed, without touching the frozen files: one wrote the instructions and
+this document and rebuilt the whole kit in another folder to prove that the result is the same, byte for byte; one
+drew the 12 reference pictures and the comparison with the MegaKit, in about an hour of rendering. The only file of
+the kit that changed afterwards is its manifest, a text.
 
 ## 10. Recommendations and open questions
 
@@ -455,22 +527,30 @@ contract corrected and the kit copied into both games with checksums. Then the k
 5. **Write the map check before the map** and let it read only the finished files.
 6. **Check what a player perceives.** Draw each target, sign or door and count its pixels. A line between two points
    is not enough.
-7. **Use numbers and eyes, and expect each to miss half.**
-8. **Decide the grouping of plants before writing a loader.** One batch per model for the whole map was enough here.
-9. **Fix names, sizes and limits in a catalogue** before several agents model at once.
-10. **Judge at eye height and in crowds:** from 1.7 m, in the game's light, with hundreds of copies.
-11. **Shape in the real-time engine**, and use the slow renderer only for final pictures.
-12. **Let somebody else judge.** Give each finished part to an agent who did not make it.
-13. **Mix in a free pack when the look matters more than the origin.** Rocks and undergrowth first. Repair materials
-    and share textures.
-14. **Run it on the target computer in the first hour.**
+7. **Check footprints, not centres.** Test the ground under the whole outline of a rock, a log or a building, and
+   let the builder refuse a place that fails.
+8. **Freeze after the last look, not before.** Let an agent who made none of it draw and measure the finished level
+   before other teams build on it.
+9. **Use numbers and eyes, and expect each to miss half.**
+10. **Decide the grouping of plants before writing a loader.** One batch per model for the whole map was enough in
+    Three.js; demo 02 in Godot ended with one merged mesh per map square.
+11. **Fix names, sizes and limits in a catalogue** before several agents model at once.
+12. **Judge at eye height and in crowds:** from 1.7 m, in the game's light, with hundreds of copies.
+13. **Shape in the real-time engine**, and use the slow renderer only for final pictures.
+14. **Let somebody else judge.** Give each finished part to an agent who did not make it.
+15. **Mix in a free pack when the look matters more than the origin.** Undergrowth first: in our comparison the
+    pack's fern won, its rocks and bushes did not. Repair materials and share textures.
+16. **A shared number does not give a shared look.** The same fog value looked different in the two engines; compare
+    pictures side by side and expect a correction on one side.
+17. **Run it on the target computer in the first hour.**
 
 **Open questions**
 
 - How fast is it on a Mac, and what is the limit: pixels, triangles or draw calls? The overlap of many cut-out leaves
   is the cost we would watch first (judged).
-- Do the two games look alike side by side? Nobody has compared them, and their fog still follows two different rules.
-- May downloaded Blender scripts for trees be run here? The owner decides.
+- Do the two games look alike side by side? Only the haze was compared and matched by eye; colours and brightness of
+  the same view still differ between Godot, Three.js and Blender.
+- Would Sapling or the other tree scripts for Blender make better trees than ours? They were not run.
 - Would better pines need more triangles? About 2,000 per tree are still free.
 - Do other computers build the same bytes? Only one was tried.
 
@@ -484,7 +564,10 @@ contract corrected and the kit copied into both games with checksums. Then the k
 | 16-bit PNG, `.bin` export, cut of the ground squares, backs of leaves in Godot | **T** | Demo 02's tests and [document](../../demos/02-action-rpg/docs/research-engine.md) |
 | Fog difference | **T** and calculated | Demo 03's [document](../../demos/03-forest-fps/docs/research-engine.md); recalculated here |
 | Visibility of the targets | **T** | Demo 03's [target-sight.mjs](../../demos/03-forest-fps/scripts/target-sight.mjs), run on the final map by the environment manager; not repeated here |
-| Draw calls and triangles in the games | **T** | The two demo documents; not repeated here |
+| Rocks hanging in the air | **T** | Measured from the meshes by the picture worker and again by the map check (`check_rocks` in `forestgen/validate.py`): the same 28 of 72 and 11; one close-up picture |
+| Reference pictures agree with demo 03 | **T**, judged | One view (the start), compared side by side by the picture worker |
+| Draw calls and triangles in the games | **T** | The two teams' last reports (demo 02: review of its second round; demo 03: its world worker's final table); not repeated here |
+| Comparison with the MegaKit | judged | One picture, [final_compare_megakit.jpg](../../tools/forest-kit/previews/final_compare_megakit.jpg), same ground, light and camera |
 | Free packs and EZ-Tree | **T**, licences **R** | [alternatives/NOTES.md](../../tools/forest-kit/alternatives/NOTES.md) |
 | Generators that were not run; Quaternius' new licence | **R** | The same |
 | Quality marks, "looks better", what mattered most | judged | The workers' reports and the pictures linked here |
@@ -499,12 +582,17 @@ contract corrected and the kit copied into both games with checksums. Then the k
   Measured from the files it is 3.57 million.
 - *Difference between the two cuts of the ground.* Demo 02 found up to 28 cm with 6,000 rays. Demo 03 calculated 29 cm
   for all squares where one can walk, and 1.36 m on the cliffs at the edge.
-- *Demo 03's draw calls.* An earlier report gives at most 91 on Medium, without the rifle. The later table, used here,
-  gives 97.
-- *Is 967 draw calls a problem?* Its worker first called it light; later documents call it high. Without a real
-  graphics chip nobody knows.
-- *Blender.* The manifest says previews only; the code says rocks and props as well. We checked the files: both name
-  Blender's exporter as their author.
+- *Demo 03's draw calls.* Its own document gives 77 / 97 / 97 at the start point with the rifle; its last report
+  gives at most 71 / 90 / 91 over five views without it. Section 8 uses the second.
+- *Demo 02's numbers.* Texts written after its first round give 621 / 967 / 1,241 draw calls and lower triangle
+  counts. Both changed in its second round: fewer draw calls through merging, more triangles because the first
+  count was too low (section 8).
+- *Was 967 draw calls a problem?* Its worker first called it light; later documents called it high. Without a real
+  graphics chip nobody knows, and the question has lost weight since the number fell to 303.
+- *Blender.* The first manifest said previews only; the code says rocks and props as well. We checked the files: both
+  name Blender's exporter as their author. The manifest is corrected.
+- *How many rocks hang in the air.* The picture worker's first note said 13 with more than half a metre; its
+  corrected count, which the map check reproduces, is 11.
 
 This document covers the environment. The companion documents describe [characters](character-pipelines.md),
 [weapons](weapon-pipelines.md) and [3D assets in general](3d-asset-pipelines.md).

@@ -1,6 +1,7 @@
 """Build the static, textured rifle into a WORK directory and check it. Exits 1 if any check fails.
 
-    python build_model.py WORK_DIR [--texture-size 2048] [--quality final|draft|clay] [--skip-build] [--skip-web]
+    python build_model.py WORK_DIR [--texture-size 2048] [--quality final|draft|clay] [--skip-build]
+                          (--harness DIR | --skip-web)
 
 Writes WORK_DIR/rifle_static.glb and WORK_DIR/model_stats.json.  The animated file that ships is made
 by build.py, which calls the same rifle_model.build().  The Khronos validator and the Three.js load
@@ -28,7 +29,6 @@ import rifle_model
 import rifle_spec as S
 from model import parts
 
-HARNESS = "/tmp/claude-0/s/749146654476/scratchpad/weapons-work/harness"
 MAX_BYTES, TRIANGLES = 4_500_000, (15_000, 40_000)
 PROBLEMS = []
 
@@ -231,8 +231,10 @@ def main():
     parser.add_argument("--quality", default="final", choices=("final", "draft", "clay"))
     parser.add_argument("--skip-build", action="store_true", help="check the existing file only")
     parser.add_argument("--skip-web", action="store_true")
-    parser.add_argument("--harness", default=HARNESS)
+    parser.add_argument("--harness", help="directory with shot.js and validate.js, needed unless --skip-web")
     args = parser.parse_args()
+    if not args.harness and not args.skip_web:
+        parser.error("give --harness, or --skip-web to leave out the Khronos and Three.js checks")
     args.work.mkdir(parents=True, exist_ok=True)
     path = args.work.resolve() / "rifle_static.glb"
     if not args.skip_build:

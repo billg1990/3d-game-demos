@@ -4,6 +4,7 @@
  * It only listens: to the event bus, the settings, the game state and the camera. The parts:
  *   mapping.ts   which event makes which sound          sounds/     how each sound is built
  *   engine.ts    audio context, pausing, voice limits   master.ts   echo, compressor, ceiling
+ *   prepare.ts   what can be ready before the first click
  *   ambience.ts  wind, river, birds                     offline.ts  renders for previews and tests
  */
 import { Vector3 } from 'three';

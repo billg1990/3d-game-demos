@@ -99,8 +99,38 @@
   "magazineCapacity": 30,
   "roundsPerMinute": 600,
   "extras": {
-    "casing": null,
-    "spareMagazine": null,
-    "muzzleFlash": null
+    "casing": {
+      "file": "casing.glb",
+      "node": "casing",
+      "lengthM": 0.042,
+      "diameterM": 0.0095,
+      "axis": "+Y",
+      "origin": "centre",
+      "mouth": "+Y",
+      "triangles": 288
+    },
+    "spareMagazine": {
+      "file": "magazine.glb",
+      "node": "magazine",
+      "sameOriginAs": "magazine",
+      "loaded": true,
+      "triangles": 4751,
+      "roundNode": "magazine_round"
+    },
+    "muzzleFlash": {
+      "file": "muzzle_flash.png",
+      "columns": 2,
+      "rows": 4,
+      "cells": [
+        "front",
+        "side"
+      ],
+      "cellPixels": 256,
+      "blending": "additive",
+      "frontSizeM": 0.2,
+      "sideLengthM": 0.26,
+      "sideWidthM": 0.14,
+      "sideMuzzleU": 0.05
+    }
   }
 }

@@ -14,6 +14,7 @@ import type {
   GameTime,
   InputAction,
   LevelData,
+  QualityName,
   Settings,
   WeaponTimings,
 } from '../core/contracts';
@@ -30,6 +31,7 @@ import { FIXED_STEP, FixedStepClock, FrameAverage } from './loop';
 import { type BenchParams, type PageParams, parsePageParams } from './params';
 import { createPointerLock, type PointerLock } from './pointerLock';
 import { nextQuality, QUALITY_PROFILES } from './quality';
+import { QualityChange } from './qualityChange';
 import { createRenderer, UnsupportedBrowserError, watchViewport } from './renderer';
 import { createSettingsStore, type ShellSettings } from './settings';
 import { SlowWatch } from './slowWatch';
@@ -96,6 +98,7 @@ export class Shell {
   private readonly pointerLock: PointerLock;
   private readonly antialiasAtStart: boolean;
   private readonly slowWatch = new SlowWatch();
+  private readonly qualityChange: QualityChange;
   private bench: Benchmark | null = null;
   /** Keyboard and mouse reach the game, and its events reach the sound system. */
   private playerInCharge = false;
@@ -128,6 +131,15 @@ export class Shell {
       ? params.bench.qualities.some((quality) => QUALITY_PROFILES[quality].antialias)
       : this.settings.profile().antialias;
     this.settings.subscribe((settings, changed) => this.onSettings(settings, changed));
+    const changing = document.createElement('div');
+    changing.className = 'changing';
+    changing.setAttribute('role', 'status');
+    this.overlay.append(changing);
+    this.qualityChange = new QualityChange({
+      loopRuns: params.loop,
+      current: () => this.settings.get().quality,
+      showNotice: (visible) => (changing.textContent = visible ? 'Changing graphics...' : ''),
+    });
 
     this.camera = new PerspectiveCamera(this.settings.get().fovDeg, 1, 0.1, 600);
     this.camera.rotation.order = 'YXZ';
@@ -251,6 +263,7 @@ export class Shell {
       ctx,
       params,
       settings: this.settings,
+      changeQuality: (quality, apply) => this.qualityChange.request(quality, apply),
       loopRuns: this.params.loop,
       play: () => this.playVirtually(),
       step: (count) => {
@@ -275,10 +288,14 @@ export class Shell {
   }
 
   private onShellAction(action: InputAction): void {
-    const { quality, showDebug, muted } = this.settings.get();
-    if (action === 'cycleQuality') this.settings.set({ quality: nextQuality(quality) });
+    const { showDebug, muted } = this.settings.get();
+    if (action === 'cycleQuality') this.changeQuality(nextQuality(this.qualityChange.target));
     if (action === 'toggleDebug') this.settings.set({ showDebug: !showDebug });
     if (action === 'toggleMute') this.settings.set({ muted: !muted });
+  }
+
+  private changeQuality(quality: QualityName): void {
+    this.qualityChange.request(quality, () => this.settings.set({ quality }));
   }
 
   /** Asks the browser for the mouse; play starts when it agrees. Needs a user gesture. */
@@ -355,6 +372,7 @@ export class Shell {
     this.diagnostics.fps = average > 0 ? 1 / average : 0;
 
     if (bench && !bench.beginFrame(now)) return;
+    this.qualityChange.beginFrame(now);
     const dt = this.params.test && !bench ? FIXED_STEP : measured;
     if (this.currentState === 'playing') {
       if (!this.params.test && !bench) this.watchSpeed(measured);
@@ -515,6 +533,7 @@ export class Shell {
       },
       requestPlay: () => this.requestPlay(),
       pause: () => this.pause(),
+      changeQuality: (quality) => this.changeQuality(quality),
       registerTestExtension: (name, api) => {
         if (this.params.test) this.testExtensions[name] = api;
       },

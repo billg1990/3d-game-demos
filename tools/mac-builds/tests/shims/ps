@@ -1,0 +1,5 @@
+#!/bin/bash
+if [ "$*" != "-axww -o command=" ]; then echo "ps: unexpected arguments: $*" >&2; exit 1; fi
+echo "/sbin/launchd"
+echo "/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal"
+if [ -n "${SHIM_RUNNING:-}" ]; then echo "$SHIM_RUNNING"; fi

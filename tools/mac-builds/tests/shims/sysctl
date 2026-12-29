@@ -1,0 +1,5 @@
+#!/bin/bash
+# An Intel Mac does not know hw.optional.arm64 and answers with an error.
+if [ "$*" = "-n hw.optional.arm64" ] && [ "${SHIM_ARM64:-1}" = 1 ]; then echo 1; exit 0; fi
+echo "sysctl: unknown oid 'hw.optional.arm64'" >&2
+exit 1

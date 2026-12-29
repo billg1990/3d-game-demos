@@ -124,9 +124,9 @@ Use Kenney only for a game that is low-poly throughout.
 | SeedThree | [`SkyeShark/SeedThree`](https://github.com/SkyeShark/SeedThree) `da12dcc8` | MIT code. Textures mix CC0 photographs with AI-generated pictures | Not run. Built for WebGPU, which this container lacks. 40 species, LODs and GLB export according to its README. **Worth a trial on a real Mac** | R |
 | Infinigen | [infinigen.org](https://infinigen.org) | not checked | Not installed, on purpose. It makes photorealistic scenes for training vision models; the paper reports about 3.5 hours and 16 million polygons per image pair (**S**). Everything would have to be reduced and baked for a game | S |
 
-**Why the Blender-based generators were not run.** The session's permission check refused the command that would have run Sapling for 5.2,
-tree-gen and the Ghibli script inside our Blender module. We did not work around the refusal. Whether they work under `bpy` 5.3.1 is
-therefore open. Sapling for 5.2 and the Ghibli script are the two worth trying if the owner allows it. PyPI has no package named
+**The Blender-based generators were not run.** Sapling for 5.2, tree-gen and the Ghibli script are downloaded code that would have to
+run inside our Blender module; they were not run, and the owner later decided to skip them. Whether they work under `bpy` 5.3.1 is
+therefore not tested. Sapling for 5.2 and the Ghibli script are the two worth a trial another time. PyPI has no package named
 `space-colonization`; we did not search PyPI further.
 
 ### EZ-Tree in detail

@@ -13,7 +13,8 @@ export interface PassResult extends FrameStats {
   /** Milliseconds of the game's own code per frame, up to the end of the draw calls. The graphics chip
    *  works on after that: its time is NOT in here. */
   codeMs: { average: number; p95: number; longest: number };
-  /** Milliseconds the graphics chip needed per frame; null when the browser does not tell. */
+  /** Milliseconds the graphics chip needed per frame; null when the browser does not tell. EXPERIMENTAL:
+   *  see `gpuTimer.ts`. */
   gpuMs: { average: number; p95: number } | null;
   drawCalls: { average: number; most: number };
   triangles: { average: number; most: number };
@@ -125,6 +126,7 @@ export interface BenchResult extends BenchFacts {
 export const NOTES: readonly string[] = [
   'Frame times are the times between two frames of the browser; it never shows more frames than the display can.',
   'codeMs is the time the processor spends in the game per frame. The time of the graphics chip is not in it.',
+  'gpuMs (often null) is experimental and unverified: it had never produced a value on a real graphics chip when this was written.',
   'Antialiasing cannot change while the page is open: if one of the measured levels wants it, it is on for all.',
   'Frames within a tenth of a second after a jump to another part of the map are left out.',
 ];

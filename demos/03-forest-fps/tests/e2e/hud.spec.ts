@@ -4,7 +4,7 @@
  */
 import { expect, type Page, test } from '@playwright/test';
 import type { GameEvents, WeaponState } from '../../src/core/contracts';
-import { openGame, snapshot, watchErrors } from './helpers';
+import { expectAnnouncedChanges, openGame, snapshot, watchErrors, watchLevels } from './helpers';
 
 test.use({ viewport: { width: 640, height: 360 } });
 
@@ -271,6 +271,29 @@ test('sound and graphics keys work on the panels', async ({ page }) => {
     state: 'paused',
     settings: { quality: 'medium', muted: false },
   });
+});
+
+test('a new graphics level is announced before the picture stands still', async ({ page }) => {
+  test.slow(); // real frames, and every level builds its shaders
+  await page.setViewportSize({ width: 480, height: 270 });
+  const errors = watchErrors(page);
+  const levels = await watchLevels(page);
+  await open(page, 'quality=low&loop=1');
+  const settled = (quality: string) =>
+    expect
+      .poll(async () => (await levels()).at(-1), { timeout: 120_000 })
+      .toMatchObject({ quality, notice: '' });
+  await settled('low');
+  // The key while playing, then a button on the pause panel.
+  await page.evaluate(() => window.__fps!.play());
+  await page.keyboard.press('KeyG');
+  await settled('high');
+  await page.evaluate(() => window.__fps!.pause());
+  await page.getByRole('button', { name: 'Medium' }).click();
+  await settled('medium');
+  expectAnnouncedChanges(await levels(), ['low', 'high', 'medium']);
+  expect((await snapshot(page)).errors).toEqual([]);
+  expect(errors).toEqual([]);
 });
 
 test('the panels offer the benchmark and keep the other parameters', async ({ page }) => {

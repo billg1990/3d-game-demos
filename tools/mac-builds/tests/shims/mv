@@ -1,0 +1,9 @@
+#!/bin/bash
+# SHIM_MV=fail-new: moving the new app into place fails. SHIM_MV=kill: the installer gets a TERM signal right
+# after the old app was moved aside.
+if [ $# -ne 2 ]; then echo "mv: unexpected arguments: $*" >&2; exit 1; fi
+case "${SHIM_MV:-}:$1" in
+  fail-new:*/.installing.*/new/*) echo "mv: rename $1 to $2: Operation not permitted" >&2; exit 1 ;;
+esac
+/usr/bin/mv "$1" "$2" || exit 1
+case "${SHIM_MV:-}:$2" in kill:*/.installing.*/old/*) kill -TERM "$PPID" ;; esac
