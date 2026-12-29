@@ -15,6 +15,10 @@ const SETTLED := 0.0005
 
 const WOOD := preload("res://shaders/post_wood.gdshader")
 
+## The meshes of all posts, made by the first one.
+static var _shared_rocker: ArrayMesh
+static var _shared_wedges: ArrayMesh
+
 var hits: int = 0
 
 # Everything that rocks, turning about the point where the post enters the ground.
@@ -72,31 +76,114 @@ func _physics_process(delta: float) -> void:
 
 
 func _build_post() -> void:
-	var wood: ShaderMaterial = _material(Color("a5845f"), Color("5c4430"), 0.0)
-	var rope: ShaderMaterial = _material(Color("c9b083"), Color("7d6540"), 1.0)
-	_add_cylinder(RADIUS * 1.08, RADIUS * 0.94, HEIGHT + 0.1, HEIGHT * 0.5 - 0.05, wood)
+	if _shared_rocker == null:
+		_make_shared_meshes()
+	var rocking := MeshInstance3D.new()
+	rocking.name = "Post"
+	rocking.mesh = _shared_rocker
+	_rocker.add_child(rocking)
+	var wedges := MeshInstance3D.new()
+	wedges.name = "Wedges"
+	wedges.mesh = _shared_wedges
+	add_child(wedges)
+
+
+## Builds the two meshes that every post shares: what rocks (post, top, cross arm, rope) and the
+## wedges that stay in the ground. Each is one surface with one material, so a post costs two draw
+## calls per pass; as twenty small meshes it cost twenty, and ten posts were more than half of the
+## game's draw calls at the start.
+static func _make_shared_meshes() -> void:
+	var material := ShaderMaterial.new()
+	material.shader = WOOD
+	material.set_shader_parameter(&"base_color", Color("a5845f"))
+	material.set_shader_parameter(&"dark_color", Color("5c4430"))
+	material.set_shader_parameter(&"rope_base_color", Color("c9b083"))
+	material.set_shader_parameter(&"rope_dark_color", Color("7d6540"))
+
+	var rocking := MergedParts.new()
+	rocking.add(_cylinder(RADIUS * 1.08, RADIUS * 0.94, HEIGHT + 0.1), Transform3D(Basis.IDENTITY, Vector3(0.0, HEIGHT * 0.5 - 0.05, 0.0)), 0.0)
 	# A pointed, hewn top.
-	_add_cylinder(RADIUS * 0.94, RADIUS * 0.45, 0.07, HEIGHT + 0.035, wood)
+	rocking.add(_cylinder(RADIUS * 0.94, RADIUS * 0.45, 0.07), Transform3D(Basis.IDENTITY, Vector3(0.0, HEIGHT + 0.035, 0.0)), 0.0)
 	# The cross arm that turns a post into an opponent.
-	var arm: MeshInstance3D = _add_cylinder(0.05, 0.04, 0.8, 0.0, wood)
-	arm.rotation_degrees = Vector3(0.0, 0.0, 90.0)
-	arm.position = Vector3(0.0, 1.34, 0.0)
+	rocking.add(_cylinder(0.05, 0.04, 0.8), Transform3D(Basis.from_euler(Vector3(0.0, 0.0, deg_to_rad(90.0))), Vector3(0.0, 1.34, 0.0)), 0.0)
 	# Rope: a padded band at chest height and a short one above the arm.
 	for i: int in 9:
-		_add_coil(RADIUS + 0.018, 0.92 + 0.036 * i, rope)
+		rocking.add(_coil(RADIUS + 0.018), _coil_place(0.92 + 0.036 * i), 1.0)
 	for i: int in 3:
-		_add_coil(RADIUS + 0.012, 1.47 + 0.034 * i, rope)
+		rocking.add(_coil(RADIUS + 0.012), _coil_place(1.47 + 0.034 * i), 1.0)
+	_shared_rocker = rocking.commit(material)
+
 	# Trodden wedges at the foot.
+	var wedges := MergedParts.new()
+	var wedge := BoxMesh.new()
+	wedge.size = Vector3(0.09, 0.2, 0.06)
 	for i: int in 5:
-		var wedge := MeshInstance3D.new()
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3(0.09, 0.2, 0.06)
-		mesh.material = wood
-		wedge.mesh = mesh
 		var angle: float = TAU * i / 5.0 + 0.3
-		wedge.position = Vector3(sin(angle), 0.0, cos(angle)) * (RADIUS + 0.035) + Vector3.UP * 0.02
-		wedge.rotation = Vector3(-0.35, angle, 0.0)
-		add_child(wedge)
+		wedges.add(wedge, Transform3D(
+			Basis.from_euler(Vector3(-0.35, angle, 0.0)),
+			Vector3(sin(angle), 0.0, cos(angle)) * (RADIUS + 0.035) + Vector3.UP * 0.02
+		), 0.0)
+	_shared_wedges = wedges.commit(material)
+
+
+static func _cylinder(bottom: float, top: float, height: float) -> CylinderMesh:
+	var mesh := CylinderMesh.new()
+	mesh.bottom_radius = bottom
+	mesh.top_radius = top
+	mesh.height = height
+	mesh.radial_segments = 14
+	mesh.rings = 1
+	return mesh
+
+
+static func _coil(radius: float) -> TorusMesh:
+	var mesh := TorusMesh.new()
+	mesh.inner_radius = radius - 0.02
+	mesh.outer_radius = radius + 0.02
+	mesh.rings = 24
+	mesh.ring_segments = 8
+	return mesh
+
+
+## No coil lies quite level.
+static func _coil_place(height: float) -> Transform3D:
+	var turn := Basis.from_euler(Vector3(0.05 * sin(height * 90.0), height * 40.0, 0.05 * cos(height * 70.0)))
+	return Transform3D(turn, Vector3(0.0, height, 0.0))
+
+
+## Several simple meshes joined into one surface. Each vertex keeps the position it had in its own
+## part (and whether the part is rope) in the custom channel, because the wood shader draws its
+## grain from that position.
+class MergedParts:
+	var _vertices := PackedVector3Array()
+	var _normals := PackedVector3Array()
+	var _custom := PackedFloat32Array()
+	var _indices := PackedInt32Array()
+
+	func add(part: PrimitiveMesh, place: Transform3D, rope: float) -> void:
+		var arrays: Array = part.get_mesh_arrays()
+		var own: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var first: int = _vertices.size()
+		_vertices.append_array(place * own)
+		_normals.append_array(Transform3D(place.basis, Vector3.ZERO) * (arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array))
+		for vertex: Vector3 in own:
+			_custom.append_array(PackedFloat32Array([vertex.x, vertex.y, vertex.z, rope]))
+		for index: int in arrays[Mesh.ARRAY_INDEX] as PackedInt32Array:
+			_indices.append(first + index)
+
+	func commit(material: Material) -> ArrayMesh:
+		var arrays: Array = []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = _vertices
+		arrays[Mesh.ARRAY_NORMAL] = _normals
+		arrays[Mesh.ARRAY_CUSTOM0] = _custom
+		arrays[Mesh.ARRAY_INDEX] = _indices
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(
+			Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+		)
+		mesh.surface_set_material(0, material)
+		return mesh
 
 
 func _build_chips() -> void:
@@ -127,44 +214,3 @@ func _build_chips() -> void:
 	_chips.scale_amount_max = 1.3
 	_chips.gravity = Vector3(0.0, -9.8, 0.0)
 	add_child(_chips)
-
-
-func _material(light: Color, dark: Color, twist: float) -> ShaderMaterial:
-	var material := ShaderMaterial.new()
-	material.shader = WOOD
-	material.set_shader_parameter(&"base_color", light)
-	material.set_shader_parameter(&"dark_color", dark)
-	material.set_shader_parameter(&"twist", twist)
-	return material
-
-
-func _add_cylinder(
-	bottom: float, top: float, height: float, middle: float, material: Material
-) -> MeshInstance3D:
-	var mesh := CylinderMesh.new()
-	mesh.bottom_radius = bottom
-	mesh.top_radius = top
-	mesh.height = height
-	mesh.radial_segments = 14
-	mesh.rings = 1
-	mesh.material = material
-	var instance := MeshInstance3D.new()
-	instance.mesh = mesh
-	instance.position.y = middle
-	_rocker.add_child(instance)
-	return instance
-
-
-func _add_coil(radius: float, height: float, material: Material) -> void:
-	var mesh := TorusMesh.new()
-	mesh.inner_radius = radius - 0.02
-	mesh.outer_radius = radius + 0.02
-	mesh.rings = 24
-	mesh.ring_segments = 8
-	mesh.material = material
-	var instance := MeshInstance3D.new()
-	instance.mesh = mesh
-	instance.position.y = height
-	# No coil lies quite level.
-	instance.rotation = Vector3(0.05 * sin(height * 90.0), height * 40.0, 0.05 * cos(height * 70.0))
-	_rocker.add_child(instance)

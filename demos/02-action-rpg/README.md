@@ -25,9 +25,11 @@ More pictures: [running](docs/screenshots/jog.jpg), [sprinting](docs/screenshots
 
 ## First run on your Mac
 
-1. Open the game. The compiled app is prepared separately; until it is linked here, start the game from its
-   source files, as described [below](#run-it-from-source).
-   <!-- BUILD: where the compiled app is and how to open it -->
+1. Install and open the game. [Try the three demos on your Mac](../../docs/run-on-mac.md) has the steps: one line
+   pasted into Terminal (or `bash builds/mac/install.sh 02` in a copy of this repository) puts the app
+   **Forest Warrior** into the folder `3D Game Demos` in your home folder. It was built on Linux and has never
+   been started on a Mac. If it does not start, the game also runs from its source files, as described
+   [below](#run-it-from-source).
 2. Wait for the first picture. You should see a knight from behind on a sunny meadow, wooden posts in front of
    him, and a list of keys in the lower left corner. How long this takes on a Mac is not known; please note it.
 3. Click once. The pointer disappears, and the mouse or one finger on the trackpad turns the view.
@@ -195,9 +197,8 @@ machine was quiet, well over half an hour when it was busy.
 
 - **Nothing is verified on a Mac.** Metal (Apple's graphics system), full screen, Retina text size, trackpad and
   pointer capture are unproven.
-- **The frame rate is unknown.** We counted what is drawn, not how fast. The ten training posts alone need more than
-  half of the draw calls at the start point; that is easy to improve and was found too late. If it stutters, press G
-  for Low and send us the numbers from I.
+- **The frame rate is unknown.** We counted what is drawn, not how fast: 295 draw calls and about one million
+  triangles at the start point on Medium. If it stutters, press G for Low and send us the numbers from I.
 - **The first ten seconds may stutter a little.** The other warriors are prepared in the background then, so that key
   C is instant. All five together need about 230 MB of memory for their textures (calculated).
 - **Nobody has felt the controls.** All speeds, turns and camera movements were calculated and measured, never

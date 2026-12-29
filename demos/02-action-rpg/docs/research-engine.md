@@ -52,9 +52,11 @@ document](../../01-solar-system/docs/research-engine.md))
 8. **A small team can work at the same time if each side gets a stand-in:** a capsule for the warrior, a test forest
    for the forest, a scripted double for the animation. Player and warrior fitted at the first try; the rule for the
    player's speed was corrected afterwards.
-9. **Count what you draw from the first day, and check the counter.** Our straightforward forest needed 1,064 draw calls
-   in its worst view on Medium. Merging plants per piece of map brought it to 303 (measured). The engine's triangle
-   count, on which our first goals rested, was too low by a factor of more than two.
+9. **Count what you draw from the first day, check the counter, and count where the player starts.** Our
+   straightforward forest needed 1,064 draw calls in its worst view on Medium. Merging plants per piece of map brought
+   it to 303 (measured). The engine's triangle count, on which our first goals rested, was too low by a factor of more
+   than two. And ten training posts, never counted because they are not forest, cost more draw calls than the forest
+   until the last day.
 10. **Look from the player's camera, and run the drawn game.** From the side the first sword swing was a broad arc; from
     behind it was a thin line (seen). A freeze of the whole game showed only when it was drawn; every test without a
     window had passed. And nobody has yet felt the controls: that needs a person at a Mac.
@@ -80,6 +82,7 @@ part's tests at the end of the round.
 | Player and camera | 6 | Three paces for all, river rule, second swing, shoulder view, light for the warrior, more posts | 996 | about 2.5 h |
 | Documents | 7 | README and this document | - | not timed as a whole; writing 7 min |
 | Final pass | 8 | All tests and pictures on the final files, four small repairs, these numbers | 3,418 in all | about 1.5 h, half of it waiting for pictures |
+| Final review | manager | The training posts joined into two meshes each (section 7), documents read through | 3,418 in all | about 1 h |
 
 The result is about 7,500 lines of game code, 700 lines of shaders and 6,400 lines of tests and tools. The manager
 ran the whole suite again after each round, so the totals do not rest on the workers' reports alone.
@@ -364,8 +367,11 @@ trees closer than 25 m, which one would see. The frame rate on the Mac decides w
 build the mesh again without such levels (`ArrayMesh.add_surface_from_arrays`).
 
 For comparison: demo 03 draws the same forest in the browser with one batch per model for the whole map, refilled when
-the visible plants change: 97 draw calls and 853,000 triangles at its start point on its medium level (its own
-measurement; the viewpoint differs).
+the visible plants change, and one shadow picture. It stays below 100 draw calls on every quality level, with about
+one million triangles on its highest (its own measurement at its start point; the viewpoint differs, and [its
+document](../../03-forest-fps/docs/research-engine.md) has the current numbers). So the engine does not decide the
+number of draw calls; the grouping does. Ours is three times theirs mainly because we draw two to four shadow pictures
+and keep the map in cells so that hidden parts are skipped.
 
 **Details that cost us time**
 
@@ -497,6 +503,8 @@ repeated.
 | Physics times that never change | `Performance.TIME_PHYSICS_PROCESS` is refreshed once per second | Read the clock around the call | Measuring |
 | A text box 3,559 pixels high | An `autowrap` label before its first layout | Break the lines in code | Test |
 | A sword in the list of warriors | It lies in the same folder | Skip models without clips | Test |
+| More than half of the draw calls come from ten props | Each prop is 20 small meshes, drawn again for depth and shadows | Join the parts; let equal props share one mesh | Counting at the start point |
+| A comparison picture shows the next setting, not the one named in its file | Our `capture()` waits for the next drawn frame; called without `await`, the script had already changed the setting | `await` every capture | A picture with posts that had just been hidden |
 | A test fails now and then with a Jolt warning about its job system | Not known; seen under load, and the results are the same | Ignore exactly that line | Repeated runs |
 
 One correction to demo 01: headless runs *do* report a syntax error in a shader in 4.8, as soon as a material uses it.
@@ -588,11 +596,17 @@ exact, they repeat, and they show which change helped. Godot reports them per pi
 (`RenderingServer.viewport_get_render_info()`).
 Check the counter itself on a scene you can count by hand: ours was wrong for copied meshes (section 3.5).
 
-At the start point on Medium the whole game makes 661 draw calls with 1,003,000 triangles (measured; key I shows the
-same numbers). The forest needs 275 of these calls, the warrior 6, and **the ten training posts 380**. Each post is 20
-small meshes, and each is drawn again for the shadows. We had measured the forest without them and noticed this only
-in the final pass. Looking away from the posts it is about 270. Joining the parts of a post into two meshes is the
-cheapest saving left (not done).
+At the start point on Medium the whole game makes 295 draw calls with 1,003,000 triangles (measured; key I shows the
+same numbers): the forest 275, the warrior 6, the ten training posts 14.
+
+**Count where the player starts.** Until the last day that number was 661, and **the ten posts needed 380 of it**. Each
+post was 20 small meshes (post, cross arm, twelve coils of rope, five wedges), and each was drawn again for the
+shadows. All earlier counts were of the forest alone, or taken looking away from the posts, so the most
+expensive thing in the first picture was a prop that nobody had thought of as a cost. The repair was small: the parts
+of a post are joined into two meshes with one material (what rocks, and the wedges in the ground), every corner keeps
+its place inside its old part for the wood grain (`CUSTOM0`), and all posts share these two meshes, so the engine
+draws equal posts in one call. The picture did not change (seen, old and new side by side). The triangles did not
+change either: the posts are 93,000 of the million, mostly rope.
 
 **What the quality levels change.** The values are one table in
 [`render_quality.gd`](../scripts/world/render_quality.gd).
@@ -636,9 +650,45 @@ In order of expected gain.
 8. **Agree on names for scripts and processes when agents share a machine.** A worker stopped other teams' jobs by a
    common script name. Now jobs are stopped by number only.
 
+### Godot for an agent team: what was easy, what was hard
+
+Demo 03 built a first-person game in the same forest with Three.js in the browser, so the two can be compared;
+[its document](../../03-forest-fps/docs/research-engine.md#8-web-against-godot-for-agents) has a table from its side. From ours (judged,
+from the reports of eight workers):
+
+**Easy, or given by the engine**
+
+- The whole animation system (state machine, blend spaces, bone filters) can be used from code and tested without a
+  window. In the browser that logic would have been ours to write.
+- Physics, shadow cascades, sky light, fog, tone map, edge smoothing and soft corner shadows are settings.
+- One program runs the game, the tests and the export. A Mac app is built from Linux (by another team; see
+  [Try the three demos on your Mac](../../../docs/run-on-mac.md)).
+
+**Hard**
+
+- **The engine changes files on import and does not say so**: clips resampled and thinned, 16-bit heights read as
+  8-bit, hidden pixels recoloured (sections 3.1 and 3.4). Every one was found by measuring, none by an error message.
+- **Project state outside the text files.** A new named class needs an import run before other scripts can see it; a
+  failed import stays failed until a hidden file is deleted; several agents in one project need a lock around the
+  import.
+- **Behaviour that is explained only in the engine's source**: what a shape cast ignores, how a one-shot restarts, when a
+  bone attachment moves, to which point a visibility range is measured. The reference on disk has no descriptions.
+- **Two engine facilities were wrong or dangerous in our use**: the triangle counter (section 3.5), and reading
+  mesh data from a worker thread, which froze the drawn game while all tests passed (section 3.2).
+- **A character controller is not included.** Steps, ledges, jump timing, water and trunks took about as much code as
+  the level loader.
+- **Without a graphics card every picture costs minutes**, and pictures were what found the faults that tests missed.
+  This is true for any engine here, but Godot's software path was slow enough that workers named waiting as half
+  of their time.
+
+The same forest costs us about 300 draw calls and demo 03 fewer than 100; that is a difference of grouping and
+shadows, not of engines (section 3.5). The tests are not comparable by count: our 3,418 are single checks in 15
+scripts, most of them inside the running game without a window; demo 03 has 434 unit tests and 51 tests in a real
+browser. Neither game has run on a Mac, so neither engine has shown its speed.
+
 **For the engine choice:** what [demo 01's questions](../../01-solar-system/docs/research-engine.md#8-next-time) ask for
-also held for a character game (the Mac app is built by another team and is not covered here). The animation system can
-be used entirely from code. The price: several surprising behaviours are explained only in the engine's source.
+also held for a character game. The animation system can be used entirely from code. The price: several surprising
+behaviours are explained only in the engine's source.
 
 ## 9. Open questions
 
