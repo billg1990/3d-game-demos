@@ -37,6 +37,7 @@ func _ready() -> void:
 		check(false, "pictures need a renderer; run without --headless")
 		done()
 		return
+	RenderingServer.render_loop_enabled = false
 	await take_over()
 	_switch_to(DevTools.get_arg("shot-character"))
 	_start = world.get_spawn_transform().origin
@@ -54,6 +55,7 @@ func _ready() -> void:
 			await shots[shot].call(shot)
 			print("%s: %.0f s" % [shot, (Time.get_ticks_msec() - begun) / 1000.0])
 			release_all()
+	RenderingServer.render_loop_enabled = true
 	check(not _failed, "every picture was written")
 	done(player.visual.get_character_name())
 
@@ -81,21 +83,16 @@ func _active_file() -> String:
 # --- Taking pictures ---
 
 
-## Lets the game run without drawing: several times faster with a software renderer. Shader TIME and GPU
-## particles stand still meanwhile, so the last few frames are drawn.
-func _wait(n: int) -> void:
-	RenderingServer.render_loop_enabled = false
-	await ticks(maxi(n - 3, 0))
-	RenderingServer.render_loop_enabled = true
-	await ticks(3)
-
-
+## The game runs without drawing between two pictures: with a software renderer a drawn frame of the forest
+## takes seconds. (It needs --fixed-fps. Shader TIME stands still meanwhile, and so would GPU particles.)
 func _image() -> Image:
-	# The first frame drawn after a pause shows moving bodies at an old place.
 	RenderingServer.render_loop_enabled = true
+	# The first frame drawn after a pause shows moving bodies at an old place.
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
-	return get_viewport().get_texture().get_image()
+	var image: Image = get_viewport().get_texture().get_image()
+	RenderingServer.render_loop_enabled = false
+	return image
 
 
 func _shoot(shot: String) -> void:
@@ -113,19 +110,16 @@ func _save(image: Image, shot: String) -> void:
 func _attack_strip(shot: String, moments: Array[float]) -> void:
 	var sheet := Image.create_empty(SIZE.x, SIZE.y, false, Image.FORMAT_RGB8)
 	var tile := Vector2i(SIZE.x / 3, SIZE.y / 2)
-	RenderingServer.render_loop_enabled = false
 	for i: int in moments.size():
 		# Two frames pass until the picture is taken.
 		while player.rules.attack_time + 2.0 * DT < moments[i] and visual_is_attacking():
 			await ticks(1)
 		var image: Image = await _image()
-		RenderingServer.render_loop_enabled = false
 		image.convert(Image.FORMAT_RGB8)
 		var part := Vector2i(roundi(image.get_height() * 0.98 * tile.x / tile.y), roundi(image.get_height() * 0.98))
 		image = image.get_region(Rect2i(Vector2i((image.get_width() - part.x) / 2, image.get_height() - part.y), part))
 		image.resize(tile.x, tile.y, Image.INTERPOLATE_LANCZOS)
 		sheet.blit_rect(image, Rect2i(Vector2i.ZERO, tile), tile * Vector2i(i % 3, i / 3))
-	RenderingServer.render_loop_enabled = true
 	_save(sheet, shot)
 
 
@@ -221,7 +215,7 @@ func _spawn_yaw() -> float:
 func _first_view(shot: String) -> void:
 	hud.set_hud_visible(true)
 	player.respawn()
-	await _wait(40)
+	await ticks(40)
 	await _shoot(shot)
 	hud.set_hud_visible(false)
 
@@ -233,7 +227,7 @@ func _run(shot: String, sprint: bool) -> void:
 	rig.set_view(yaw + 0.35, 0.16, 4.2)
 	intent.move = Vector2(0.0, 1.0).rotated(0.35)
 	intent.sprint = sprint
-	await _wait(75)
+	await ticks(75)
 	await _shoot(shot)
 
 
@@ -243,7 +237,6 @@ func _jump(shot: String) -> void:
 	# From the side and from low down, so that the height shows.
 	rig.set_view(yaw + 0.9, 0.03, 4.6)
 	intent.move = Vector2(0.0, 1.0).rotated(0.9)
-	RenderingServer.render_loop_enabled = false
 	await ticks(45)
 	jump(true)
 	await ticks(roundi(player.rise_time / DT) - 2)
@@ -268,7 +261,7 @@ func _stand_at_post(distance: float) -> TrainingPost:
 func _attack(shot: String, shoulder: bool) -> void:
 	rig.over_shoulder = shoulder
 	await _stand_at_post(4.0)
-	await _wait(20)
+	await ticks(20)
 	attack()
 	await ticks(2)
 	var timing: Dictionary = player.visual.get_attack_timing(0)
@@ -285,8 +278,7 @@ func _attack(shot: String, shoulder: bool) -> void:
 func _chain(shot: String) -> void:
 	rig.over_shoulder = true
 	await _stand_at_post(3.2)
-	await _wait(20)
-	RenderingServer.render_loop_enabled = false
+	await ticks(20)
 	attack()
 	await ticks(2)
 	while player.rules.attack_time < player.visual.get_attack_timing(0).hit_start + 0.03:
@@ -312,8 +304,7 @@ func _hit(shot: String) -> void:
 	if post == null:
 		return
 	var before: int = post.hits
-	await _wait(20)
-	RenderingServer.render_loop_enabled = false
+	await ticks(20)
 	attack()
 	for i: int in 120:
 		await ticks(1)
@@ -336,13 +327,12 @@ func _wade(shot: String) -> void:
 	await place(from.x, from.z, crossing.yaw as float)
 	rig.set_view((crossing.yaw as float) + 0.5, 0.22, 4.2)
 	intent.move = Vector2(0.0, 1.0).rotated(0.5)
-	RenderingServer.render_loop_enabled = false
 	for i: int in 400:
 		if Vector2(player.global_position.x - ford.position.x, player.global_position.z - ford.position.z).length() < 0.8:
 			break
 		await ticks(1)
 	check(player.get_water_depth() > 0.0, "stands in the ford")
-	await _wait(5)
+	await ticks(5)
 	await _shoot(shot)
 
 
@@ -358,7 +348,7 @@ func _bridge(shot: String) -> void:
 	var yaw: float = atan2(way.to.x - way.from.x, way.to.z - way.from.z)
 	await place(middle.x, middle.z, yaw, (deck.get("position", middle) as Vector3).y + 0.02)
 	rig.set_view(yaw + 0.7, 0.2, 5.0)
-	await _wait(20)
+	await ticks(20)
 	check(player.is_grounded() and player.get_water_depth() == 0.0, "stands on the bridge, dry")
 	await _shoot(shot)
 
@@ -390,7 +380,7 @@ func _forest(shot: String) -> void:
 	var yaw: float = _open_yaw(best, _spawn_yaw(), 9.0)
 	await place(best.x, best.z, yaw)
 	forward()
-	await _wait(75)
+	await ticks(75)
 	await _shoot(shot)
 
 
@@ -410,12 +400,11 @@ func _riverbank(shot: String) -> void:
 		var towards: float = yaw if home < 0.0 else yaw + PI
 		await place(from.x, from.z, towards)
 		forward()
-		RenderingServer.render_loop_enabled = false
 		await seconds(4.0)
 		if player.get_water_depth() > 0.1:
 			release_all()
 			rig.set_view(towards - 0.45, 0.2, 5.0)
-			await _wait(30)
+			await ticks(30)
 			check(player.get_water_depth() <= world.get_max_wade_depth() + 0.1, "stopped at the edge of the deep")
 			await _shoot(shot)
 			return
@@ -427,7 +416,7 @@ func _overlay(shot: String) -> void:
 	hud.set_overlay_visible(true)
 	await place(_start.x, _start.z, _open_yaw(_start, _spawn_yaw() + 1.9, 10.0))
 	forward()
-	await _wait(50)
+	await ticks(50)
 	await _shoot(shot)
 	hud.set_overlay_visible(false)
 	hud.set_hud_visible(false)
@@ -438,21 +427,21 @@ func _overlay_retina(shot: String) -> void:
 	get_window().size = SIZE * 2
 	await _overlay(shot)
 	get_window().size = SIZE
-	await _wait(4)
+	await ticks(4)
 
 
 ## The character with and without the light that belongs to him, in the sun and under trees.
 func _fill(shot: String, on: bool) -> void:
 	rig.fill_light.visible = on
 	player.respawn()
-	await _wait(30)
+	await ticks(30)
 	var pair := Image.create_empty(SIZE.x, SIZE.y / 2, false, Image.FORMAT_RGB8)
 	for i: int in 2:
 		if i == 1:
 			# Looking towards the sun: the back that the player sees is in shadow.
 			rig.set_view(_spawn_yaw() + PI, 0.1, 3.4)
 			player.facing_yaw = _spawn_yaw() + PI
-			await _wait(20)
+			await ticks(20)
 		var image: Image = await _image()
 		image.convert(Image.FORMAT_RGB8)
 		image.resize(TILE.x, TILE.y, Image.INTERPOLATE_LANCZOS)
@@ -470,7 +459,7 @@ func _wall(shot: String) -> void:
 	var yaw: float = atan2(towards.x, towards.z)
 	await place(spot.x, spot.z, yaw)
 	rig.set_view(yaw, 0.15, 4.2)
-	await _wait(30)
+	await ticks(30)
 	await _shoot(shot)
 
 
@@ -494,9 +483,9 @@ func _nearest_solid() -> Vector3:
 func _banner(shot: String) -> void:
 	hud.set_hud_visible(true)
 	player.respawn()
-	await _wait(10)
+	await ticks(10)
 	player.visual.cycle_character()
-	await _wait(30)
+	await ticks(30)
 	await _shoot(shot)
 	player.visual.cycle_character(-1)
 	hud.set_hud_visible(false)
@@ -514,7 +503,7 @@ func _characters(shot: String) -> void:
 		await place(_start.x, _start.z, yaw)
 		rig.set_view(yaw + 0.5, 0.14, 3.2)
 		intent.move = Vector2(0.0, 1.0).rotated(0.5)
-		await _wait(50)
+		await ticks(50)
 		var image: Image = await _image()
 		image.convert(Image.FORMAT_RGB8)
 		var left: int = (image.get_width() - tile.x) / 2

@@ -342,6 +342,35 @@ test('the rifle: drawn once, sprint pose, inspecting, fire selector', async ({ p
   expect(await problems(page)).toEqual([]);
 });
 
+test('every shot shows its flash and its streak in the picture of its own step', async ({ page }) => {
+  await start(page, 'quality=low');
+  const seen = await page.evaluate(() => {
+    const fps = window.__fps!;
+    const world = fps.ext.world as unknown as {
+      scenes(): Record<'world' | 'view', { getObjectByName(name: string): { visible: boolean } }>;
+      renderer(): { render: () => void };
+    };
+    world.renderer().render = () => {}; // everything is prepared for the picture, nothing is drawn
+    const { world: outside, view } = world.scenes();
+    const flash = view.getObjectByName('muzzle-flash');
+    const streak = outside.getObjectByName('tracers');
+    const result = { shots: 0, flashes: 0, streaks: 0 };
+    fps.setInput('fire', true);
+    for (let i = 0; i < 1500; i += 1) {
+      window.rifle!.log();
+      fps.step(1);
+      if (!window.rifle!.log().some(({ type }) => type === 'shot')) continue;
+      fps.render();
+      result.shots += 1;
+      if (flash.visible) result.flashes += 1;
+      if (streak.visible) result.streaks += 1;
+    }
+    return result;
+  });
+  expect(seen.shots).toBeGreaterThan(100);
+  expect(seen).toMatchObject({ flashes: seen.shots, streaks: seen.shots });
+});
+
 test('every named moment of every clip is announced, once, in its step', async ({ page }) => {
   await openGame(page);
   const { cues, runs } = await page.evaluate(() => {

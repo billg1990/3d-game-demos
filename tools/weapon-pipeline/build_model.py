@@ -43,9 +43,11 @@ def expect(condition, message):
 
 
 def check_solids():
-    """Before joining and culling, every part must be a closed, outward-facing solid."""
+    """Before joining and culling, every part must be a closed, outward-facing solid that does not fold
+    back on itself. A fold comes from bevels that are wider than the strip between them: the mesh stays
+    closed, but part of the strip faces inwards and one looks into the model through a slit."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    bad = []
+    bad, folded = [], []
     for part in parts.build_parts():
         if part.node == parts.GLASS:
             continue
@@ -56,8 +58,25 @@ def check_solids():
         loose = sum(1 for v in bm.verts if not v.link_faces)
         if open_edges or loose or bm.calc_volume(signed=True) <= 0:
             bad.append(f"{part.obj.name}: {open_edges} open edges, {loose} loose vertices, volume {bm.calc_volume(signed=True):.2e}")
+        area = folded_area(bm)
+        if area > 1e-8:
+            folded.append(f"{part.obj.name}: {area * 1e6:.2f} mm2")
         bm.free()
     expect(not bad, f"every part is a closed solid with outward faces {bad or ''}")
+    expect(not folded, f"no part folds back on itself {folded or ''}")
+
+
+def folded_area(bm):
+    """Area of the triangles that lie on another triangle of the same part facing the other way."""
+    bm.normal_update()
+    bm.faces.ensure_lookup_table()
+    tree = BVHTree.FromBMesh(bm)
+    area = 0.0
+    for face in bm.faces:
+        if face.calc_area() > 1e-10:
+            near = (bm.faces[index] for _, _, index, _ in tree.find_nearest_range(face.calc_center_median(), 3e-6))
+            area += face.calc_area() * any(other.normal.dot(face.normal) < -0.9 for other in near)
+    return area
 
 
 # ------------------------------------------------------------------ the .glb file
@@ -87,7 +106,8 @@ def pivots():
     return {name: np.array((x, z, -y)) for name, (x, y, z) in table.items()}
 
 
-def check_file(path):
+def check_file(path, textured=True):
+    """Structure, materials and mesh of the exported file; clay builds have no textures to check."""
     doc, blob = read_glb(path)
     nodes = {n["name"]: n for n in doc["nodes"]}
     expected = pivots()
@@ -102,15 +122,16 @@ def check_file(path):
     expect(still, "rest rotations are identity and scales are 1")
     expect(all(len(m["primitives"]) == 1 and "material" in m["primitives"][0] for m in doc["meshes"]), "one material per mesh node")
     names = [m["name"] for m in doc["materials"]]
-    expect(sorted(names) == ["optic_glass", "rifle"], f"materials {names}")
+    expect(sorted(names) == ["optic_glass", "rifle"] if textured else len(names) == 2, f"materials {names}")
     used = doc.get("extensionsUsed", [])
     expect(not [e for e in used if re.search("draco|meshopt|quantization|lights|transmission", e)] and not doc.get("extensionsRequired"), f"extensions used: {used}")
     expect(not doc.get("cameras") and not [b for b in doc["buffers"] + doc.get("images", []) if "uri" in b], "no cameras, no external files")
-    main = doc["materials"][names.index("rifle")]
-    pbr = main["pbrMetallicRoughness"]
-    shared = main.get("occlusionTexture", {}).get("index") == pbr["metallicRoughnessTexture"]["index"]
-    expect(shared and "normalTexture" in main and "baseColorTexture" in pbr, "base colour, normal and one shared occlusion/roughness/metallic image")
-    expect(not main.get("doubleSided") and main.get("alphaMode", "OPAQUE") == "OPAQUE", "rifle material is opaque and single sided")
+    if textured:
+        main = doc["materials"][names.index("rifle")]
+        pbr = main["pbrMetallicRoughness"]
+        shared = main.get("occlusionTexture", {}).get("index") == pbr["metallicRoughnessTexture"]["index"]
+        expect(shared and "normalTexture" in main and "baseColorTexture" in pbr, "base colour, normal and one shared occlusion/roughness/metallic image")
+        expect(not main.get("doubleSided") and main.get("alphaMode", "OPAQUE") == "OPAQUE", "rifle material is opaque and single sided")
     expect(doc["materials"][names.index("optic_glass")].get("alphaMode") == "BLEND", "optic_glass is plain alpha blended")
     expect(path.stat().st_size <= MAX_BYTES, f"file size {path.stat().st_size:,} bytes (limit {MAX_BYTES:,})")
 
@@ -132,7 +153,7 @@ def check_file(path):
     expect(bad_normals == 0 and unused == 0, f"{bad_normals} bad normals, {unused} loose vertices")
     expect(flat == 0, f"{flat} zero-area triangles")
     return {"bytes": path.stat().st_size, "triangles": triangles, "triangles_total": total, "vertices": vertices,
-            "images": {i["name"]: doc["bufferViews"][i["bufferView"]]["byteLength"] for i in doc["images"]},
+            "images": {i["name"]: doc["bufferViews"][i["bufferView"]]["byteLength"] for i in doc.get("images", [])},
             "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
 
 
@@ -221,7 +242,7 @@ def main():
         rifle_model.export_glb(path)
         print(f"built in {time.time() - start:.0f} s")
     check_solids()
-    stats = check_file(path)
+    stats = check_file(path, args.quality != "clay")
     check_clearances(check_reimport(path, stats))
     if not args.skip_web:
         check_web(path, args.harness, args.work.resolve())

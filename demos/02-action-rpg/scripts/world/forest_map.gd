@@ -12,6 +12,8 @@ const MAP_FILE := "map.json"
 const INSTANCE_STRIDE := 5
 ## Water level of a map without water: far below any ground.
 const NO_WATER := -1000.0
+## A target's height in the file is used only if it is this close to the ground, in metres.
+const TARGET_HEIGHT_TOLERANCE := 0.1
 
 ## Empty when the map can be used, else the reason why not.
 var error: String = ""
@@ -37,6 +39,8 @@ var spawn: Transform3D
 ## The kit's own entries, with positions as Vector3.
 var landmarks: Array[Dictionary] = []
 var views: Array[Dictionary] = []
+## {"position": Vector3 on the ground, "yaw": float}.
+var targets: Array[Dictionary] = []
 
 ## Sections used as they are by the builders that draw them.
 var terrain: Dictionary = {}
@@ -274,4 +278,10 @@ func _read_gameplay(gameplay: Dictionary) -> String:
 			"position": vector(entry.get("position")),
 			"radius_m": float(entry.get("radius_m", 0.0)),
 		})
+	for entry: Dictionary in gameplay.get("targets", []):
+		var at: Vector3 = vector(entry.get("position"))
+		var ground: float = height_at(at.x, at.z)
+		if absf(at.y - ground) > TARGET_HEIGHT_TOLERANCE:
+			at.y = ground
+		targets.append({"position": at, "yaw": float(entry.get("yaw", 0.0))})
 	return ""

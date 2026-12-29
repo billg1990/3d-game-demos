@@ -132,7 +132,7 @@ defaults, bones are at most 7 mm from their place in the file, in the agent-made
 the blade tip passes 3 cm above the ground, and the feet slide. Not a knight.
 
 **KayKit:** knees snap by up to 67 degrees in one frame in `walk` and `attack_2`, which is a FAIL in our motion check. The original clips have it too, and we did not
-repair it. Very small steps. The sword is hidden behind his body from the game camera in `idle` and `walk`. Toy proportions beside a realistic forest.
+repair it. Very small steps. The sword is hidden behind his body from the game camera in `idle` and `walk`, and both attacks happen in front of his wide body, so most of the swing is hidden too. Toy proportions beside a realistic forest.
 
 **All jump clips:** in the first frames of `land` the hanging foot is up to 4 cm below the origin (default knight), because that is the last pose of `fall`.
 

@@ -14,15 +14,17 @@ var jump_held: bool = false
 var attack_pressed: bool = false
 
 
-## The held keys. Presses are events and are added by the Player.
-static func from_keyboard() -> PlayerIntent:
+## The held keys. Presses are events and are added by the Player, which also remembers whether `walking`
+## is switched on.
+static func from_keyboard(walking: bool) -> PlayerIntent:
 	var intent := PlayerIntent.new()
-	# Cmd belongs to system shortcuts (Cmd+W, Cmd+S). Ctrl does not: it means "walk" here.
+	# Cmd belongs to system shortcuts (Cmd+W, Cmd+S). Ctrl is not used at all: on macOS, Ctrl with an arrow
+	# key or Space belongs to the system too.
 	if Input.is_key_pressed(KEY_META):
 		return intent
 	intent.move = Vector2(_axis(KEY_A, KEY_D), _axis(KEY_S, KEY_W)).limit_length(1.0)
-	intent.walk = Input.is_key_pressed(KEY_CTRL)
-	intent.sprint = Input.is_key_pressed(KEY_SHIFT) and not intent.walk
+	intent.sprint = Input.is_key_pressed(KEY_SHIFT)
+	intent.walk = walking and not intent.sprint
 	intent.jump_held = Input.is_physical_key_pressed(KEY_SPACE)
 	return intent
 

@@ -20,7 +20,7 @@ Dimensions, pivots and node names that the animation or the game depend on come 
     $PY build_model.py W --harness H                                       # full quality and all checks
 
 `W/bake/` caches the UV layout (keyed by the geometry and `layout.py`) and the bakes (keyed by the mesh, size and quality).
-So **a change in `paint.py` costs one to two minutes, a change in `parts.py` costs a new layout and new bakes** (5 to 12 minutes at full quality).
+So **a change in `paint.py` costs one to two minutes, a change in `parts.py` costs a new layout and new bakes** (5 to 15 minutes at full quality, depending on what else runs).
 Settle the shapes in clay first, in the camera positions the game uses, then paint. Clay does not show paint, so also check that no new part covers a marking.
 The cache files are large (about 250 MB each at 2048); delete old ones from your scratch directory.
 
@@ -34,7 +34,9 @@ The cache files are large (about 250 MB each at 2048); delete old ones from your
 - Every part must be a closed solid. Parts may overlap; `atlas.cull()` removes triangles that lie inside another solid of the same node.
 - Let a part start a little inside its neighbour. Two faces in the same plane flicker (this happened on the magazine's feed lips).
 - Texture resolution is not set by hand. `layout.py` works out, for each triangle, how sharp it must be for the closest camera position that sees it (`VIEWPOINTS`). Pass `boost=1.4` for parts with small print. If the clips move the rifle to very different places, update `VIEWPOINTS`.
-- Budget: 40,000 triangles. A small screw costs about 100, a bevelled slot 50 to 100. Rounded edges of small or distant things can come from the normal map (leave out `round_by`).
+- Keep every strip between two bevelled edges wider than both bevels together. Otherwise the bevels cross and the strip folds over: the mesh is still closed, but part of it faces inwards, and the
+  player sees a bright slit. Blender's "clamp overlap" does not prevent it. `build_model.py` reports it as "folds back on itself"; make the strip wider or the bevel smaller.
+- Budget: 40,000 triangles, and 39,915 are used. Something has to go before something new comes in. A small screw costs about 100, a bevelled slot 50 to 100. Rounded edges of small or distant things can come from the normal map (leave out `round_by`).
 
 ## Adding a marking or a surface
 
@@ -52,4 +54,6 @@ The cache files are large (about 250 MB each at 2048); delete old ones from your
 - Soft light/dark blotches on brown polymer read as **wood**. Keep polymer variation weak and fine.
 - Fully metallic dark surfaces go black where there is little to reflect; coated metals use 0.5 to 0.6.
 - Iterating over sets of bmesh elements and `bmesh.ops.bevel` are not repeatable between runs. Use modifiers, lists and index order.
+- `cull()` decides from sample points. If a part shows a hole where three parts meet, a face was removed whose open strip lies between the samples.
+- The hole test in `../viewer/verify.js` asks for a full cross of 5 pixels at 640x360, so it does not see slits thinner than about 3 pixels.
 - Judge in Three.js with the game's camera, not in a beauty render.

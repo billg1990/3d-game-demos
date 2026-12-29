@@ -20,6 +20,7 @@ North is -Z, east is +X, metres. Known places:
 | 50 degree bank | rises towards the east from x = 30 to x = 32.5 for z from 8 to 32 (test at z = 15) |
 | Trunks | `tree_fixture` at (12, 14) with scale 1.0 and at (-12, 14) with scale 1.25; `tree_oak_x` at (14, 26) with scale 1.0 |
 | Rock, log | `rock_x` at (-8, 26); `log_x` at (16, 4), turned by 90 degrees, so it lies along x |
+| Targets | (-15, -25) facing south (yaw 0), at the height of the ground; (6, 27) with yaw 2.5, **3 m above the ground** on purpose |
 | Meadow | dense grass from (-6, 24) to (-1, 27.2) |
 | Orientation marks | dirt arrow from (0, 18) to (0, 4) pointing north, and an upright letter N to the east of it |
 

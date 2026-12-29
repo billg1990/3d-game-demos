@@ -21,10 +21,10 @@ func _ready() -> void:
 		_gameplay()
 		_instances()
 		_models()
-		_fade_distances()
+		_plant_kinds()
 		_textures()
-	done("%d trees, %d triangles in range at the spawn, missing files: %s" % [
-		_level.get_stats().trees, _level.get_stats().triangles, "none" if _missing.is_empty() else ", ".join(_missing)])
+	done("%d trees, %d triangles built, missing files: %s" % [
+		_level.get_stats().trees, _level.get_stats().triangles_built, "none" if _missing.is_empty() else ", ".join(_missing)])
 
 
 func _hit(from: Vector3, to: Vector3) -> Dictionary:
@@ -80,6 +80,12 @@ func _gameplay() -> void:
 	check_near(spawn.y, _map.height_at(spawn.x, spawn.z), 0.02, "spawn height")
 	check(_map.water_depth_at(spawn.x, spawn.z) == 0.0, "the spawn point is dry")
 	check(_hit(spawn + Vector3(0.0, 0.3, 0.0), spawn + Vector3(0.0, 2.2, 0.0)).is_empty(), "nothing stands on the spawn point")
+	check(_map.targets.size() > 0, "the map offers places for things to hit")
+	for target: Dictionary in _map.targets:
+		var foot: Vector3 = target.position
+		check_near(foot.y, _map.height_at(foot.x, foot.z), 0.1, "target %s is on the ground" % foot)
+		check(_map.playable.has_point(Vector2(foot.x, foot.z)) and _map.water_depth_at(foot.x, foot.z) == 0.0, "target %s can be reached" % foot)
+		check(_hit(foot + Vector3(0.0, 0.3, 0.0), foot + Vector3(0.0, 1.9, 0.0)).is_empty(), "nothing solid stands at target %s" % foot)
 	check(_map.views.size() > 0 and _map.landmarks.size() > 0, "views and landmarks")
 	for landmark: Dictionary in _map.landmarks:
 		var at: Vector3 = landmark.position
@@ -165,16 +171,23 @@ func _weights(surface: String, arrays: Array) -> void:
 	check(low < 0.25 and high > low, "%s: bend is %f at the foot and %f at the top" % [surface, low, high])
 
 
-## Each ground cover model shrinks away at its own distance, although they share one material in the file.
-func _fade_distances() -> void:
+## Every plant shrinks away at its own model's distance, although all of them share one material, and grass
+## is as matt as the ground it grows from (a glossier meadow glitters against the sun).
+func _plant_kinds() -> void:
 	_level.set_quality(1)
-	for batch: Dictionary in _level.plants._batches:
-		if batch.category == PlantBatches.COVER:
-			var mesh: Mesh = (batch.node as MultiMeshInstance3D).multimesh.mesh
-			var fade: Variant = (mesh.surface_get_material(0) as ShaderMaterial).get_shader_parameter(&"fade_out_m")
-			if fade != batch.cull:
-				check(false, "%s fades at %s m instead of %s m" % [(batch.node as Node).name, fade, batch.cull])
-				return
+	var preset: Dictionary = RenderQuality.PRESETS[1]
+	var ground: float = ((_map.terrain.layers as Dictionary)[_map.terrain.base_layer] as Dictionary).roughness
+	for id: String in _map.instances:
+		var model: Dictionary = _map.models[id]
+		if model.wind == "none":
+			continue
+		var kinds: Array[Dictionary] = _level.plants.kinds.of_model(id)
+		check(not kinds.is_empty(), "%s is drawn" % id)
+		for kind: Dictionary in kinds:
+			var cull: float = model.cull_distance_m if model.cull_distance_m != null else 0.0
+			check_near(FoliageKinds.fade_out(kind, preset), cull * float(preset.cover_reach), 0.001, "%s: fade distance" % id)
+			if model.category == PlantBatches.COVER:
+				check_near((kind.source as BaseMaterial3D).roughness, ground, 0.051, "%s: roughness against the ground's" % id)
 
 
 func _textures() -> void:

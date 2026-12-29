@@ -32,15 +32,20 @@ function hashText(text: string): [number, number, number, number] {
 /** Seeded random number generator. The same seed always gives the same sequence. */
 export function createRng(seed: number | string): Rng {
   const name = String(seed);
-  let [a, b, c, d] = hashText(name);
+  // The four state words live in a typed array, not in closure variables: a closure stores a
+  // 32-bit value above 31 bits as a new heap number on every write, which was the largest single
+  // source of garbage per shot (about 10 kB). The sequence is the same bit for bit.
+  const s = new Int32Array(hashText(name));
 
   const next = (): number => {
-    const t = (((a + b) | 0) + d) | 0;
-    d = (d + 1) | 0;
-    a = b ^ (b >>> 9);
-    b = (c + (c << 3)) | 0;
-    c = (c << 21) | (c >>> 11);
-    c = (c + t) | 0;
+    const b = s[1]!;
+    const c = s[2]!;
+    const d = s[3]!;
+    const t = (((s[0]! + b) | 0) + d) | 0;
+    s[3] = d + 1;
+    s[0] = b ^ (b >>> 9);
+    s[1] = c + (c << 3);
+    s[2] = ((c << 21) | (c >>> 11)) + t;
     return (t >>> 0) / 4294967296;
   };
   for (let i = 0; i < 12; i += 1) next();

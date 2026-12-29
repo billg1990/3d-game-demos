@@ -40,16 +40,16 @@ func _test_keys() -> void:
 	check(hud._click_to_play.visible, "back when the pointer is free")
 	var row_keys: String = " ".join(ControlsHint.ROWS.keys())
 	check(hud._hint.find_children("*", "Label", true, false).size() == 2 * ControlsHint.ROWS.size(), "rows")
-	for key: String in ["W A S D", "Shift", "Ctrl", "Space", "F", "Esc", "[", "C", "T", "R", "G", "H", "I", "V"]:
+	for key: String in ["W A S D", "Shift", "X", "Space", "F", "Esc", "[", "C", "T", "R", "G", "H", "I", "V"]:
 		check(row_keys.contains(key), "the hint names " + key)
 
 
 func _test_toasts() -> void:
 	var visual: CharacterVisual = player.visual
-	visual.character_changed.emit("Some Knight")
+	hud.show_toast("Some Knight")
 	await _frames(2)
-	check(hud._toast.visible and hud._toast_label.text == "Some Knight", "the name of a new character")
-	check(not hud._toast_note.visible, "no small print for a character of unknown origin")
+	check(hud._toast.visible and hud._toast_label.text == "Some Knight", "a short message")
+	check(not hud._toast_note.visible, "no small print unless there is some")
 	await seconds(HUD.TOAST_TIME - 0.2)
 	check(hud._toast.visible and hud._toast.modulate.a > 0.99, "readable for 2 s")
 	await seconds(HUD.TOAST_FADE + 0.4)
@@ -72,6 +72,10 @@ func _test_toasts() -> void:
 		var made_by: String = visual.get_character_info().get("made_by", "")
 		check(hud._toast_note.text.replace("\n", " ") == made_by and hud._toast_note.visible == not made_by.is_empty(), "and its maker")
 	check(visual.get_character_name() == first, "C goes round")
+	await _press(KEY_X)
+	check(player.walking and hud._toast_label.text.contains("walk"), "X names the pace")
+	await _press(KEY_X)
+	check(not player.walking and hud._toast_label.text.contains("jog"), "X again")
 	await _press(KEY_V)
 	check(rig.over_shoulder and hud._toast_label.text.contains("shoulder"), "V names the view")
 	await _press(KEY_V)

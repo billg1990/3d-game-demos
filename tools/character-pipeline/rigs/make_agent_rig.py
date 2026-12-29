@@ -3,10 +3,12 @@
     python3 make_agent_rig.py [--out agent_rig.json] [--compare canonical_ual.json]
 
 Bone NAMES and the parent tree follow Blender's Rigify naming, the convention the clips, the QA tools and the game use.
-Every NUMBER comes from a stature, published average human proportions and a few style choices, all listed below.
+Every NUMBER comes from a stature, average human proportions as the agent remembered them and a few style choices, all listed below.
 Space: Blender (Z up, metres), the character faces -Y, its left is +X, feet on z = 0.
 
-Published sources (averages, quoted as fractions of stature or as millimetres):
+Sources (averages, as fractions of stature or as millimetres). The figures were written from the agent's MEMORY of these
+publications; the papers could not be opened here and nothing was checked against them. Treat the numbers as plausible
+proportions chosen by the agent, not as citations:
   [DL] de Leva 1996, "Adjustments to Zatsiorsky-Seluyanov's segment inertia parameters": joint-centre distances of the average
        man of 1.741 m: thigh 0.4222, shank 0.4340, upper arm 0.2817, forearm 0.2689 m.
   [DC] Drillis & Contini 1966 (as printed in Winter, "Biomechanics and Motor Control of Human Movement"): ankle height 0.039,

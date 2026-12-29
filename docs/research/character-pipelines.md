@@ -42,7 +42,7 @@ It replaces the parts about characters in [How an AI agent team can obtain 3D ga
 
 1. **Armour made this possible.** Plates are hard shapes, which agents build well, and a closed helmet avoids the face. The result says nothing about bare skin, hair, an open face or loose cloth.
 2. **"Made by agents" has limits.** The default hero reuses a free skeleton, and some of its movements come from a free library (CC0). A second version, made by agents throughout, ships as an alternate (section 2).
-3. **Movement can be written as code too (T).** Eight clips were computed from formulas. They have cleaner loops and foot contact than the library clips, but less energy and personality.
+3. **Movement can be written as code too (T).** All nine clips of the agent-made knight, and four of the default knight's ten, were computed from formulas. They have cleaner loops and foot contact than the library clips, but less energy and personality.
 4. **Real motion capture is within reach (T).** One script gave the knight a natural jog about ten minutes after the first download. A captured sword cut was not usable as it came.
 5. **A free ready-made character is the fastest good result (T).** Converting one took 10 to 25 minutes, plus about ten minutes of licence checks. You trade away originality.
 6. **Agents looked at still pictures and measurements only. Nobody has seen these clips move in real time.** Your eyes on the running game are the most important missing test.
@@ -53,6 +53,8 @@ It replaces the parts about characters in [How an AI agent team can obtain 3D ga
 | Skin weights, when the same code also built the shape | Judging motion: a sword that is invisible from behind passed every number |
 | Exact, repeatable files: the same script gives the same bytes | Natural irregularity: code-made movement is too regular |
 | Fitting parts from different sources onto one skeleton | Faces: only shown mostly covered |
+
+**What a human artist or an AI service would add (K).** An artist would add what agents did worst here: faces and hair, cloth that moves, movement with weight and personality, and a judgement of motion at real speed. Our closest substitutes were a closed helmet, stiff panels, library clips and still pictures. An AI model service might give faces and organic shapes quickly; we could not test one, so that is a guess (section 8). The cheapest human input is yours: ten minutes of play on the Mac.
 
 **Recommended recipe for the next character**
 
@@ -68,8 +70,6 @@ It replaces the parts about characters in [How an AI agent team can obtain 3D ga
 ---
 
 ## 2. What shipped in demo 02
-
-<!-- SHIPPED-BEGIN -->
 
 ![The five characters, front and back](../../tools/character-pipeline/previews/final/lineup.jpg)
 
@@ -117,13 +117,11 @@ Reasons for the mix are in section 5.4.
 
 *The default knight from the game camera, 4 m behind and 2.5 m above the ground.*
 
-<!-- SHIPPED-END -->
-
 ---
 
 ## 3. One skeleton for everything
 
-The most useful decision came before any modelling: every human-sized character uses the same 53-bone skeleton, taken from the free Quaternius library. Each mesh can then use each clip set. Mesh and clip workers could work in parallel, and we could compare meshes with the same movement, and movements on the same mesh. ([Drawing of the skeleton](../../tools/character-pipeline/previews/rig/canonical_rig.png).)
+The most useful decision came before any modelling: every human-sized character uses the same 53-bone skeleton, taken from the free Quaternius library. Each mesh can then use each clip set. (The one exception is the agent-made knight: the same bone names, but our own joint positions and bone axes, so his clips are computed for his skeleton.) Mesh and clip workers could work in parallel, and we could compare meshes with the same movement, and movements on the same mesh. ([Drawing of the skeleton](../../tools/character-pipeline/previews/rig/canonical_rig.png).)
 
 One bone was added: **`weapon_r`**, inside the right fist. A sword attached to it fits every character without adjustment.
 
@@ -159,16 +157,13 @@ What we learned about skeletons (T):
 
 The first complete version [already read as a knight](../../tools/character-pipeline/previews/route_a/README.md). Most later rounds went into which plate lies outside which, and into the plume.
 
-<!-- ROUND2-KNIGHT-BEGIN -->
-**Round 2 (T).** The numbers above describe round 1. A second pass of about one hour and six look-and-adjust rounds fixed most of the listed faults ([before and after](../../tools/character-pipeline/previews/route_a/before_after_poses.jpg)):
+**Round 2 (T).** The numbers above describe round 1; the knight that ships has 29,688 triangles and is 4.91 MB with its ten clips. A second pass of about one hour and six look-and-adjust rounds fixed most of the listed faults ([before and after](../../tools/character-pipeline/previews/route_a/before_after_poses.jpg)):
 
 - The skirt is split into panels that part in a stride, and the hip plates are rigid and hang on the thigh.
 - The boots have stepped plates, a heel and a pointed toe.
 - **One design now fits two skeletons.** The shapes are drawn for our own joint table and shifted, bone by bone, onto any other. Colours are a small table, so the azure version cost seconds.
 
 Still visible: high knees lift the skirt as stiff flaps, the plume does not move, and the shoulder plates show a dark hollow next to the neck. In the sprint the helmet cuts up to 2.9 cm into a shoulder plate. Better cloth needs extra bones in the skirt.
-<!-- ROUND2-KNIGHT-END -->
-
 ### 4.2 Route B: a MakeHuman body in coded armour
 
 | Field | Finding (T) |
@@ -216,7 +211,7 @@ The real work is not modelling but fitting: rest poses, weapon position, trimmin
 | Face | Hidden | Good, mostly covered | Good | Cartoon |
 | Rebuild | About 20 s, no download | 1 min after a 430 MB download | 16 s of computing after an 80 MB download | Same script |
 
-File sizes for A and B are without clips; C includes them.
+These are round 1 figures. File sizes for A and B are without clips; C includes them. The sizes of the shipped files are in section 2.
 
 ### 4.5 The decision
 
@@ -230,7 +225,7 @@ B was a close second. The verdict was not unanimous: each of the three route wor
 
 ![The game camera view](../../tools/character-pipeline/previews/bakeoff/bake_loco.jpg)
 
-*Route A from behind in idle, walk, run and fall: library clips on the left, coded clips on the right (round 1). The sword can hardly be seen in the first three rows. This was the main finding of the comparison, and round 2 changes the clips because of it.*
+*Route A from behind in idle, walk, run and fall: library clips on the left, coded clips on the right (round 1). The sword can hardly be seen in the first three rows. This was the main finding of the comparison, and round 2 changed the clips because of it (section 5.2).*
 
 ---
 
@@ -255,7 +250,6 @@ An agent described each movement as about 60 curves: where the pelvis is, how th
 
 **Weaknesses (T):** movement looks regular. Left and right are perfect mirror images, the sword arm swings like a pendulum, and the idle is a quiet sine wave. Weight and character appear only if someone thinks of writing them down.
 
-<!-- ROUND2-CLIPS-BEGIN -->
 **Round 2 (T).** The numbers above describe round 1. What changed:
 
 - **The sword now shows.** It is held low, out to the right and back. From the game camera at least 99% of the blade, on average, is outside the body's outline in idle, walk, run and sprint.
@@ -266,8 +260,6 @@ An agent described each movement as about 60 curves: where the pelvis is, how th
 - **On the armoured knight the coded clips' feet now slide by 0.1 cm or less** per step.
 
 A small optimiser set the wrist and arm of the attacks after a first draft by hand. For about two frames in mid-swing the blade points away from the camera and nearly disappears; a trail in the game helps.
-<!-- ROUND2-CLIPS-END -->
-
 ### 5.3 Real motion capture: a small test
 
 ![One gait from three sources](../../tools/character-pipeline/previews/route_d/run_mocap_library_code.jpg)
@@ -323,7 +315,7 @@ A mixed set works because all clips share the skeleton, and because the game rea
 
 ### 5.5 What numbers caught and what eyes caught
 
-**Agents judged all motion from still pictures and measurements. No agent and no person has watched these clips at real speed.** Side-by-side videos exist for you in [`previews/anim_codegen/`](../../tools/character-pipeline/previews/anim_codegen/README.md).
+**Agents judged all motion from still pictures and measurements. No agent and no person has watched these clips at real speed.** Videos exist for you: the final default set in [`previews/clip_sets/`](../../tools/character-pipeline/previews/clip_sets/README.md) (`locomotion_default.mp4`, `attacks_default.mp4`), and round 1 coded clips next to library clips in [`previews/anim_codegen/`](../../tools/character-pipeline/previews/anim_codegen/README.md).
 
 | Defect (T) | Found by |
 |---|---|
@@ -359,7 +351,7 @@ Three tools judge every candidate the same way (T). They live in [`tools/charact
 |---|---|---|
 | `validate_character.py` | Does the file follow our rules: skeleton, sizes, clip names, no compression? | Under 1 s |
 | `anim_metrics.py` | Do loops close, feet stand still, joints move without jumps? | Under 1 s |
-| `run_godot_check.py` | Does the real engine load, play, blend and draw it? | 6-20 s; 1-2.5 min with pictures |
+| `run_godot_check.py` | Does the real engine load, play, blend and draw it? | 6-20 s; 1-4 min with pictures |
 
 The third tool draws the character from the game camera, 4 m behind and 2.5 m above the ground. These pictures changed our decisions most. The tools were tested on 19 deliberately broken files, and every fault was reported (T).
 
@@ -374,21 +366,17 @@ These limits are our judgement, not an industry standard.
 
 **Blind spots.** The tools do not see ugly poses, pinched skin or a sword inside the body; a separate script in `charlib` measures the sword against simple body shapes. Foot results also depend on the shoe: the coded run of round 1 slid 0.2 cm on the mannequin and 3.5 cm on the armoured knight. Measure on the character that ships.
 
-<!-- QA-BEGIN -->
-
 **Final results (T).** Passed / warnings / failed, on the shipped files, at the speeds in section 2.
 
 | Character | File rules | Movement | In Godot | Remarks |
 |---|---|---|---|---|
-| Default knight | 57 / 1 / 0 | 31 / 1 / 0 | 19 / 0 / 0 | Slide at most 0.3 cm. In the first frames of `land` a hanging foot is 4 cm too low |
+| Default knight | 57 / 1 / 0 | 31 / 1 / 0 | 19 / 0 / 0 | Slide at most 0.4 cm. In the first frames of `land` a hanging foot is 4 cm too low |
 | Agent-made knight | 53 / 3 / 0, lenient | 29 / 0 / 0 | 18 / 0 / 0 | Fails the strict file check on bone axes, by design: it has its own skeleton |
 | Man-at-arms | 58 / 0 / 0 | 31 / 1 / 0 | 19 / 0 / 0 | Same landing remark, 3 cm |
 | Ranger | 56 / 1 / 0 | 27 / 2 / 0 | 18 / 0 / 0 | The library walk slides up to 4.7 cm |
 | KayKit knight | 39 / 12 / 0, lenient | 20 / 3 / **2** | 17 / 0 / 0 | Knees snap by up to 67 degrees; the original has the same fault |
 
 "Lenient" turns differences from our shared skeleton into warnings. We also ran the game's own tests on a copy of the game with these files. The character tests pass for all five.
-
-<!-- QA-END -->
 
 ---
 
@@ -456,9 +444,15 @@ Services such as Meshy and Tripo turn a sentence or picture into a 3D model, add
 | Route C: two library characters | About 1 h 20 min, of which conversion 35 min | About 2 and 4 |
 | Checking tools | 45 min | 4 for pictures, 4 for walking |
 | **Sum, round 1** | **About 7 h 50 min, in parallel** | |
-| Motion capture test (round 2) | About 10 min | 1 |
+| **Round 2** | | |
+| Motion capture test | About 10 min | 1 |
+| Clip sets: visible sword, jog, sprint, two new attacks | About 1 h | Several for the sword arm; 2 optimiser rounds for the attacks |
+| Knight polish, colour tables, our own skeleton table | About 1 h | About 6 |
+| This document, first version | About 5 min | - |
+| Integration: five final files, manifest, final checks and pictures | About 1 h 30 min | 2 |
+| **Sum, round 2** | **About 3 h 45 min, in parallel** | |
 
-A large part was waiting: about half of the time for route A. Planning, review and the rest of round 2 are not included. The times come from the workers' own reports and are approximate.
+Together about 11 to 12 agent-hours for five characters, a sword, three clip sets and the checking tools. A large part was waiting: about half of the time for route A. The domain manager's planning, download tests and reviews are not included, and token cost was not recorded. The times come from the workers' own reports, or for the clip sets from file times, and are approximate.
 
 ---
 

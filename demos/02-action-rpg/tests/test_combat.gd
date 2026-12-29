@@ -337,7 +337,7 @@ func _test_real_click() -> void:
 	# macOS reports Ctrl+click as a right click with Ctrl held.
 	await _click(MOUSE_BUTTON_RIGHT, true)
 	await ticks(2)
-	check(visual.attacks.size() == 3, "and a click while walking (Ctrl)")
+	check(visual.attacks.size() == 3, "so does Ctrl+click")
 	await seconds(1.2)
 	await _click(MOUSE_BUTTON_RIGHT)
 	await ticks(2)

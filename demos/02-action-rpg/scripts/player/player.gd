@@ -10,6 +10,8 @@ signal state_changed(state: PlayerRules.State)
 signal hit_landed(target: Node3D, position: Vector3)
 ## The body was put somewhere else at once: back to the start or out of a hole.
 signal teleported
+## The player switched between walking and jogging (key X).
+signal walking_changed(walking: bool)
 
 const RADIUS := 0.3
 const LAYER_WORLD := 1
@@ -104,6 +106,8 @@ var _wading: Wading
 var _capsule := CapsuleShape3D.new()
 var _shape := CollisionShape3D.new()
 var _sweep := CylinderShape3D.new()
+## Walk instead of jog, until switched back. Sprinting goes on top of either.
+var walking: bool = false
 # Presses wait here until the next physics tick picks them up.
 var _jump_pressed: bool = false
 var _attack_pressed: bool = false
@@ -211,7 +215,7 @@ static func fit_paces(targets: Vector3, limits: Vector2) -> Vector3:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var button := event as InputEventMouseButton
-		# macOS turns Ctrl+click into a right click, and Ctrl means "walk" here.
+		# macOS turns Ctrl+click into a right click.
 		var is_attack: bool = button.button_index == MOUSE_BUTTON_LEFT or (
 			button.button_index == MOUSE_BUTTON_RIGHT and button.ctrl_pressed
 		)
@@ -222,6 +226,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		_jump_pressed = _jump_pressed or key.physical_keycode == KEY_SPACE
 		_attack_pressed = _attack_pressed or key.physical_keycode == KEY_F
+		if key.physical_keycode == KEY_X:
+			walking = not walking
+			walking_changed.emit(walking)
 
 
 func _physics_process(delta: float) -> void:
@@ -261,7 +268,7 @@ func _physics_process(delta: float) -> void:
 ## _attack_pressed, because an event may arrive in any frame and ticks can be skipped (hit-stop).
 func _read_intent() -> PlayerIntent:
 	if scripted_intent == null:
-		return PlayerIntent.from_keyboard()
+		return PlayerIntent.from_keyboard(walking)
 	_jump_pressed = _jump_pressed or scripted_intent.jump_pressed
 	_attack_pressed = _attack_pressed or scripted_intent.attack_pressed
 	scripted_intent.jump_pressed = false

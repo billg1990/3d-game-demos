@@ -109,7 +109,9 @@ def cull(whole):
     for face in bm.faces:
         tree, normal, centre = trees[face[node]], face.normal, face.calc_center_median()
         openness, inside = look(tree, centre, normal)
-        if inside > 0.95 and all(look(tree, centre.lerp(v.co, 0.93), normal)[1] > 0.95 for v in face.verts):
+        # also towards corners and edge midpoints: the ends of a face can be buried in different parts with an open strip between
+        rim = [v.co for v in face.verts] + [(e.verts[0].co + e.verts[1].co) / 2 for e in face.edges]
+        if inside > 0.95 and all(look(tree, centre.lerp(co, part), normal)[1] > 0.95 for co in rim for part in (0.93, 0.5)):
             buried.append(face)
             saved += len(face.verts) - 2
             continue

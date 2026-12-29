@@ -18,7 +18,9 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "check": "node scripts/check.mjs",
-    "bench": "node scripts/bench.mjs"
+    "bench": "node scripts/bench.mjs",
+    "tour": "node scripts/tour.mjs",
+    "audit": "node scripts/asset-audit.mjs"
   },
   "dependencies": {
     "fast-png": "8.0.0",

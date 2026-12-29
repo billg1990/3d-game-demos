@@ -64,6 +64,9 @@ func setup(player: Player, camera_rig: FollowCamera, world: GameWorld) -> void:
 	camera_rig.sensitivity_changed.connect(
 		func(degrees: float) -> void: show_toast("Look sensitivity %.2f" % degrees)
 	)
+	player.walking_changed.connect(
+		func(walking: bool) -> void: show_toast("Pace: walk" if walking else "Pace: jog")
+	)
 	camera_rig.shoulder_view_changed.connect(
 		func(over: bool) -> void: show_toast("View: over the shoulder" if over else "View: centred")
 	)

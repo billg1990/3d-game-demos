@@ -4,7 +4,8 @@ extends PanelContainer
 
 const ROWS: Dictionary[String, String] = {
 	"W A S D": "Move",
-	"Shift / Ctrl": "Sprint / walk",
+	"Shift": "Sprint (hold)",
+	"X": "Walk / jog",
 	"Space": "Jump (hold: higher)",
 	"Click or F": "Swing the sword",
 	"Mouse, arrows": "Look around",

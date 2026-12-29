@@ -1,7 +1,9 @@
 class_name ModelLibrary
 extends RefCounted
-## The meshes of the map's models, ready to be drawn in batches: taken from the kit's .glb files and
-## given our plant materials, or simple stand-ins for models whose file is not there (yet).
+## The meshes of the map's models as they are in the kit's .glb files, or simple stand-ins for models
+## whose file is not there (yet), and the materials and pictures to draw them with. Plants that are
+## merged per map cell get their material from FoliageKinds; this file makes those of the detailed
+## trees, the rocks and the props.
 
 ## Metres a plant moves at bend weight 1, by the model's "wind" (schema section 6.3).
 const SWAY_M: Dictionary = {"tree": 0.25, "plant": 0.08, "none": 0.0}
@@ -17,8 +19,9 @@ var missing_files: PackedStringArray = []
 var _map: ForestMap
 ## File path -> instantiated scene (null when missing). Freed by release().
 var _scenes: Dictionary = {}
-## Prepared materials and textures by what they were made from.
+## Prepared materials, pictures and textures by what they were made from.
 var _materials: Dictionary = {}
+var _images: Dictionary = {}
 var _textures: Dictionary = {}
 
 
@@ -26,7 +29,8 @@ func _init(map: ForestMap) -> void:
 	_map = map
 
 
-## Meshes of a model, nearest level of detail first. A stand-in has only one level.
+## Meshes of a model with the materials of its file, nearest level of detail first. A stand-in has only
+## one level.
 func get_lods(model_id: String) -> Array[Mesh]:
 	var model: Dictionary = _map.models[model_id]
 	var lods: Array[Mesh] = []
@@ -38,7 +42,6 @@ func get_lods(model_id: String) -> Array[Mesh]:
 				push_error("%s%s has no mesh node \"%s\"" % [_map.root, model.file, lod.get("node", "")])
 				lods.clear()
 				break
-			_prepare(node.mesh, model_id, model)
 			lods.append(node.mesh)
 	if lods.is_empty():
 		lods.append(_stand_in(model_id, model))
@@ -67,92 +70,92 @@ static func _find_mesh(root: Node, node_name: String) -> MeshInstance3D:
 	return (root if root.name == node_name else root.find_child(node_name, true, false)) as MeshInstance3D
 
 
-## Swaps the imported materials for ours where the plant has to move or be cut out, and gives the
-## embedded textures the mipmaps that Godot's importer leaves out.
-func _prepare(mesh: Mesh, model_id: String, model: Dictionary) -> void:
-	var wind: String = model.get("wind", "none")
-	# Ground cover models disappear at different distances, which is a material parameter, so each
-	# needs its own copy even where they share one material in the file.
-	var owner_id: String = model_id if model.get("category", "") == PlantBatches.COVER else ""
-	for k: int in mesh.get_surface_count():
-		var source := mesh.surface_get_material(k) as BaseMaterial3D
-		if source == null:
-			continue    # already prepared: several models may share one mesh
-		var cutout: bool = _is_cutout(source.resource_name)
-		var key: String = "%d %s %s" % [source.get_instance_id(), wind, owner_id]
-		if not _materials.has(key):
-			if cutout:
-				_materials[key] = _cutout_material(source, model)
-			elif wind != "none":
-				_materials[key] = _solid_plant_material(source, wind)
-			else:
-				_materials[key] = _still_material(source)
-		mesh.surface_set_material(k, _materials[key])
-
-
-static func _is_cutout(material_name: String) -> bool:
+## True for leaves, needles and other surfaces with holes.
+static func is_cutout(source: BaseMaterial3D) -> bool:
 	for beginning: String in CUTOUT_NAMES:
-		if material_name.begins_with(beginning):
+		if source.resource_name.begins_with(beginning):
 			return true
 	return false
 
 
-func _cutout_material(source: BaseMaterial3D, model: Dictionary) -> ShaderMaterial:
-	var material: ShaderMaterial = _plant_material("res://shaders/foliage.gdshader", model.get("wind", "none"))
-	material.set_shader_parameter(&"albedo_color", source.albedo_color)
-	material.set_shader_parameter(&"roughness", source.roughness)
-	material.set_shader_parameter(&"alpha_cutoff", source.alpha_scissor_threshold)
-	if source.albedo_texture != null:
-		material.set_shader_parameter(&"albedo_map", _with_mipmaps(source.albedo_texture, source.alpha_scissor_threshold))
-	return material
+## A mesh's material as it came from the file; plain grey where there is none.
+static func source_material(mesh: Mesh, surface: int) -> BaseMaterial3D:
+	var material := mesh.surface_get_material(surface) as BaseMaterial3D
+	return material if material != null else StandardMaterial3D.new()
 
 
-func _solid_plant_material(source: BaseMaterial3D, wind: String) -> ShaderMaterial:
-	var material: ShaderMaterial = _plant_material("res://shaders/foliage_solid.gdshader", wind)
-	material.set_shader_parameter(&"albedo_color", source.albedo_color)
-	material.set_shader_parameter(&"roughness", source.roughness)
-	if source.albedo_texture != null:
-		material.set_shader_parameter(&"albedo_map", _with_mipmaps(source.albedo_texture))
-	if source.normal_texture != null:
-		material.set_shader_parameter(&"normal_map", _with_mipmaps(source.normal_texture))
-		material.set_shader_parameter(&"normal_strength", source.normal_scale)
-	return material
+## How a model moves: x = sway, y = flutter (metres at weight 1), z = reaction to player and sword.
+static func motion(model: Dictionary) -> Vector3:
+	var wind: String = model.get("wind", "none")
+	return Vector3(SWAY_M.get(wind, 0.0), FLUTTER_M if wind != "none" else 0.0, REACTION_M if wind == "plant" else 0.0)
 
 
-func _still_material(source: BaseMaterial3D) -> BaseMaterial3D:
-	var material := source.duplicate() as BaseMaterial3D
-	for slot: BaseMaterial3D.TextureParam in [BaseMaterial3D.TEXTURE_ALBEDO, BaseMaterial3D.TEXTURE_NORMAL,
-			BaseMaterial3D.TEXTURE_ROUGHNESS, BaseMaterial3D.TEXTURE_METALLIC, BaseMaterial3D.TEXTURE_AMBIENT_OCCLUSION]:
-		if source.get_texture(slot) != null:
-			material.set_texture(slot, _with_mipmaps(source.get_texture(slot)))
-	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	return material
+## A copy of a tree's detailed mesh with our leaf and bark materials (for NearTrees). Made from the plain
+## arrays, which leaves out the coarser versions Godot's importer adds: they would thin out the leaf cards,
+## and the engine counts the triangles of a MultiMesh only once per batch when a mesh has them.
+func detailed_tree(mesh: Mesh, model: Dictionary) -> ArrayMesh:
+	var copy := ArrayMesh.new()
+	var sway: Vector3 = motion(model)
+	for k: int in mesh.get_surface_count():
+		copy.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh.surface_get_arrays(k))
+		var source: BaseMaterial3D = source_material(mesh, k)
+		var cutout: bool = is_cutout(source)
+		var material := ShaderMaterial.new()
+		material.shader = load("res://shaders/foliage.gdshader" if cutout else "res://shaders/foliage_solid.gdshader")
+		material.set_shader_parameter(&"motion", Vector4(sway.x, sway.y, sway.z, 0.0))
+		material.set_shader_parameter(&"albedo_color", source.albedo_color)
+		material.set_shader_parameter(&"roughness", source.roughness)
+		if source.albedo_texture != null:
+			material.set_shader_parameter(&"albedo_map", _with_mipmaps(source.albedo_texture))
+		if cutout:
+			material.set_shader_parameter(&"alpha_cutoff", source.alpha_scissor_threshold)
+		elif source.normal_texture != null:
+			material.set_shader_parameter(&"normal_map", _with_mipmaps(source.normal_texture))
+			material.set_shader_parameter(&"normal_strength", source.normal_scale)
+		copy.surface_set_material(k, material)
+	return copy
 
 
-static func _plant_material(shader_path: String, wind: String) -> ShaderMaterial:
-	var material := ShaderMaterial.new()
-	material.shader = load(shader_path)
-	material.set_shader_parameter(&"sway_amount", SWAY_M.get(wind, 0.0))
-	material.set_shader_parameter(&"flutter_amount", FLUTTER_M if wind != "none" else 0.0)
-	material.set_shader_parameter(&"reaction", REACTION_M if wind == "plant" else 0.0)
-	return material
+## The file's material of a rock or prop, with mipmaps. Vertex colours stay on: they carry the
+## kit's ambient occlusion and moss.
+func still_material(source: BaseMaterial3D) -> BaseMaterial3D:
+	if not _materials.has(source):
+		var material := source.duplicate() as BaseMaterial3D
+		for slot: BaseMaterial3D.TextureParam in [BaseMaterial3D.TEXTURE_ALBEDO, BaseMaterial3D.TEXTURE_NORMAL,
+				BaseMaterial3D.TEXTURE_ROUGHNESS, BaseMaterial3D.TEXTURE_METALLIC, BaseMaterial3D.TEXTURE_AMBIENT_OCCLUSION]:
+			if source.get_texture(slot) != null:
+				material.set_texture(slot, _with_mipmaps(source.get_texture(slot)))
+		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		material.vertex_color_use_as_albedo = true
+		_materials[source] = material
+	return _materials[source]
 
 
-## A copy of a texture with mipmaps. With `alpha_cutoff` the smaller copies keep the same share of
-## visible pixels, so thin leaves do not vanish with distance.
-func _with_mipmaps(source: Texture2D, alpha_cutoff := -1.0) -> Texture2D:
-	var key: String = "%d %f" % [source.get_instance_id(), alpha_cutoff]
-	if not _textures.has(key):
-		var image: Image = source.get_image()
-		if image.has_mipmaps() and alpha_cutoff < 0.0:
-			_textures[key] = source
+## The picture of a texture (white for none) with mipmaps, uncompressed. Plain mipmaps are enough for the
+## kit's leaves: the share of visible pixels stays within a tenth of the full size's down to 1/64
+## (measured), and keeping it exactly would cost half a second per picture.
+func image(source: Texture2D) -> Image:
+	if not _images.has(source):
+		var picture: Image
+		if source == null:
+			picture = Image.create_empty(4, 4, false, Image.FORMAT_RGBA8)
+			picture.fill(Color.WHITE)
 		else:
-			if image.is_compressed():
-				image.decompress()
-			image.clear_mipmaps()
-			image.generate_mipmaps(false, alpha_cutoff >= 0.0, alpha_cutoff if alpha_cutoff >= 0.0 else 0.5)
-			_textures[key] = ImageTexture.create_from_image(image)
-	return _textures[key]
+			picture = source.get_image()
+			if picture.is_compressed():
+				picture.decompress()
+		picture.clear_mipmaps()
+		picture.convert(Image.FORMAT_RGBA8)
+		picture.generate_mipmaps()
+		_images[source] = picture
+	return _images[source]
+
+
+## Textures inside a .glb arrive without mipmaps and would sparkle at a distance.
+func _with_mipmaps(source: Texture2D) -> Texture2D:
+	if not _textures.has(source):
+		_textures[source] = ImageTexture.create_from_image(image(source))
+	return _textures[source]
 
 
 # --- stand-ins ---
@@ -161,7 +164,6 @@ func _stand_in(model_id: String, model: Dictionary) -> ArrayMesh:
 	var bounds: Dictionary = model.get("bounds", {})
 	var radius: float = bounds.get("radius_m", 0.5)
 	var height: float = bounds.get("height_m", 1.0)
-	var wind: String = model.get("wind", "none")
 	# A shade of its own for every model, the same on every run.
 	var shade: float = 0.85 + 0.3 * (absi(model_id.hash()) % 100) / 100.0
 	var mesh := ArrayMesh.new()
@@ -175,7 +177,7 @@ func _stand_in(model_id: String, model: Dictionary) -> ArrayMesh:
 			trunk.radial_segments = 8
 			trunk.rings = 3
 			_add_part(mesh, trunk, Vector3(0.0, trunk.height * 0.5 - 0.2, 0.0), height, 0.0,
-					_stand_in_solid(Color("#5a4634") * shade, wind))
+					_stand_in_material("solid", Color("#5a4634") * shade))
 			var narrow: bool = height > radius * 4.0
 			if narrow:
 				var cone := CylinderMesh.new()
@@ -184,27 +186,27 @@ func _stand_in(model_id: String, model: Dictionary) -> ArrayMesh:
 				cone.height = height * 0.75
 				cone.radial_segments = 12
 				_add_part(mesh, cone, Vector3(0.0, height * 0.625, 0.0), height, 0.4,
-						_stand_in_leaves(Color("#3d6a2c") * shade, wind))
+						_stand_in_material("leaves", Color("#3d6a2c") * shade))
 			else:
 				var crown: SphereMesh = _sphere(radius, height * 0.65)
 				_add_part(mesh, crown, Vector3(0.0, height * 0.675, 0.0), height, 0.4,
-						_stand_in_leaves(Color("#4f8a2e") * shade, wind))
+						_stand_in_material("leaves", Color("#4f8a2e") * shade))
 		"rock":
 			_add_part(mesh, _sphere(radius, height * 1.3), Vector3(0.0, height * 0.35, 0.0), height, 0.0,
-					_stand_in_solid(Color("#8a8a82") * shade, "none"))
+					_stand_in_material("solid", Color("#8a8a82") * shade))
 		"bush":
 			_add_part(mesh, _sphere(radius, height * 1.1), Vector3(0.0, height * 0.45, 0.0), height, 0.3,
-					_stand_in_leaves(Color("#4a7d30") * shade, wind))
+					_stand_in_material("leaves", Color("#4a7d30") * shade))
 		"groundcover":
-			_add_blades(mesh, radius, height, _stand_in_leaves(Color("#6a9a3a") * shade, wind))
+			_add_blades(mesh, radius, height, _stand_in_material("leaves", Color("#6a9a3a") * shade))
 		_:
 			for collider: Dictionary in model.get("colliders", []):
-				_add_collider_shape(mesh, collider, height, _stand_in_solid(Color("#7a5c3e") * shade, "none"))
+				_add_collider_shape(mesh, collider, height, _stand_in_material("solid", Color("#7a5c3e") * shade))
 	if mesh.get_surface_count() == 0:
 		# Nothing to go by: a box of the model's bounds.
 		var box := BoxMesh.new()
 		box.size = Vector3(radius, height, radius)
-		_add_part(mesh, box, Vector3(0.0, height * 0.5, 0.0), height, 0.0, _stand_in_solid(Color.GRAY, "none"))
+		_add_part(mesh, box, Vector3(0.0, height * 0.5, 0.0), height, 0.0, _stand_in_material("solid", Color.GRAY))
 	return mesh
 
 
@@ -294,13 +296,10 @@ static func _add_surface(mesh: ArrayMesh, vertices: PackedVector3Array, normals:
 	mesh.surface_set_material(mesh.get_surface_count() - 1, material)
 
 
-static func _stand_in_leaves(color: Color, wind: String) -> ShaderMaterial:
-	var material: ShaderMaterial = _plant_material("res://shaders/foliage.gdshader", wind)
-	material.set_shader_parameter(&"albedo_color", Color(color, 1.0))
-	return material
-
-
-static func _stand_in_solid(color: Color, wind: String) -> ShaderMaterial:
-	var material: ShaderMaterial = _plant_material("res://shaders/foliage_solid.gdshader", wind)
-	material.set_shader_parameter(&"albedo_color", Color(color, 1.0))
+## Stand-ins use plain materials named like the kit's, so that they take the same way as real models.
+static func _stand_in_material(material_name: String, color: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.resource_name = material_name
+	material.albedo_color = Color(color, 1.0)
+	material.roughness = 0.9
 	return material

@@ -106,6 +106,10 @@ func get_landmarks() -> Array[Dictionary]:
 	return map.landmarks
 
 
+func get_targets() -> Array[Dictionary]:
+	return map.targets
+
+
 func get_views() -> Array[Dictionary]:
 	return map.views
 
@@ -140,26 +144,47 @@ func set_quality(index: int) -> void:
 	var preset: Dictionary = RenderQuality.PRESETS[quality]
 	RenderQuality.apply(preset, get_viewport(), sun, environment)
 	plants.apply_preset(preset)
+	TerrainBuilder.apply_preset(get_node("Terrain"), preset)
 
 
+## Facts for the debug overlay. `draw_calls` and `triangles_drawn` are what the engine counted for the
+## last frame, shadow passes and the character included (0 while nothing is drawn); `triangles_built` is
+## everything in the level's meshes, seen or not.
 func get_stats() -> Dictionary:
-	var camera: Camera3D = get_viewport().get_camera_3d()
-	var from: Vector3 = camera.global_position if camera != null else map.spawn.origin
 	var preset: Dictionary = RenderQuality.PRESETS[quality]
 	var cover: int = plants.counts.get(PlantBatches.COVER, 0)
 	return {
 		"kit": map.root if not map.root.is_empty() else "built-in",
 		"trees": plants.counts.get("tree", 0),
+		"trees_in_detail": plants.near_trees.shown_count(),
 		"rocks": plants.counts.get("rock", 0),
 		"bushes": plants.counts.get("bush", 0),
 		"props": plants.counts.get("prop", 0),
 		"ground_cover": roundi(cover * float(preset.cover_share)),
-		"triangles": TerrainBuilder.triangle_count(map) + plants.estimate_triangles(from),
+		"draw_calls": _drawn(RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME),
+		"triangles_drawn": _drawn(RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME),
+		"triangles_built": TerrainBuilder.triangle_count(map) + plants.triangle_count,
 		"batches": plants.batch_count,
 		"missing_files": plants.missing_files.size(),
 		"quality": get_quality_name(),
 		"render_scale": snappedf(get_viewport().scaling_3d_scale, 0.01),
 	}
+
+
+## The nodes that draw the level, by kind of thing (tests/shots_world_cost.gd hides one kind at a time).
+func get_nodes_by_kind() -> Dictionary:
+	var nodes: Dictionary = {"ground": get_node("Terrain").find_children("*", "MeshInstance3D", false, false)}
+	nodes.merge(plants.get_nodes_by_kind())
+	if water != null:
+		nodes["water"] = [water]
+	return nodes
+
+
+## Visible pass and shadow passes of the last frame together.
+func _drawn(what: RenderingServer.ViewportRenderInfo) -> int:
+	var viewport: RID = get_viewport().get_viewport_rid()
+	return (RenderingServer.viewport_get_render_info(viewport, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, what)
+			+ RenderingServer.viewport_get_render_info(viewport, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, what))
 
 
 static func _load_map() -> ForestMap:

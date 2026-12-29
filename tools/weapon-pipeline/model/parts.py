@@ -248,7 +248,7 @@ def _screw(b, centre, axis, radius, height, socket=0.5):
 def top_rail(b):
     """Cross-slotted rail in two lengths, with the joint above the receiver / handguard joint."""
     z0, z1 = S.RAIL_Z
-    section = _mirror([(0.0, z0 - 0.0015), (0.0078, z0 - 0.0015), (0.0078, z0 + 0.0020), (S.RAIL_HALF_W, z0 + 0.0046),
+    section = _mirror([(0.0, z0 - 0.0015), (0.0078, z0 - 0.0015), (0.0078, z0 + 0.0020), (S.RAIL_HALF_W, z0 + 0.0042),        # 1.0 mm below the slot floors: room for both bevels
                        (S.RAIL_HALF_W, z0 + 0.0060), (0.0079, z1)])
     joint = S.RECEIVER_Y[1]
     for name, lo, hi in (("rail_rear", S.RAIL_Y[0], joint - 0.0012), ("rail_front", joint + 0.0012, S.RAIL_Y[1])):
@@ -276,8 +276,8 @@ def backup_sights(b):
             opening = box("notch", (-0.0030, y - 0.0180, z), (0.0030, y - 0.0070, z + 0.01))
         else:
             opening = lathe("peep", [(0, -0.01), (0.0026, -0.01), (0.0026, 0.01), (0, 0.01)], (0, y - 0.0125, z + 0.003), "z", 16)
-        ridges = [box("ridge", (-0.02, y - 0.0162 + 0.0020 * i, z + 0.0040), (0.02, y - 0.0152 + 0.0020 * i, z + 0.01)) for i in range(0 if front else 1, 0 if front else -1, -1)]
-        b.add(cut(leaf, opening, *ridges), "steel_dark", round_by=0.0005)
+        ridges = [box("ridge", (-0.02, y + at, z + 0.0040), (0.02, y + at + 0.0010, z + 0.01)) for at in (() if front else (-0.0142, -0.0174))]   # one across the peep, one clear of it
+        b.add(cut(leaf, opening, *ridges), "steel_dark", round_by=0.0004)
         if not front:                                # windage drum
             drum = [[(d, p, q) for p, q in _fluted(0.0050 * k, 0.0045 * k, 32, (y - 0.0050, z - 0.0012))] for d, k in ((0.0120, 1.0), (0.0172, 1.0), (0.0180, 0.88))]
             b.add(loft("windage", drum), "steel_dark")
@@ -328,9 +328,9 @@ def optic(b):
         _screw(b, (0, y1 - 0.0060, foot + 0.0030), axis, 0.0016, 0.0226)
 
     # emitter pod with its small window
-    pod = fillet([(y0 + 0.0145, zr + 0.0060), (y0 + 0.0325, zr + 0.0060), (y0 + 0.0310, zr + 0.0128), (y0 + 0.0205, zr + 0.0136)], [0, 0, 0.0012, 0.003], 3)
+    pod = fillet([(y0 + 0.0145, zr + 0.0060), (y0 + 0.0325, zr + 0.0060), (y0 + 0.0310, zr + 0.0128), (y0 + 0.0205, zr + 0.0136)], [0, 0, 0.0009, 0.003], 3)
     pod = extrude("pod", pod, "x", -0.0072, 0.0072)
-    b.add(cut(pod, box("pod_window", (-0.0042, y0 + 0.0290, zr + 0.0098), (0.0042, y0 + 0.0425, zr + 0.0122))), "optic", round_by=0.0007, segments=2)
+    b.add(cut(pod, box("pod_window", (-0.0042, y0 + 0.0290, zr + 0.0098), (0.0042, y0 + 0.0425, zr + 0.0115))), "optic", round_by=0.0004, segments=2)
     b.add(box("emitter", (-0.0046, y0 + 0.0225, zr + 0.0094), (0.0046, y0 + 0.0293, zr + 0.0124)), "lens_dark")
 
     # battery cap on the deck: knurled edge, coin slot
@@ -343,7 +343,7 @@ def optic(b):
     ty, tz = y1 - 0.0110, zr + 0.0030
     turret = extrude("turret", _fluted(0.0070, 0.0064, 40, (ty, tz)), "x", -0.0255, -0.0170)
     b.add(cut(turret, box("coin", (-0.03, ty - 0.0056, tz - 0.0007), (-0.0242, ty + 0.0056, tz + 0.0007))), "metal_black", round_by=0.0004)
-    b.add(lathe("turret_seat", [(0, 0.0165), (0.0096, 0.0165), (0.0096, 0.0188), (0.0090, 0.0194), (0, 0.0194)], (0, ty, tz), "-x", 28), "optic")
+    b.add(lathe("turret_seat", [(0, 0.0145), (0.0096, 0.0145), (0.0096, 0.0188), (0.0090, 0.0194), (0, 0.0194)], (0, ty, tz), "-x", 28), "optic")
 
     # quick-release clamp lever on the left, clamp nut on the right, deck screws
     cy, cz = y0 + 0.0135, zr - 0.0032
@@ -538,7 +538,7 @@ def magazine(b):
     nose = [(0.0080, top + 0.01), (0.0080, top - 0.0030), (0.0200, top - 0.0095), (0.0400, top - 0.0095), (0.0400, top + 0.01)]
     shell = cut(shell, box("mag_cavity", (-0.0100, -half - 0.0008, top - 0.0240), (0.0100, half + 0.0008, top + 0.01), MAG_FRAME),
                 extrude("mag_nose", nose, "x", -0.03, 0.03, MAG_FRAME))
-    add(shell, "mag_metal", round_by=0.0005)
+    add(shell, "mag_metal", round_by=0.0003)       # its end walls are only 0.7 mm thick
     for side in (-1, 1):                             # feed lips curl over the top round
         lip = [(hx - 0.0004, top - 0.0060), (hx - 0.0004, top - 0.0012), (0.0100, top + 0.0004), (0.0066, top), (0.0061, top - 0.0010), (0.0092, top - 0.0014),
                (0.0100, top - 0.0032), (0.0100, top - 0.0060)]

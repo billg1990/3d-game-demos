@@ -38,6 +38,7 @@ func _check_model() -> void:
 	if not _is_complete():
 		return
 	_check_set_up()
+	await _check_chain()
 	_check_sweeps()
 	_check_paces()
 	await _check_locomotion()
@@ -194,6 +195,7 @@ func _check_attacks() -> void:
 		var timing: Dictionary = _visual.get_attack_timing(index)
 		check(timing.hit_start < timing.hit_end and timing.hit_end <= timing.recover and timing.recover <= timing.duration,
 				_who("timing order of attack %d" % index))
+		check(timing.hit_end <= timing.chain and timing.chain <= timing.recover, _who("the next attack may start in between"))
 		_events.clear()
 		await get_tree().physics_frame
 		var started: int = _tick
@@ -218,6 +220,31 @@ func _check_attacks() -> void:
 	check(not _visual.is_attacking() and _events.size() == 1 and _events[0].begins_with("finished0"), _who("cancel: %s" % [_events]))
 	_visual.cancel_attack()
 	check(_events.size() == 1, _who("cancelling twice says so once"))
+
+
+## A queued attack starts while the first one still runs. It must fade in, not cut in.
+func _check_chain() -> void:
+	await _stand()
+	_visual.play_attack(0)
+	await DevTools.wait_frames(int(float(_visual.get_attack_timing(0).chain) / TICK))
+	var next: int = _visual.attack_count - 1
+	var before: Array[Quaternion] = _pose()
+	var clip: Animation = _visual.clips[CharacterModel.ATTACKS[next]]
+	var cut: float = 0.0
+	for bone: int in before.size():
+		cut = maxf(cut, rad_to_deg(before[bone].angle_to(_visual.metrics._bone_pose(clip, 0.0, bone).basis.get_rotation_quaternion())))
+	check(_visual.play_attack(next), _who("an attack may follow at the chain time"))
+	var worst: float = 0.0
+	for i: int in 8:
+		await get_tree().process_frame
+		var now: Array[Quaternion] = _pose()
+		for bone: int in now.size():
+			worst = maxf(worst, rad_to_deg(before[bone].angle_to(now[bone])))
+		before = now
+	check(worst < cut * 0.6, _who("chained attack: %.0f degrees in the largest frame, a cut would be %.0f" % [worst, cut]))
+	_visual.cancel_attack()
+	await _stand()
+	await DevTools.wait_frames(30)
 
 
 ## UPPER_BODY keeps the legs in the run; COMMIT takes them along.

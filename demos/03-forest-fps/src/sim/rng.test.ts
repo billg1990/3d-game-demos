@@ -56,3 +56,45 @@ describe('createRng', () => {
     expect(take(createRng(5).fork('a').fork('a'), 100)).not.toEqual(streamA);
   });
 });
+
+/** sfc32 written the plain way, with the same seeding, as the reference for the typed-array version. */
+function referenceSequence(seed: string, n: number): number[] {
+  let a = 1779033703;
+  let b = 3144134277;
+  let c = 1013904242;
+  let d = 2773480762;
+  for (let i = 0; i < seed.length; i += 1) {
+    const k = seed.charCodeAt(i);
+    a = b ^ Math.imul(a ^ k, 597399067);
+    b = c ^ Math.imul(b ^ k, 2869860233);
+    c = d ^ Math.imul(c ^ k, 951274213);
+    d = a ^ Math.imul(d ^ k, 2716044179);
+  }
+  a = Math.imul(c ^ (a >>> 18), 597399067);
+  b = Math.imul(d ^ (b >>> 22), 2869860233);
+  c = Math.imul(a ^ (c >>> 17), 951274213);
+  d = Math.imul(b ^ (d >>> 19), 2716044179);
+  a ^= b ^ c ^ d;
+  [a, b, c, d] = [a >>> 0, (b ^ a) >>> 0, (c ^ a) >>> 0, (d ^ a) >>> 0];
+  const out: number[] = [];
+  for (let i = 0; i < n + 12; i += 1) {
+    const t = (((a + b) | 0) + d) | 0;
+    d = (d + 1) | 0;
+    a = b ^ (b >>> 9);
+    b = (c + (c << 3)) | 0;
+    c = (c << 21) | (c >>> 11);
+    c = (c + t) | 0;
+    if (i >= 12) out.push((t >>> 0) / 4294967296);
+  }
+  return out;
+}
+
+describe('createRng against the reference generator', () => {
+  it('gives exactly the reference sequence, so saved seeds keep their meaning', () => {
+    for (const seed of ['1', '7', 'forest', '1/weapon', '4294967295', 'a much longer seed text']) {
+      expect(take(createRng(seed), 2000), seed).toEqual(referenceSequence(seed, 2000));
+    }
+    // Pinned numbers: a change of the generator must be a decision, not an accident.
+    expect(take(createRng(1), 3)).toEqual(referenceSequence('1', 3));
+  });
+});

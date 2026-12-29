@@ -53,12 +53,17 @@ static func make_environment(map: ForestMap) -> Environment:
 	var fog: Dictionary = map.environment.get("fog", {})
 	if not fog.is_empty():
 		environment.fog_enabled = true
-		environment.fog_mode = Environment.FOG_MODE_DEPTH
 		environment.fog_light_color = ForestMap.color(fog, "color", Color("#b9cfdc"))
-		environment.fog_depth_begin = fog.get("start_m", 30.0)
-		environment.fog_depth_end = fog.get("end_m", 170.0)
-		environment.fog_depth_curve = 1.0
-		environment.fog_density = 1.0
+		if fog.has("density"):
+			# 1 - exp(-density * distance): the formula of the kit's schema and of demo 03.
+			environment.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+			environment.fog_density = fog.density
+		else:
+			environment.fog_mode = Environment.FOG_MODE_DEPTH
+			environment.fog_depth_begin = fog.get("start_m", 30.0)
+			environment.fog_depth_end = fog.get("end_m", 170.0)
+			environment.fog_depth_curve = 1.0
+			environment.fog_density = 1.0
 		environment.fog_sky_affect = 0.0
 		environment.fog_sun_scatter = 0.08
 

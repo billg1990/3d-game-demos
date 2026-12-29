@@ -41,6 +41,12 @@ const INSPECT_LIMIT = 0.3;
 /** A click on the trigger in that time is not lost: it fires as soon as the rifle is up. */
 const TRIGGER_MEMORY = 0.3;
 const FIXED_STEP = 1 / 60;
+/**
+ * Seconds. A shot is stamped with "start of the step plus one step"; the clock at its end is "number of
+ * steps times one step". The two sums can differ in the last digit, and what was born a hair later than
+ * the drawn moment would be left out of its first picture.
+ */
+const CLOCK_TOLERANCE = 1e-6;
 /** Share of the sun that is left on the rifle in full shade, and how fast (1/s) it adapts on the way. */
 const RIFLE_SHADE = 0.22;
 const RIFLE_SHADE_SPEED = 7;
@@ -451,7 +457,8 @@ export function createWeaponSystem(ctx: GameContext): GameSystem {
       rig.apply(t);
       dot?.update(aimed);
       range.draw(t, followPivot);
-      effects.draw(time, t, effects.needsMuzzle(time) ? findMuzzle(parts) : null);
+      const moment = time + CLOCK_TOLERANCE;
+      effects.draw(moment, t, effects.needsMuzzle(moment) ? findMuzzle(parts) : null);
       writeView(
         aimed,
         kick.pitch + (weapon.recoilPitch - kick.pitch) * t,

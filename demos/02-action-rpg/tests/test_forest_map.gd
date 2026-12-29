@@ -74,6 +74,12 @@ func _places() -> void:
 		types.append(landmark.type)
 		check(landmark.position is Vector3 and landmark.radius_m > 0.0, "landmark %s is complete" % landmark.name)
 	check(types == PackedStringArray(["clearing", "bridge", "ford"]), "landmarks %s" % types)
+	check(_map.targets.size() == 2, "targets")
+	for target: Dictionary in _map.targets:
+		var at: Vector3 = target.position
+		# The second target's height in the file is 3 m too high.
+		check_near(at.y, _map.height_at(at.x, at.z), 0.002, "the target at %s stands on the ground" % at)
+	check(_map.targets[1].position.x == 6.0 and _map.targets[1].yaw == 2.5, "target fields")
 	check(_map.views.size() == 3 and _map.views[0].name == "spawn_eye", "views")
 	check(_map.views[0].position is Vector3 and _map.views[0].fov_deg == 70.0, "view fields")
 

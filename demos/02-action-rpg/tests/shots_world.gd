@@ -3,13 +3,11 @@ extends TestCase
 ## tools/run_checks.sh --shots <dir>. Extra arguments (SHOTS_ARGS):
 ##   --only=<text>,<text>   only the pictures whose name contains one of the texts
 ##   --quality=<0..2>       preset for the pictures (default: the game's own, Medium)
-##   --timing[=<view>,...]  print frame time, draw calls and triangles for every preset, for all of
-##                          the map's views or only those named
+## What a picture costs to draw is counted by tests/shots_world_cost.gd.
 ## scene: res://scenes/world_view.tscn
 
 ## Drawn frames before a picture: shadows, reflections and shader compilation have settled by then.
 const SETTLE_FRAMES := 3
-const TIMED_FRAMES := 3
 
 var _view: Node3D
 var _level: ForestLevel
@@ -36,6 +34,9 @@ func _ready() -> void:
 	await _ground()
 	await _river()
 	await _plants()
+	await _shadows()
+	await _inside()
+	await _metal()
 	await _presets()
 	RenderingServer.render_loop_enabled = true
 	done()
@@ -157,6 +158,53 @@ func _plants() -> void:
 		await _shot("meadow_4_after", from, meadow, 55.0)
 
 
+## Shadows of the trees on the open ground around the spawn point, from above and along the ground.
+func _shadows() -> void:
+	var spawn: Vector3 = _level.get_spawn_transform().origin
+	await _shot("shadows_above", spawn + Vector3(-3.0, 13.0, 9.0), spawn + Vector3(4.0, 0.0, -4.0), 65.0)
+	await _shot("shadows_low", _above(spawn.x - 6.0, spawn.z - 2.0, 1.2), _above(spawn.x + 10.0, spawn.z + 1.0, 0.0), 60.0)
+
+
+## The follow camera has no collision with leaves: it must see out of a crown and out of a bush.
+func _inside() -> void:
+	var spawn: Vector3 = _level.get_spawn_transform().origin
+	var tree: Vector3 = _nearest("tree", spawn)
+	var outwards: Vector3 = Vector3(spawn.x - tree.x, 0.0, spawn.z - tree.z).normalized()
+	await _shot("inside_crown", tree + outwards * 1.6 + Vector3(0.0, 5.0, 0.0), spawn, 65.0)
+	var bush: Vector3 = _nearest("bush", spawn)
+	outwards = Vector3(spawn.x - bush.x, 0.0, spawn.z - bush.z).normalized()
+	await _shot("inside_bush", bush - outwards * 0.3 + Vector3(0.0, 0.7, 0.0), bush + outwards * 6.0 + Vector3(0.0, 0.3, 0.0), 65.0)
+
+
+## Two steel balls, polished and rough, on open ground and in the shade of the nearest tree: metal shows nothing but
+## what it reflects, so black balls mean that the sky's reflections are missing.
+func _metal() -> void:
+	if not (_wanted("metal_open") or _wanted("metal_in_shade")):
+		return
+	var spawn: Vector3 = _level.get_spawn_transform().origin
+	var tree: Vector3 = _nearest("tree", spawn)
+	for place: Array in [["metal_open", spawn], ["metal_in_shade", tree + Vector3(-2.4, 0.0, -3.4)]]:
+		var middle: Vector3 = place[1]
+		var balls: Array[Node3D] = []
+		for k: int in 2:
+			var ball := MeshInstance3D.new()
+			var shape := SphereMesh.new()
+			shape.radius = 0.2
+			shape.height = 0.4
+			ball.mesh = shape
+			var steel := StandardMaterial3D.new()
+			steel.albedo_color = Color(0.75, 0.75, 0.76)
+			steel.metallic = 1.0
+			steel.roughness = [0.25, 0.6][k]
+			ball.material_override = steel
+			ball.position = _above(middle.x + [-0.3, 0.3][k], middle.z, 1.0)
+			_level.add_child(ball)
+			balls.append(ball)
+		await _shot(place[0], _above(middle.x, middle.z + 1.6, 1.3), _above(middle.x, middle.z, 1.0), 45.0)
+		for ball: Node3D in balls:
+			ball.queue_free()
+
+
 func _nearest(category: String, to: Vector3) -> Vector3:
 	var best: Vector3 = to + Vector3(5.0, 0.0, 0.0)
 	var best_distance: float = INF
@@ -204,24 +252,4 @@ func _presets() -> void:
 	for index: int in GameWorld.QUALITY_NAMES.size():
 		_level.set_quality(index)
 		await _shot("preset_%d_%s" % [index, _level.get_quality_name().to_lower()], view.position, view.target, view.fov_deg)
-		if DevTools.has_arg("timing"):
-			var names: PackedStringArray = DevTools.get_arg("timing").split(",", false)
-			for timed: Dictionary in _level.get_views():
-				if names.is_empty() or names.has(timed.name):
-					await _time(timed)
 	_level.set_quality(before)
-
-
-func _time(view: Dictionary) -> void:
-	_view.look(view.position, view.target, view.fov_deg)
-	RenderingServer.render_loop_enabled = true
-	await DevTools.wait_frames(SETTLE_FRAMES)
-	var started: int = Time.get_ticks_msec()
-	await DevTools.wait_frames(TIMED_FRAMES)
-	var stats: Dictionary = _level.get_stats()
-	print("  timing %-8s %-16s %4d ms/frame, %4d draw calls, %8d triangles drawn, %d estimated in range, scale %.2f" % [
-		_level.get_quality_name(), view.name, (Time.get_ticks_msec() - started) / TIMED_FRAMES,
-		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
-		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
-		stats.triangles, stats.render_scale])
-	RenderingServer.render_loop_enabled = false

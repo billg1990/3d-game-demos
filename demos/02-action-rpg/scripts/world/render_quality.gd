@@ -1,7 +1,8 @@
 class_name RenderQuality
 extends RefCounted
 ## The quality presets in one table, and the code that applies the parts that belong to the engine
-## (shadows, anti-aliasing, resolution). PlantBatches applies `cover_*` and `lod_reach`.
+## (shadows, anti-aliasing, resolution). PlantBatches applies `cover_*`, `lod_reach`,
+## `far_trees_m` and `small_shadows`, TerrainBuilder `ground_lod_m`.
 
 ## One row per entry of GameWorld.QUALITY_NAMES.
 ## shadow_m:      how far from the camera shadows reach
@@ -13,23 +14,30 @@ extends RefCounted
 ## msaa:          Viewport.MSAA_*
 ## megapixels:    most pixels the 3D picture is computed in; a larger window is scaled up from that
 ## cover_share:   share of the grass, ferns and flowers that is drawn
-## cover_reach:   factor on the distance at which they disappear
-## lod_reach:     factor on the distances at which trees switch to their simpler models
+## cover_reach:   factor on the map's distances at which they, bushes and small rocks disappear
+## lod_reach:     factor on the map's distances at which trees switch from their detailed to their simple model
+## far_trees_m:   distance at which trees switch to an even simpler model; not less than shadow_m, because
+##                the simple model casts the shadows
+## small_shadows: rocks below knee height cast shadows
+## ground_lod_m:  distance at which chunks of the ground switch to half the resolution
 const PRESETS: Array[Dictionary] = [
 	{
-		"shadow_m": 45.0, "splits": 2, "shadow_px": 2048, "soft_filter": RenderingServer.SHADOW_QUALITY_SOFT_LOW,
+		"shadow_m": 40.0, "splits": 2, "shadow_px": 2048, "soft_filter": RenderingServer.SHADOW_QUALITY_SOFT_LOW,
 		"bias": 0.1, "normal_bias": 2.5,
-		"ssao": false, "msaa": Viewport.MSAA_2X, "megapixels": 1.3, "cover_share": 0.45, "cover_reach": 0.7, "lod_reach": 1.0,
+		"ssao": false, "msaa": Viewport.MSAA_2X, "megapixels": 1.3, "cover_share": 0.45, "cover_reach": 0.7, "lod_reach": 0.75, "far_trees_m": 45.0,
+		"small_shadows": false, "ground_lod_m": 35.0,
 	},
 	{
-		"shadow_m": 80.0, "splits": 4, "shadow_px": 4096, "soft_filter": RenderingServer.SHADOW_QUALITY_SOFT_LOW,
+		"shadow_m": 65.0, "splits": 2, "shadow_px": 4096, "soft_filter": RenderingServer.SHADOW_QUALITY_SOFT_LOW,
 		"bias": 0.04, "normal_bias": 1.2,
-		"ssao": true, "msaa": Viewport.MSAA_4X, "megapixels": 2.6, "cover_share": 0.8, "cover_reach": 1.0, "lod_reach": 1.25,
+		"ssao": true, "msaa": Viewport.MSAA_4X, "megapixels": 2.6, "cover_share": 0.8, "cover_reach": 1.0, "lod_reach": 1.0, "far_trees_m": 75.0,
+		"small_shadows": true, "ground_lod_m": 50.0,
 	},
 	{
-		"shadow_m": 120.0, "splits": 4, "shadow_px": 8192, "soft_filter": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM,
+		"shadow_m": 100.0, "splits": 4, "shadow_px": 8192, "soft_filter": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM,
 		"bias": 0.04, "normal_bias": 1.2,
-		"ssao": true, "msaa": Viewport.MSAA_4X, "megapixels": 6.0, "cover_share": 1.0, "cover_reach": 1.3, "lod_reach": 1.6,
+		"ssao": true, "msaa": Viewport.MSAA_4X, "megapixels": 6.0, "cover_share": 1.0, "cover_reach": 1.3, "lod_reach": 1.4, "far_trees_m": 110.0,
+		"small_shadows": true, "ground_lod_m": 75.0,
 	},
 ]
 ## The picture is never computed in less than this share of the window's width and height.

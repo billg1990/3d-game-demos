@@ -319,7 +319,9 @@ def main():
         "instances": instances,
         "gameplay": {
             "spawn": {"position": [SPAWN[0], ground(*SPAWN), SPAWN[1]], "yaw": round(math.pi, 5)},    # faces north
-            "targets": [{"position": [-15.0, ground(-15, -25), -25.0], "yaw": 0.0}],
+            # The second one hangs 3 m too high on purpose: the game has to put it on the ground.
+            "targets": [{"position": [-15.0, ground(-15, -25), -25.0], "yaw": 0.0},
+                        {"position": [6.0, round(ground(6, 27) + 3.0, 3), 27.0], "yaw": 2.5}],
             "max_wade_depth_m": 0.4,
             "landmarks": [{"name": "clearing_spawn", "type": "clearing", "position": [SPAWN[0], ground(*SPAWN), SPAWN[1]], "radius_m": 8.0},
                           {"name": "bridge", "type": "bridge", "position": list(BRIDGE), "radius_m": 6.0},
