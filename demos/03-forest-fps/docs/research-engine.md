@@ -350,9 +350,9 @@ it. Whether the budget itself is right for a MacBook is not verified.
 
 Earlier times of 4 to 27 s per frame, from an overloaded machine, should not be compared with any of these.
 
-**Results from a real Mac.** Empty until somebody runs `?bench=1`. The time of the graphics chip, `gpuMs` in the
-result, is experimental: its code is tested only with an imitation, because no machine here offers the timer.
-<!-- refresh: fill from the benchmark's JSON; one column per level -->
+**Results from a real Mac.** Empty until somebody runs `?bench=1`. The first machine will be the owner's 2025
+MacBook Pro with an Apple chip. The time of the graphics chip, `gpuMs` in the result, is experimental: its code is
+tested only with an imitation, because no machine here offers the timer.
 
 | Computer, browser, window size | Low: average / slowest 1 % (frames per second) | Medium | High | Advice given |
 | ------------------------------ | ---------------------------------------------- | ------ | ---- | ------------ |
@@ -372,23 +372,24 @@ warrior and has no sound; demo 03 shows a rifle and has sound, settings and a be
 compare badly (about 8,200 of game code and shaders there, 20,500 here). The forest compares best, and even
 there the features are not identical.
 
-|                                | Web: Three.js, TypeScript, Vite                                                                                      | Godot 4.8                                                                                                      | Better for agents (judged) |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------- |
-| **Authoring**                  | Only text. A strict type check of the whole project before running                                                   | Text works too, but classes need an import run, and settings files are edited beside code                      | Web                        |
-| **Code for the shared forest** | About 3,300 lines, plus 1,470 for a generated stand-in forest                                                        | About 2,240 lines and 560 of shaders, with a simpler stand-in; 1,570 and 410 before its draw calls were cut    | Godot                      |
-| **Testing**                    | 434 unit tests in 25 s without a browser, then the real game in Chromium                                             | 1,333 checks headless, the running game included                                                               | Equal                      |
-| **Look out of the box**        | Bare: shadows, fog, reflections and tone mapping need work. The result is close to demo 02's (seen)                  | Soft corner shadows, cascades and sky light are settings                                                       | Godot                      |
-| **Asset pipeline**             | Files are used as they are; names are found at run time, and a missing file is a clear 404                           | Import adds mipmaps and settings, but resamples clips, recolours hidden pixels, and reports success on failure | Web                        |
-| **Character animation**        | Clips and simple mixing exist; the state logic would be ours. Not tried here                                         | Blend spaces, state machines and bone filters, all usable from code                                            | Godot                      |
-| **Performance headroom**       | No compute shaders in WebGL 2; WebGPU not tried. Nothing measured                                                    | Direct use of Metal on a Mac. Nothing measured at play speed                                                   | Godot, not verified        |
-| **Handing it to a Mac user**   | A link would do, if hosted (not tried). As a file it needs a small server or a wrapper app                           | Demo 01: an app built on Linux in about 40 s, 86 to 91 MB zipped. macOS warns on first start                   | Web by link, Godot by file |
-| **Reaching phones**            | The page would open. Controls would have to be new, and iPhones may not allow a captured pointer (general knowledge) | App builds for both stores; iPhone builds need a Mac (general knowledge). Not tried                            | Open                       |
-| **Debugging**                  | Error text with file and line; source of Three.js on disk; parts switched off from a script                          | Errors only in the output, some once only. Engine source has to be fetched                                     | Web                        |
-| **Written by hand**            | Loop, collisions, culling, input, sound, menus                                                                       | Steps, jump timing, water, camera, animation speed                                                             | Godot                      |
+|                                | Web: Three.js, TypeScript, Vite                                                                                                                                                                                                                                                                            | Godot 4.8                                                                                                      | Better for agents (judged) |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| **Authoring**                  | Only text. A strict type check of the whole project before running                                                                                                                                                                                                                                         | Text works too, but classes need an import run, and settings files are edited beside code                      | Web                        |
+| **Code for the shared forest** | About 3,300 lines, plus 1,470 for a generated stand-in forest                                                                                                                                                                                                                                              | About 2,240 lines and 560 of shaders, with a simpler stand-in; 1,570 and 410 before its draw calls were cut    | Godot                      |
+| **Testing**                    | 434 unit tests in 25 s without a browser, then the real game in Chromium                                                                                                                                                                                                                                   | 1,333 checks headless, the running game included                                                               | Equal                      |
+| **Look out of the box**        | Bare: shadows, fog, reflections and tone mapping need work. The result is close to demo 02's (seen)                                                                                                                                                                                                        | Soft corner shadows, cascades and sky light are settings                                                       | Godot                      |
+| **Asset pipeline**             | Files are used as they are; names are found at run time, and a missing file is a clear 404                                                                                                                                                                                                                 | Import adds mipmaps and settings, but resamples clips, recolours hidden pixels, and reports success on failure | Web                        |
+| **Character animation**        | Clips and simple mixing exist; the state logic would be ours. Not tried here                                                                                                                                                                                                                               | Blend spaces, state machines and bone filters, all usable from code                                            | Godot                      |
+| **Performance headroom**       | No compute shaders in WebGL 2; WebGPU not tried. Nothing measured                                                                                                                                                                                                                                          | Direct use of Metal on a Mac. Nothing measured at play speed                                                   | Godot, not verified        |
+| **Handing it to a Mac user**   | A link would do, if hosted (not tried; the owner does not want it published). As files it needs a small server or a wrapper. Ours is the official Electron app with 14 MB of game laid over it: 135 MB to download, 288 MB installed, played by a test program on Linux, never started on a Mac (reported) | Demo 01: an app built on Linux in about 40 s, 86 to 91 MB zipped. macOS warns on first start                   | Web by link, Godot by file |
+| **Reaching phones**            | The page would open. Controls would have to be new, and iPhones may not allow a captured pointer (general knowledge)                                                                                                                                                                                       | App builds for both stores; iPhone builds need a Mac (general knowledge). Not tried                            | Open                       |
+| **Debugging**                  | Error text with file and line; source of Three.js on disk; parts switched off from a script                                                                                                                                                                                                                | Errors only in the output, some once only. Engine source has to be fetched                                     | Web                        |
+| **Written by hand**            | Loop, collisions, culling, input, sound, menus                                                                                                                                                                                                                                                             | Steps, jump timing, water, camera, animation speed                                                             | Godot                      |
 
 **Sources.** Demo 02's numbers are from its [research document](../../02-action-rpg/docs/research-engine.md)
-and its source files (lines counted on 29 December); the Mac app's are from demo 01's [build
-notes](../../01-solar-system/docs/research-macos-build.md).
+and its source files (lines counted on 29 December); the Godot Mac app's are from demo 01's [build
+notes](../../01-solar-system/docs/research-macos-build.md); the Electron app's are reported by the build team in
+the [note on Mac distribution](../../../docs/research/mac-distribution.md).
 **The draw calls again.** Godot is not slower by nature. Demo 02 made a batch for each model in each cell of
 the map, up to 1,124 of them, and drew shadows for up to four distances. We draw one shadow map. Demo 02 has
 since merged all plants of a cell into one mesh, and needs 303 draw calls and 861,000 triangles on Medium,
@@ -439,23 +440,24 @@ the loader.
 
 **Answers to demo 01's questions for choosing an engine**
 
-| Question                                                         | Web stack                                                                                   |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Can the project be created, run and built from the command line? | Yes, entirely                                                                               |
-| Are scenes and settings text?                                    | Yes, there is nothing else                                                                  |
-| Does it draw on Linux without a graphics card?                   | Yes: 0.6 s per frame in the first tests, several seconds with the finished forest on Medium |
-| Can a test drive the game from inside?                           | Yes, better than in Godot (judged): a script can reach every object                         |
-| Can the exact version be read offline?                           | Yes: source and types lie in `node_modules`                                                 |
-| Can it be built for the target from Linux?                       | Yes for a web page. A Mac app around it has not been tried                                  |
+| Question                                                         | Web stack                                                                                                                                                                                                 |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Can the project be created, run and built from the command line? | Yes, entirely                                                                                                                                                                                             |
+| Are scenes and settings text?                                    | Yes, there is nothing else                                                                                                                                                                                |
+| Does it draw on Linux without a graphics card?                   | Yes: 0.6 s per frame in the first tests, several seconds with the finished forest on Medium                                                                                                               |
+| Can a test drive the game from inside?                           | Yes, better than in Godot (judged): a script can reach every object                                                                                                                                       |
+| Can the exact version be read offline?                           | Yes: source and types lie in `node_modules`                                                                                                                                                               |
+| Can it be built for the target from Linux?                       | Yes for a web page. The Mac app is the official Electron with our files laid over it by an installer; the same shell was played by a test program on Linux and has never been started on a Mac (reported) |
 
 ## 10. Open questions
 
 For the owner:
 
-- Is a link that opens in the browser worth more to you than an app with an icon? That decides between the
-  two engines more than any number here.
-- May the game be put on a public web address? Then the check above would need no installation at all.
-- Is invented sound good enough, or should the next demo use free recordings?
+- _Answered on 29 December:_ an app on the MacBook is preferred to a link, and nothing will be published. So
+  demo 03 is handed over as an app (see [Try the three demos on your Mac](../../../docs/run-on-mac.md)), and the
+  link, the web's main advantage in the table above, stays untried.
+- _Answered on 29 December:_ free asset sites may be used. Is invented sound good enough once you have heard
+  it, or should the next demo use free recordings?
 - Should a later version run on phones? Touch controls change the design, not only the input.
 
 For the next agents:

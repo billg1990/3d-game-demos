@@ -19,8 +19,12 @@ sheet](docs/screenshots/sheet.jpg).
 
 ## Run it
 
-You need Node 22 or newer, the program that runs JavaScript outside a browser. On a Mac, use the installer
-from [nodejs.org](https://nodejs.org) or, if you have Homebrew, `brew install node`.
+**On a Mac, the easy way:** [Try the three demos on your Mac](../../docs/run-on-mac.md) installs this game as an
+app of its own ("Forest FPS"), or as a small one that opens it in your browser ("Forest FPS (Browser)"). Neither
+has been started on a Mac yet.
+
+**From the source files** you need Node 22 or newer, the program that runs JavaScript outside a browser. On a
+Mac, use the installer from [nodejs.org](https://nodejs.org) or, if you have Homebrew, `brew install node`.
 
 In Terminal, in the folder `demos/03-forest-fps`:
 
@@ -42,10 +46,6 @@ This prints its own address, normally `http://127.0.0.1:8030/`.
 
 Double-clicking `dist/index.html` does not work: browsers refuse to load a game's code and models from plain
 files, so a small web server has to hand them out.
-
-**A version for the Mac that starts without these steps:** see
-[Try the three demos on your Mac](../../docs/run-on-mac.md). It installs this game as an app of its own, or as a
-small one that opens it in your browser. Neither has been started on a Mac yet.
 
 **Browsers:** written for current Chrome and Safari on a Mac. Tested only in Chromium without a window, on
 Linux. Safari and Firefox have never been tried.

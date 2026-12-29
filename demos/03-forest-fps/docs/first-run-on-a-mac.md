@@ -3,9 +3,9 @@
 Nobody has played this game on a real computer yet, and nobody has heard it. Five minutes of yours are worth more
 than any test we can run. One line per step is enough, and "fine" is an answer.
 
-**1. Start** the game in Chrome as the [README](../README.md#run-it) says. Write down any message on the start panel.
+**1. Start** the app "Forest FPS" as [Try the three demos on your Mac](../../../docs/run-on-mac.md) says. (From the source files instead: in Chrome, as the [README](../README.md#run-it) says.) Write down any message on the start panel.
 
-**2. Benchmark.** Click **Benchmark** on the start panel and leave the window in front for about a minute. Then click
+**2. Benchmark.** Click **Benchmark** on the start panel (in the app also Game > Run Benchmark) and leave the window in front for about a minute. Then click
 **Copy results** and paste the text into your answer. If you do only one step, do this one.
 
 **3. Play** on the graphics level that the benchmark advises, and look at these things in this order:
@@ -23,14 +23,15 @@ than any test we can run. One line per step is enough, and "fine" is an answer.
 | Press G twice                                                               | How long does "Changing graphics..." stay? Is there a difference between Medium and High worth having?                      |
 | Press Esc, click at once, click again. Cmd+Tab away and back. M. Fullscreen | Does the game always pause and return? Does M mute on the start panel, in play and in the pause?                            |
 
-**4. The same in Safari,** if you have two more minutes: does it start, does the mouse turn the view, is there sound
+**4. The same in Safari,** if you have two more minutes (the small app "Forest FPS (Browser)" opens the game in a browser; the guide above says how): does it start, does the mouse turn the view, is there sound
 (perhaps only after a second click), and what does its benchmark say?
 
 **Please send back**
 
 - the text from "Copy results", one for each browser;
-- the name and version of the browser (Chrome menu, "About Google Chrome");
-- your answers, and whether you used the built-in display, a mouse or the trackpad.
+- whether you used the app or a browser, and for a browser its name and version (Chrome menu, "About Google Chrome");
+- your answers, and whether you used the built-in display, a mouse or the trackpad;
+- the diagnostics file (in the app: Game > Save Diagnostics...) if anything went wrong.
 
 What each answer would change is listed in
 [the research notes](research-engine.md#first-check-on-the-mac).
