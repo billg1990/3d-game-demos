@@ -7,11 +7,11 @@ State on 2026-12-28. Engine: Godot 4.8-stable (commit 6b1d9928d). Steps for the 
 [run-on-mac.md](run-on-mac.md).
 
 > **Note of 29 December 2026.** GitHub Actions is switched off at the owner's request, so the workflow, artifacts and
-> release steps described here no longer run. The files are kept in [ci-disabled/](ci-disabled/README.md), and links to
-> `.github/` below lead nowhere. The three export tools are now thin wrappers around `tools/mac-builds/godot/` and need the
+> release steps described here no longer run. The files are kept in [ci-disabled/](ci-disabled/README.md); links to
+> `.github/` files below now lead there. The three export tools are now thin wrappers around `tools/mac-builds/godot/` and need the
 > whole repository. The app is built on Linux, committed, and installed with one line in Terminal. What replaced
 > this page's route, and the results of the later workflow run 52412123107 (second start: 10 seconds):
-> [Bringing agent-made games to a Mac](../../../docs/research/mac-distribution.md). The rest of this page is unchanged,
+> [Bringing agent-made games to a Mac](../../../docs/research/mac-distribution.md). The rest of this page is kept
 > as the record of our only measurements on a Mac.
 
 > **The app was checked and started on a GitHub-hosted Mac, not on a real desktop.** The first
@@ -21,6 +21,9 @@ State on 2026-12-28. Engine: Godot 4.8-stable (commit 6b1d9928d). Steps for the 
 > "general knowledge" unless we measured something. The open points are in [section 6](#6-still-unverified).
 
 ## 1. Summary
+
+> **History.** The GitHub Actions workflow in this section and in section 2 is disabled since 29 December 2026 and
+> lives in [ci-disabled/](ci-disabled/README.md). Nothing below runs automatically any more.
 
 **It works, as far as a hosted Mac can show.** One command on Linux turns the project into a signed
 `Solar System.app` in about 40 seconds. A free GitHub runner then showed what Linux cannot: Apple's tools
@@ -32,7 +35,7 @@ The recommended path:
 
 1. Export on Linux with `tools/export_macos.sh`: both chip types in one app, ad-hoc signed.
 2. Let the script check the result (signature, contents, a short run of the game data).
-3. Push. GitHub Actions repeats the export and tests the app on a hosted Apple Silicon Mac.
+3. Push. GitHub Actions repeats the export and tests the app on a hosted Apple Silicon Mac (disabled now).
 4. Look at that run's frames and warnings. When they are good, publish a release by tag.
 5. Until a build exists, run the project from source in the Godot editor.
 
@@ -57,11 +60,11 @@ Paths are relative to the repository root.
 | [`demos/01-solar-system/tools/export_macos.sh`](../tools/export_macos.sh) | The one command: fetch the template, export, verify, test-run |
 | [`demos/01-solar-system/tools/fetch_godot_templates.py`](../tools/fetch_godot_templates.py) | Downloads single files out of Godot's 1.35 GB template package |
 | [`demos/01-solar-system/tools/verify_macos_export.py`](../tools/verify_macos_export.py) | Checks the finished zip or app, without Godot and without a Mac |
-| [`.github/workflows/demo-01-solar-system-macos.yml`](../../../.github/workflows/demo-01-solar-system-macos.yml) | Export on Linux, test on macOS, release on request |
-| [`.github/scripts/install_godot_linux.sh`](../../../.github/scripts/install_godot_linux.sh) | Installs the Godot editor on the runner and checks its SHA-512 |
-| [`.github/scripts/macos_verify_app.sh`](../../../.github/scripts/macos_verify_app.sh) | Checks with Apple's own tools: `codesign`, `spctl`, `lipo`, `open` |
-| [`.github/scripts/macos_launch_test.py`](../../../.github/scripts/macos_launch_test.py) | Starts the game, records frames, judges the result |
-| [`.github/scripts/publish_macos_release.sh`](../../../.github/scripts/publish_macos_release.sh) | Creates or updates the GitHub Release |
+| [`.github/workflows/demo-01-solar-system-macos.yml`](ci-disabled/demo-01-solar-system-macos.yml.disabled) | Export on Linux, test on macOS, release on request |
+| [`.github/scripts/install_godot_linux.sh`](ci-disabled/scripts/install_godot_linux.sh) | Installs the Godot editor on the runner and checks its SHA-512 |
+| [`.github/scripts/macos_verify_app.sh`](ci-disabled/scripts/macos_verify_app.sh) | Checks with Apple's own tools: `codesign`, `spctl`, `lipo`, `open` |
+| [`.github/scripts/macos_launch_test.py`](ci-disabled/scripts/macos_launch_test.py) | Starts the game, records frames, judges the result |
+| [`.github/scripts/publish_macos_release.sh`](ci-disabled/scripts/publish_macos_release.sh) | Creates or updates the GitHub Release |
 
 ### Run it
 

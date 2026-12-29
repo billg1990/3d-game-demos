@@ -101,7 +101,7 @@ git ls-remote --tags https://github.com/godotengine/godot
 
 **Install the engine.** The Linux version of Godot is one file in a zip, with no installer. The
 [README](../README.md#develop-and-test-without-the-editor) has the address and checksum;
-[`install_godot_linux.sh`](../../../.github/scripts/install_godot_linux.sh) does it in one step.
+[`install_godot_linux.sh`](ci-disabled/scripts/install_godot_linux.sh) does it in one step.
 
 **Prepare the project.** Needed once, and again after adding pictures, models or named classes. Several
 agents used the project at the same time, so they took turns through a lock file:
@@ -204,7 +204,7 @@ shaders: they hold import settings and stable ids. Do not commit `.godot/`, whic
 | Import mentions an error only once | A second import of the same broken file was silent | Load every picture and model in a test |
 | A game that was never imported still "succeeds" | Script errors, no game, exit code 0 | Import first, always |
 | Class names are unknown before an import | `Identifier "AssetLibrary" not declared` | Import after adding a script with `class_name` |
-| Headless runs compile no shaders | A broken shader passed all tests | Also run with drawing |
+| Headless runs find only some shader errors | A broken shader passed all tests. Demo 02 later found that Godot 4.8 does report a *syntax* error headless, as soon as a material uses the shader; errors of later stages stay hidden | Let a test use every material, search the output for `SHADER ERROR`, and also run with drawing |
 | A run with shader errors can print `TEST OK` | The test itself had not failed | Search the output there too |
 | Waiting for a picture in a headless run never ends | The script hangs | Check for headless first, and wrap runs in `timeout` |
 | Setting a shader value under a wrong name is silent | A setting without effect, found only by reading the code | Compare the names used in code and shader |

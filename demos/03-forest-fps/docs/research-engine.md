@@ -376,7 +376,7 @@ there the features are not identical.
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------- |
 | **Authoring**                  | Only text. A strict type check of the whole project before running                                                                                                                                                                                                                                         | Text works too, but classes need an import run, and settings files are edited beside code                      | Web                        |
 | **Code for the shared forest** | About 3,300 lines, plus 1,470 for a generated stand-in forest                                                                                                                                                                                                                                              | About 2,240 lines and 560 of shaders, with a simpler stand-in; 1,570 and 410 before its draw calls were cut    | Godot                      |
-| **Testing**                    | 434 unit tests in 25 s without a browser, then the real game in Chromium                                                                                                                                                                                                                                   | 1,333 checks headless, the running game included                                                               | Equal                      |
+| **Testing**                    | 434 unit tests in 25 s without a browser, then the real game in Chromium                                                                                                                                                                                                                                   | 3,418 checks in 15 headless scripts, the running game included                                                 | Equal                      |
 | **Look out of the box**        | Bare: shadows, fog, reflections and tone mapping need work. The result is close to demo 02's (seen)                                                                                                                                                                                                        | Soft corner shadows, cascades and sky light are settings                                                       | Godot                      |
 | **Asset pipeline**             | Files are used as they are; names are found at run time, and a missing file is a clear 404                                                                                                                                                                                                                 | Import adds mipmaps and settings, but resamples clips, recolours hidden pixels, and reports success on failure | Web                        |
 | **Character animation**        | Clips and simple mixing exist; the state logic would be ours. Not tried here                                                                                                                                                                                                                               | Blend spaces, state machines and bone filters, all usable from code                                            | Godot                      |
@@ -390,12 +390,13 @@ there the features are not identical.
 and its source files (lines counted on 29 December); the Godot Mac app's are from demo 01's [build
 notes](../../01-solar-system/docs/research-macos-build.md); the Electron app's are reported by the build team in
 the [note on Mac distribution](../../../docs/research/mac-distribution.md).
+
 **The draw calls again.** Godot is not slower by nature. Demo 02 made a batch for each model in each cell of
 the map, up to 1,124 of them, and drew shadows for up to four distances. We draw one shadow map. Demo 02 has
-since merged all plants of a cell into one mesh, and needs 303 draw calls and 861,000 triangles on Medium,
-before 1,064 and 2,338,000 (its own measurement, at the most expensive of six viewpoints). That took about 700
-more lines, the same kind of code we wrote. The lesson for either engine: decide the grouping before writing
-the loader.
+since merged all plants of a cell into one mesh. Its forest alone now needs 303 draw calls and 861,000 triangles
+on Medium, before 1,064 and 2,338,000 (its own measurement, shadows included, at the most expensive of six
+viewpoints); the whole game makes 295 draw calls at its start point. That took about 700 more lines, the same
+kind of code we wrote. The lesson for either engine: decide the grouping before writing the loader.
 
 **Where demo 02's notes and ours disagree**
 
@@ -409,8 +410,9 @@ the loader.
 - _How far do the two cuts differ?_ Demo 02 found up to 28 cm with 6,000 test rays. Over all squares of the
   current map it is 29 cm where one can walk and 1.36 m on the cliffs at the edge (calculated for this
   document).
-- _Do headless runs check shaders?_ Demo 01 says never, demo 02 says syntax only. Here every browser test
-  compiles the shaders with the real browser code, because nothing is headless in that sense.
+- _Do headless runs check shaders?_ Demo 01 first said never; demo 02 found that syntax errors are
+  reported. Here every browser test compiles the shaders with the real browser code, because nothing is
+  headless in that sense.
 
 ## 9. Next time
 

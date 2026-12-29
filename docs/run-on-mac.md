@@ -22,7 +22,7 @@ whether they run.
 - An internet connection, and about 1 GB of free disk space while installing.
 - Plug in the charger, so that saving power does not slow the games down.
 
-<!-- NUMBERS: from the rehearsal build of 29 December 2026, commit d1fbc23a03. The final build replaces this table. -->
+Sizes of the finished apps, built on 29 December 2026 from commit `c6b2299d7a`:
 
 | App | To download | On your disk |
 |---|---|---|
@@ -148,6 +148,7 @@ play". Nobody knows how long the first start takes on a Mac. It may be a minute 
 | Click | Start; after that, swing the sword |
 | Mouse, or one finger on the trackpad | Look around |
 | W A S D, Shift | Run, sprint |
+| X | Switch between walking and running |
 | Space | Jump |
 | C | Next warrior |
 | V | Look over his shoulder |
@@ -183,9 +184,9 @@ loading takes on a Mac is not known.
 | Mouse or trackpad | Look around |
 | W A S D, Shift, Space | Move, sprint, jump |
 | Click | Fire |
-| Hold E, or two-finger click | Aim |
+| Hold E, two-finger click, or Ctrl+click | Aim |
 | R | Reload |
-| G | Graphics level |
+| G | Graphics: one level lower with each press; after Low comes High |
 | M | Sound on or off |
 | The key left of 1, or F3 | Show the numbers, with the frames per second |
 | Esc | Pause. The pointer comes back |
@@ -194,7 +195,7 @@ loading takes on a Mac is not known.
 
 **Look at this:**
 
-1. **First the benchmark**, a speed test that plays by itself for about a minute: press **Benchmark** on the start panel, or
+1. **First the benchmark**, a speed test that plays by itself for about a minute: click the link **Benchmark** on the start panel, or
    choose Game > Run Benchmark in the menu bar. Leave the window in front. Then press **Copy results** and paste the
    text into your message to us. If you do only one thing on this whole page, do this.
 2. Play on the graphics level that it recommends. Does anything stutter, above all at the first shot and the first

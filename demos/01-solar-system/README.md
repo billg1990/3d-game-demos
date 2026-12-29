@@ -11,11 +11,13 @@ More pictures: [Earth](docs/screenshots/earth.jpg), [Saturn](docs/screenshots/sa
 [the Moon](docs/screenshots/moon.jpg), [the asteroid belt](docs/screenshots/asteroid_belt.jpg),
 [the space probe](docs/screenshots/probe.jpg), [free flight](docs/screenshots/free_flight.jpg),
 [the help panel](docs/screenshots/help.jpg).
-All pictures were rendered on Linux. The game has not been tried on a Mac yet.
+All pictures were rendered on Linux. The owner's own Mac has not run the game yet; see
+[Known limits](#known-limits).
 
 ## Run on a Mac
 
-Download the app or run it from source: see [Run on a Mac](docs/run-on-mac.md).
+To install the app, follow [Try the three demos on your Mac](../../docs/run-on-mac.md). To run it from
+source instead, see [Run on a Mac](docs/run-on-mac.md).
 How it is built and what has been checked: [research notes](docs/research-macos-build.md).
 
 Two things to know if you run it from source with Godot, the free game engine it is made with:
@@ -128,9 +130,9 @@ repository root. The background is in
 The project uses Godot `4.8-stable` (`4.8.stable.official.6b1d9928d`). The Linux program is
 [this zip](https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip),
 sha256 `df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893`. Here it was unzipped to
-`/opt/godot/` and symlinked as `/usr/local/bin/godot`. Never commit it. The automatic builds install it
-with [`install_godot_linux.sh`](../../.github/scripts/install_godot_linux.sh), which also verifies the
-download.
+`/opt/godot/` and symlinked as `/usr/local/bin/godot`. Never commit it. The automatic builds, now switched
+off, installed it with [`install_godot_linux.sh`](docs/ci-disabled/scripts/install_godot_linux.sh), which also
+verifies the download.
 
 To make pictures on a Linux machine without a graphics card, install a virtual screen and a software
 graphics driver ("lavapipe"): `apt-get install xvfb mesa-vulkan-drivers`.
@@ -150,8 +152,8 @@ xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --audio-driver Dummy --fix
   --out=/some/dir --only=overview,earth
 ```
 
-Run `run_checks.sh --shots` after changing anything visible: runs without a window never compile the
-shaders, so they cannot find shader errors. `tools/make_screenshots.sh` renders the ten pictures in
+Run `run_checks.sh --shots` after changing anything visible: runs without a window report syntax errors in
+shaders, but no later shader errors, and they draw nothing. `tools/make_screenshots.sh` renders the ten pictures in
 `docs/screenshots/` again (it needs ImageMagick).
 
 ## Renderer
@@ -169,7 +171,11 @@ measured on a Mac yet. The numbers are in the
 
 ## Known limits
 
-- **Never tried on a real Mac.** Speed, Metal, full screen, and keyboard shortcuts are all unproven.
+- **Not yet run on the owner's Mac.** An earlier build was launch-tested by a program on a
+  GitHub-hosted Apple Silicon Mac (28 December 2026) and drew 150 of 150 frames with Metal. The automatic
+  builds were then switched off at the owner's request, so today's build has never been on any Mac. Speed
+  on a real graphics chip, full screen, trackpad and keyboard shortcuts are unproven. How to try it:
+  [Try the three demos on your Mac](../../docs/run-on-mac.md).
 - **Trackpad feel is a guess.** Scroll, pinch and drag strengths were derived from the engine's source
   code. They can be tuned at the top of `scripts/camera_rig.gd`. A
   [10-step test](docs/research-engine.md#manual-test-on-the-mac) says what to try.

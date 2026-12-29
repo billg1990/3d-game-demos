@@ -1,0 +1,1367 @@
+{
+ "version": "c6b2299d7a (2026-12-29 18:31 UTC)",
+ "final": true,
+ "base_url": "https://raw.githubusercontent.com/billg1990/3d-game-demos/main/builds/mac",
+ "demos": {
+  "01": {
+   "title": "Solar System",
+   "app": "Solar System.app",
+   "final": true,
+   "artifact": "SolarSystem-macos-arm64.zip",
+   "sha256": "34a3d11f37fc842b9765f2d337bc6dde7eaf6d9bcd4a7f1e8d7865d575522595",
+   "bytes": 60895898,
+   "unpacked": 104203883,
+   "links": 0,
+   "files": [
+    {
+     "name": "SolarSystem-macos-arm64.zip",
+     "sha256": "34a3d11f37fc842b9765f2d337bc6dde7eaf6d9bcd4a7f1e8d7865d575522595",
+     "bytes": 60895898
+    }
+   ],
+   "facts": {
+    "artifact": "SolarSystem-macos-arm64.zip",
+    "bytes": 60895898,
+    "sha256": "34a3d11f37fc842b9765f2d337bc6dde7eaf6d9bcd4a7f1e8d7865d575522595",
+    "app": "Solar System.app",
+    "bundle_id": "io.github.billg1990.demos.solarsystem",
+    "version": "0.1.0",
+    "minimum_macos": "13.0",
+    "demo": "01",
+    "source": {
+     "mode": "HEAD",
+     "commit": "c6b2299d7a1f2a94e86d851fb13c40904ab3c423",
+     "dirty": false
+    },
+    "built_utc": "2026-12-29T18:28:27Z",
+    "build_seconds": 41,
+    "tools": {
+     "godot": "4.8.stable.official.6b1d9928d",
+     "godot_templates": "4.8.0",
+     "template_sha256": {
+      "macos.zip": "f96640cbbf5c126cd32f021459a08635e184aa04a7d98aabf10cbaec97946197",
+      "linux_release.x86_64": "b82e14a8372e07ac58abf333459175bbe2c156e2c66258390dcc7adb4900a535"
+     },
+     "python": "3.13.18"
+    },
+    "app_facts": {
+     "program_bytes": 70730464,
+     "game_data_bytes": 33006284,
+     "game_data_files": 115,
+     "included_files": [],
+     "architectures": [
+      "arm64"
+     ],
+     "signature": [
+      "adhoc",
+      "hardened-runtime"
+     ],
+     "cdhash": "de17560640cf9053c4cea5436adca5814b66e83e"
+    },
+    "checks": [
+     {
+      "name": "source: 193 files of demos/01-solar-system, HEAD, commit c6b2299d7a1f",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "templates: macos.zip linux_release.x86_64 for Godot 4.8.stable.official.6b1d9928d have the recorded checksums",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "import: first run without errors or warnings",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "import: second run without errors or warnings",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "import: all 40 assets were imported",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "import: no .import file was missing",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "import: Godot changed no import setting",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "import: no other project file was changed",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "export",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "zip paths are all relative and stay inside",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "no symbolic links in the zip",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "no file is in the zip twice",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "zip holds exactly one app (Solar System.app)",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "the app has all files it needs",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "Info.plist: executable is 'Solar System'",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "Info.plist: package type is APPL",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "Info.plist: uses the full Retina resolution",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "Info.plist: CFBundleIdentifier is io.github.billg1990.demos.solarsystem",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "Info.plist: CFBundleShortVersionString is 0.1.0",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "Info.plist: CFBundleVersion is 0.1.0",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "executable may be run (mode 755)",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "icon.icns is an icon file",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "the pack is named like the executable",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "architectures: arm64",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: is a 64-bit macOS program",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: needs macOS 13.0 or later (program built for 13.0)",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: loads only libraries that are part of macOS (31)",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: has a code signature",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: signed after linking, not only by the linker",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: signed as io.github.billg1990.demos.solarsystem",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: has one SHA-256 CodeDirectory, and no kind of hash twice",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: all 2 CodeDirectories agree on name and flags",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: signature is ad-hoc",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: no certificate and no team id, as ad-hoc needs",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: sha256 page hashes cover everything before the signature",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: all 17049 sha256 page hashes match",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: sha256 hashes of Info.plist, requirements, CodeResources, entitlements, DER entitlements match",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: sha1 page hashes cover everything before the signature",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: all 17049 sha1 page hashes match",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: sha1 hashes of Info.plist, requirements, CodeResources, entitlements, DER entitlements match",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "all 3 sealed files are there",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "SHA-256 of every sealed file matches",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "no file was added after signing",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "pack: MD5 of every file matches",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "pack: nothing from tests, tools, docs, build or alt-realdata",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "pack: has project.binary and 24 compiled scripts",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "pack: every imported or converted file is there",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "pack: has the main scene scenes/main.tscn",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "pack: has all 61 files expected from the project (24 imported assets, 10 shader files)",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "runtime: 120 frames headless",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "runtime: 30 frames drawn with Vulkan",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "runtime: the last picture is not empty (595 KB)",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "runtime: the game says 'Solar System: first frame rendered - forward_plus / vulkan / llvmpipe (LLVM 20.1.2, 256 bits), window 640x360, screen scale 1.0'",
+      "status": "ok",
+      "detail": ""
+     }
+    ],
+    "notes": [],
+    "not_verified": [
+     "whether macOS accepts the signature of this file (codesign, Gatekeeper); its checksums were recomputed here with our own reader",
+     "that the app starts on a Mac; only its game data was run, with Godot's Linux program",
+     "drawing with Metal on an Apple graphics chip, and that the picture looks the same as here",
+     "how long the first start takes and how smoothly the game runs",
+     "Retina display, window and full screen, mouse, trackpad and keyboard on a Mac"
+    ]
+   }
+  },
+  "02": {
+   "title": "Forest Warrior",
+   "app": "Forest Warrior.app",
+   "final": true,
+   "artifact": "ForestWarrior-macos-arm64.zip",
+   "sha256": "74c12ae17ed9a4cdbe40f98d4e96ec1b1445cba83bd80369663ebd2053e8c4a1",
+   "bytes": 143738247,
+   "unpacked": 187551802,
+   "links": 0,
+   "files": [
+    {
+     "name": "ForestWarrior-macos-arm64.zip.part01",
+     "sha256": "27e7e6d2140eb12a69aa6bcba3bf8e9ac01a225f99e6382eabc8cb2e1265a35d",
+     "bytes": 45000000
+    },
+    {
+     "name": "ForestWarrior-macos-arm64.zip.part02",
+     "sha256": "0c9a30f2f1d4ce9b8d61aacd85681e255f58a7f91c3b8a81be5e683258d9f540",
+     "bytes": 45000000
+    },
+    {
+     "name": "ForestWarrior-macos-arm64.zip.part03",
+     "sha256": "cd3c1bd5376f91631c6269e4aca9f345a29caa45bec15354517a161f422e67ef",
+     "bytes": 45000000
+    },
+    {
+     "name": "ForestWarrior-macos-arm64.zip.part04",
+     "sha256": "73ac2a3429376bbd8e73c42a213151cc21355a3c9fe9954bd0c31e019dac6333",
+     "bytes": 8738247
+    }
+   ],
+   "facts": {
+    "artifact": "ForestWarrior-macos-arm64.zip",
+    "bytes": 143738247,
+    "sha256": "74c12ae17ed9a4cdbe40f98d4e96ec1b1445cba83bd80369663ebd2053e8c4a1",
+    "app": "Forest Warrior.app",
+    "bundle_id": "io.github.billg1990.demos.forestwarrior",
+    "version": "0.1.0",
+    "minimum_macos": "13.0",
+    "demo": "02",
+    "source": {
+     "mode": "HEAD",
+     "commit": "c6b2299d7a1f2a94e86d851fb13c40904ab3c423",
+     "dirty": false
+    },
+    "built_utc": "2026-12-29T18:29:37Z",
+    "build_seconds": 70,
+    "tools": {
+     "godot": "4.8.stable.official.6b1d9928d",
+     "godot_templates": "4.8.0",
+     "template_sha256": {
+      "macos.zip": "f96640cbbf5c126cd32f021459a08635e184aa04a7d98aabf10cbaec97946197",
+      "linux_release.x86_64": "b82e14a8372e07ac58abf333459175bbe2c156e2c66258390dcc7adb4900a535"
+     },
+     "python": "3.13.18"
+    },
+    "app_facts": {
+     "program_bytes": 70730464,
+     "game_data_bytes": 116209264,
+     "game_data_files": 171,
+     "included_files": [
+      "assets/forest/terrain_height.bin"
+     ],
+     "architectures": [
+      "arm64"
+     ],
+     "signature": [
+      "adhoc",
+      "hardened-runtime"
+     ],
+     "cdhash": "c6beff801a10193fd9b3cb3906378b635c2c53f1"
+    },
+    "checks": [
+     {
+      "name": "source: 272 files of demos/02-action-rpg, HEAD, commit c6b2299d7a1f",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "templates: macos.zip linux_release.x86_64 for Godot 4.8.stable.official.6b1d9928d have the recorded checksums",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "import: first run without errors or warnings",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "import: second run without errors or warnings",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "import: all 31 assets were imported",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "import: no .import file was missing",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "import: Godot changed no import setting",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "import: no other project file was changed",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "export",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "zip paths are all relative and stay inside",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "no symbolic links in the zip",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "no file is in the zip twice",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "zip holds exactly one app (Forest Warrior.app)",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "the app has all files it needs",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "Info.plist: executable is 'Forest Warrior'",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "Info.plist: package type is APPL",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "Info.plist: uses the full Retina resolution",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "Info.plist: CFBundleIdentifier is io.github.billg1990.demos.forestwarrior",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "Info.plist: CFBundleShortVersionString is 0.1.0",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "Info.plist: CFBundleVersion is 0.1.0",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "executable may be run (mode 755)",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "icon.icns is an icon file",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "icon.icns is not Godot's default icon (the preset names res://icon.svg)",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "the pack is named like the executable",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "architectures: arm64",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: is a 64-bit macOS program",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: needs macOS 13.0 or later (program built for 13.0)",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: loads only libraries that are part of macOS (31)",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: has a code signature",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: signed after linking, not only by the linker",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: signed as io.github.billg1990.demos.forestwarrior",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: has one SHA-256 CodeDirectory, and no kind of hash twice",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: all 2 CodeDirectories agree on name and flags",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: signature is ad-hoc",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: no certificate and no team id, as ad-hoc needs",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: sha256 page hashes cover everything before the signature",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: all 17049 sha256 page hashes match",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: sha256 hashes of Info.plist, requirements, CodeResources, entitlements, DER entitlements match",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: sha1 page hashes cover everything before the signature",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: all 17049 sha1 page hashes match",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: sha1 hashes of Info.plist, requirements, CodeResources, entitlements, DER entitlements match",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "all 3 sealed files are there",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "SHA-256 of every sealed file matches",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "no file was added after signing",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "pack: MD5 of every file matches",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "pack: nothing from tests, tools, docs, build or scenes/arena.tscn",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "pack: has project.binary and 44 compiled scripts",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "pack: every imported or converted file is there",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "pack: has the main scene scenes/main.tscn",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "pack: has all 91 files expected from the project (28 imported assets, 11 shader files)",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "pack: include_filter '*.bin' added 1 file(s), same bytes as in the project (assets/forest/terrain_height.bin)",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "runtime: 120 frames headless",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "runtime: the game says 'Forest: kit res://assets/forest/'",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "runtime: the game says ', 0 model files missing'",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "runtime: 10 frames drawn with Vulkan",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "runtime: the last picture is not empty (2749 KB)",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "runtime: the game says 'Forest Warrior: first frame rendered - forward_plus / vulkan / llvmpipe (LLVM 20.1.2, 256 bits), window 640x360, screen scale 1.0'",
+      "status": "ok",
+      "detail": ""
+     }
+    ],
+    "notes": [
+     "zip is 143,738,247 bytes; GitHub refuses files over 100 MB in a git repository (workflow artifacts and release assets may be bigger)"
+    ],
+    "not_verified": [
+     "whether macOS accepts the signature of this file (codesign, Gatekeeper); its checksums were recomputed here with our own reader",
+     "that the app starts on a Mac; only its game data was run, with Godot's Linux program",
+     "drawing with Metal on an Apple graphics chip, and that the picture looks the same as here",
+     "how long the first start takes and how smoothly the game runs",
+     "Retina display, window and full screen, mouse, trackpad and keyboard on a Mac"
+    ]
+   }
+  },
+  "03": {
+   "title": "Forest FPS",
+   "app": "Forest FPS.app",
+   "final": true,
+   "artifact": "ForestFPS-electron-overlay.zip",
+   "sha256": "6c15387b6989a748832076a8821cc4ffc51ae8c78417a9f881be7a3e2c67761c",
+   "bytes": 14259759,
+   "unpacked": 16836137,
+   "links": 0,
+   "files": [
+    {
+     "name": "ForestFPS-electron-overlay.zip",
+     "sha256": "6c15387b6989a748832076a8821cc4ffc51ae8c78417a9f881be7a3e2c67761c",
+     "bytes": 14259759
+    }
+   ],
+   "facts": {
+    "artifact": "ForestFPS-electron-overlay.zip",
+    "bytes": 14259759,
+    "sha256": "6c15387b6989a748832076a8821cc4ffc51ae8c78417a9f881be7a3e2c67761c",
+    "app": "Forest FPS.app",
+    "bundle_id": "io.github.billg1990.demos.forestfps",
+    "version": "0.1.0",
+    "demo": "03",
+    "source": {
+     "mode": "HEAD",
+     "commit": "c6b2299d7a1f2a94e86d851fb13c40904ab3c423",
+     "dirty": false,
+     "build_scripts_dirty": false
+    },
+    "built_utc": "2026-12-29T18:31:42Z",
+    "tools": {
+     "node": "v22.24.0",
+     "npm": "10.9.9",
+     "python": "3.13.18",
+     "electron": "45.8.2"
+    },
+    "checks": [
+     {
+      "name": "web build has index.html",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "web build has assets/forest/map.json",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "web build has assets/weapons/rifle.glb",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "the page's script and style sheet exist",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "web build has no source maps",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "web build has no symbolic links",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "the game's asset and size audit passes on the built files",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "overlay zip is readable",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "overlay holds only Info.plist, the icon and Resources/app/",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "no name appears twice, also ignoring upper and lower case",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "overlay holds plain files with ordinary permissions",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "overlay has the shell and the game",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "overlay has no source maps",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "the overlay replaces only Info.plist",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "the app has every file of both zips and no other",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "all files are byte for byte those of the zips",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "14 symbolic links are intact and lead to files",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "the execute permissions are unchanged",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "all 14 programs and libraries are arm64 and carry a signature",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "the official app folder has no seal that the overlay could break",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "the main program's signature does not cover Info.plist",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "Info.plist names a program that exists (Contents/MacOS/Electron)",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "Info.plist names an icon that exists",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "the version is 0.1.0 in both places",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "the shell's main file exists",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "the game loads and reaches its start panel",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "it comes from app://game/index.html",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "Electron prefers resources/app to default_app.asar",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "name and version are the game's",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "settings are kept in a folder \"Forest FPS\"",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "one window with the title \"Forest FPS\"",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "page is sandboxed and isolated",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "secure page, WebGL 2, no Node in the page",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "pictures are drawn one after the other",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "menus",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "the Game menu",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "no menu shortcut takes a key from the game (F11 exists on Linux only)",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "a click on the start button captures the pointer",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "and the game is being played",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "all keys and mouse buttons of the game reach it",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "right click and Ctrl+click open no menu",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "Esc releases the pointer",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "and the game pauses",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "the game's Fullscreen button works",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "Esc leaves full screen",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "the game stored its settings",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "closing the window quits the app",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "no error, warning, missing file or failed request",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "no request, name lookup or connection to any address",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "settings survive a restart of the app",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "a second start ends itself and opens no second window",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "the menu opens the benchmark",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "\"Copy results\" reaches the clipboard",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "\"Download results\" saves the same text",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "and would offer a file name in Downloads",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "the menu leads back to the game",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "a planted fetch and a planted picture get nothing",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "a new window is refused",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "microphone and notifications are refused",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "only existing files of the game are served",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "the window does not leave the game",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "requests that bypass the page filter cannot find any host",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "every attempt is in the log",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "the diagnostics name version, Chromium, graphics and messages",
+      "status": "ok",
+      "detail": ""
+     }
+    ],
+    "not_verified": [
+     "macOS starts Forest FPS.app: official Electron programs, a changed Info.plist, no seal over the app folder",
+     "drawing on the Mac's graphics chip, and its speed",
+     "pointer capture, Esc, full screen, trackpad and keyboard on a Mac",
+     "sound",
+     "menu bar, Dock icon, About panel and save dialogs on a Mac"
+    ],
+    "base": {
+     "url": "https://github.com/electron/electron/releases/download/v45.8.2/electron-v45.8.2-darwin-arm64.zip",
+     "sha256": "4b70082b29acbb746d1a0d4f20290ca7f988f2c07a29a2082b2b3b88bac79b1e",
+     "bytes": 121176633,
+     "unpacked_app": "Electron.app"
+    },
+    "final_app": "Forest FPS.app"
+   },
+   "base": {
+    "file": "electron-v45.8.2-darwin-arm64.zip",
+    "url": "https://github.com/electron/electron/releases/download/v45.8.2/electron-v45.8.2-darwin-arm64.zip",
+    "sha256": "4b70082b29acbb746d1a0d4f20290ca7f988f2c07a29a2082b2b3b88bac79b1e",
+    "bytes": 121176633,
+    "unpacked": 270664264,
+    "links": 14,
+    "app": "Electron.app"
+   }
+  },
+  "03-browser": {
+   "title": "Forest FPS (Browser)",
+   "app": "Forest FPS (Browser).app",
+   "final": true,
+   "artifact": "ForestFPS-Browser-macos-arm64.zip",
+   "sha256": "3f9d4dcc3035951d6c025e513f70fd499e63fee16da10e5cce88efac4a33a6e3",
+   "bytes": 16970279,
+   "unpacked": 23162162,
+   "links": 0,
+   "files": [
+    {
+     "name": "ForestFPS-Browser-macos-arm64.zip",
+     "sha256": "3f9d4dcc3035951d6c025e513f70fd499e63fee16da10e5cce88efac4a33a6e3",
+     "bytes": 16970279
+    }
+   ],
+   "facts": {
+    "artifact": "ForestFPS-Browser-macos-arm64.zip",
+    "bytes": 16970279,
+    "sha256": "3f9d4dcc3035951d6c025e513f70fd499e63fee16da10e5cce88efac4a33a6e3",
+    "app": "Forest FPS (Browser).app",
+    "bundle_id": "io.github.billg1990.demos.forestfps.browser",
+    "version": "0.1.0",
+    "demo": "03",
+    "source": {
+     "mode": "HEAD",
+     "commit": "c6b2299d7a1f2a94e86d851fb13c40904ab3c423",
+     "dirty": false,
+     "build_scripts_dirty": false
+    },
+    "built_utc": "2026-12-29T18:31:42Z",
+    "tools": {
+     "node": "v22.24.0",
+     "npm": "10.9.9",
+     "python": "3.13.18",
+     "go": "go version go1.27.5 linux/amd64",
+     "rcodesign": "0.29.0"
+    },
+    "checks": [
+     {
+      "name": "web build has index.html",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "web build has assets/forest/map.json",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "web build has assets/weapons/rifle.glb",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "the page's script and style sheet exist",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "web build has no source maps",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "web build has no symbolic links",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "the game's asset and size audit passes on the built files",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "a port in use is passed over; a second start opens the same address again",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "there is only one server",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "all 35 files are served with the right content and type",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "the bare address is the page",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "folders, missing files and paths outside the game give 404",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "nothing can be sent to it",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "other computers cannot reach it",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "the game loads in Chromium from the launcher",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "without errors",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "the server ends by itself when nobody asks for anything",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "launcher zip holds only Forest FPS (Browser).app",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "its program can be executed",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "its program is arm64 and signed",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "it shows no Dock icon and has its own identifier",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "zip paths are all relative and stay inside",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "no symbolic links in the zip",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "no file is in the zip twice",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "zip holds exactly one app (Forest FPS (Browser).app)",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "the app has all files it needs",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "Info.plist: executable is 'ForestFPSBrowser'",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "Info.plist: package type is APPL",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "Info.plist: uses the full Retina resolution",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "executable may be run (mode 755)",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "architectures: arm64",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: is a 64-bit macOS program",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: needs macOS 13.0 or later (program built for 13.0)",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: loads only libraries that are part of macOS (4)",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: has a code signature",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: signed after linking, not only by the linker",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: signed as io.github.billg1990.demos.forestfps.browser",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: has one SHA-256 CodeDirectory, and no kind of hash twice",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: all 1 CodeDirectories agree on name and flags",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: sha256 page hashes cover everything before the signature",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: all 5529 sha256 page hashes match",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "arm64: sha256 hashes of Info.plist, requirements, CodeResources match",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "all 1 sealed files are there",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "SHA-256 of every sealed file matches",
+      "status": "ok",
+      "detail": ""
+     },
+     {
+      "name": "no file was added after signing",
+      "status": "ok",
+      "detail": ""
+     }
+    ],
+    "not_verified": [
+     "macOS accepts the app's signature and starts it",
+     "it opens the browser on a Mac, and a second start finds the first",
+     "the game in Safari (never run there)",
+     "drawing on the Mac's graphics chip, its speed, and sound"
+    ]
+   }
+  }
+ }
+}

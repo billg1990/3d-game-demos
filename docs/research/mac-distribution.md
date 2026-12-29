@@ -32,7 +32,7 @@ in [its build notes](../../demos/01-solar-system/docs/research-macos-build.md).
 
 ## 1. Summary
 
-1. **All three games build into Apple Silicon apps on Linux, with one command, in about seven minutes (T).** No Mac, no
+1. **All three games build into Apple Silicon apps on Linux, with one command, in about five minutes (T).** No Mac, no
    paid account, no CI service.
 2. **The player pastes one line into Terminal.** A script downloads the app, compares checksums, unpacks and starts
    it. Files fetched this way carry no quarantine mark, so Gatekeeper should have nothing to say (K; M for a copy of
@@ -54,16 +54,16 @@ in [its build notes](../../demos/01-solar-system/docs/research-macos-build.md).
 
 ### Numbers of the current build
 
-As of 29 December 2026, 17:30 UTC, from a rehearsal build of commit `d1fbc23a03`. **The final build replaces this table.** Rounded sizes
-elsewhere in this document come from it, except those of apps that we did not ship.
+The final build of 29 December 2026, 18:31 UTC, from commit `c6b2299d7a`. Rounded sizes elsewhere in this document come from it,
+except those of apps that we did not ship. The machine was otherwise idle; a rehearsal on a busy one took 7 to 10 minutes.
 
 | Key | App | Stored files | Bytes in the repository | Extra download | Installed bytes | Build time |
 |---|---|---|---|---|---|---|
-| 01 | Solar System | 1 | 60,895,899 | - | 104,203,883 | 80 s |
-| 02 | Forest Warrior | 4 parts | 143,736,708 | - | 187,549,402 | 136 s |
-| 03 | Forest FPS | 1 | 14,259,734 | 121,176,633 (Electron) | 287,500,283 | 178 s, together with the next |
-| 03-browser | Forest FPS (Browser) | 1 | 16,970,218 | - | 23,162,162 | |
-| | All | 7 | 235,862,559 | 121,176,633 | 602,415,730 | 7 min 6 s with tests |
+| 01 | Solar System | 1 | 60,895,898 | - | 104,203,883 | 41 s |
+| 02 | Forest Warrior | 4 parts | 143,738,247 | - | 187,551,802 | 70 s |
+| 03 | Forest FPS | 1 | 14,259,759 | 121,176,633 (Electron) | 287,500,401 | 126 s, together with the next |
+| 03-browser | Forest FPS (Browser) | 1 | 16,970,279 | - | 23,162,162 | |
+| | All | 7 | 235,864,183 | 121,176,633 | 602,418,248 | 4 min 27 s with tests |
 
 ## 2. What changed since demo 01
 
@@ -168,7 +168,7 @@ A new demo needs one block of settings and an `export_presets.cfg`.
 - **Two exports at once destroy each other,** because Godot stages every Mac app in `/tmp/<app name>`. A machine-wide
   lock prevents it.
 
-The builder makes 53 checks for demo 01 and 55 for demo 02. We broke the project or the app in twelve ways to see
+The builder makes 53 checks for demo 01 and 57 for demo 02. We broke the project or the app in twelve ways to see
 whether the checks notice, and they did. Two weak spots remain: "the picture is not empty" is only a file size, and a file name that a script
 puts together from parts is not found.
 
